@@ -1,9 +1,37 @@
 # FastAPI WebSocket Server (MVP)
 
-## Setup
+## Install Dependencies
+
+- fastapi
+- uvicorn
+- httpx
+- pydantic
+- python-dotenv
+- colorlog
+- asyncpg
+- psycopg2-binary
+- numpy
+- sentence-transformers
+- faiss-cpu
+- onnxruntime
+- torch
+- transformers
+- joblib
+- tqdm
+- openai
+- requests
+
+Quick one-liner (minimal commands):
 
 ```bash
-pip install -r requirements.txt
+pip install fastapi uvicorn httpx pydantic python-dotenv colorlog asyncpg psycopg2-binary numpy sentence-transformers faiss-cpu onnxruntime torch transformers joblib tqdm openai requests
+```
+
+System prerequisite: PostgreSQL (server + client tools) for the DB features.
+
+## Run the Server
+
+```bash
 uvicorn app.main:app --reload --port 8080
 ```
 
