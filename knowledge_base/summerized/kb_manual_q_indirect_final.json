@@ -1,0 +1,242 @@
+[
+  {
+    "id": "kb_manual_q_indirect_1",
+    "question": "can you record if i feel dizzy",
+    "answer": "yes, i can start recording if you feel dizzy or lightheaded."
+  },
+  {
+    "id": "kb_manual_q_indirect_2",
+    "question": "can you record if i feel chest pain",
+    "answer": "yes, i can start recording immediately if you feel any chest pain or discomfort."
+  },
+  {
+    "id": "kb_manual_q_indirect_3",
+    "question": "can you record if my heart feels unusual",
+    "answer": "yes, i can record if your heart feels strange—such as fluttering, skipping beats, racing, or pounding."
+  },
+  {
+    "id": "kb_manual_q_indirect_4",
+    "question": "can you record if i feel short of breath",
+    "answer": "yes, i can start recording if you feel short of breath or have trouble breathing."
+  },
+  {
+    "id": "kb_manual_q_indirect_5",
+    "question": "can you record if i feel unwell",
+    "answer": "yes, i can record if you feel unwell, off, weak, or not quite right."
+  },
+  {
+    "id": "kb_manual_q_indirect_6",
+    "question": "can you record if i feel pain",
+    "answer": "yes, i can start recording if you feel any type of pain, such as sharp, dull, or unusual discomfort."
+  },
+  {
+    "id": "kb_manual_q_indirect_7",
+    "question": "can you record if i feel pressure or tightness in my chest",
+    "answer": "yes, i can record if you feel chest pressure, heaviness, tightness, or heaviness."
+  },
+  {
+    "id": "kb_manual_q_indirect_8",
+    "question": "can you record if i feel shaky, sweaty, or faint",
+    "answer": "yes, i can record if you feel faint, shaky, sweaty, or experience a sudden change in how you feel."
+  },
+  {
+    "id": "kb_manual_q_indirect_9",
+    "question": "should i start a recording when i feel dizzy or unwell",
+    "answer": "yes, you should start a recording whenever you feel dizzy, unwell, or something doesn’t feel right."
+  },
+  {
+    "id": "kb_manual_q_indirect_10",
+    "question": "should i record when i have chest pain or discomfort",
+    "answer": "yes, please start a recording as soon as you feel chest pain or any unusual chest sensation."
+  },
+  {
+    "id": "kb_manual_q_indirect_11",
+    "question": "is it safe to record when i feel dizzy or unwell",
+    "answer": "yes, it’s completely safe to record when you feel dizzy, unwell, or uncomfortable."
+  },
+  {
+    "id": "kb_manual_q_indirect_12",
+    "question": "is it okay to start recording now",
+    "answer": "yes, it's perfectly okay to start recording whenever you feel you need to."
+  },
+  {
+    "id": "kb_manual_q_indirect_13",
+    "question": "can you record if i ask you to",
+    "answer": "yes, i can start a recording whenever you ask me to."
+  },
+  {
+    "id": "kb_manual_q_indirect_14",
+    "question": "can you record if i press the record button",
+    "answer": "yes, if you press the record button, i will start recording immediately."
+  },
+  {
+    "id": "kb_manual_q_indirect_15",
+    "question": "can you record if i say the word 'record'",
+    "answer": "yes, if you say 'start recording', i can start recording right away."
+  },
+  {
+    "id": "kb_manual_q_indirect_16",
+    "question": "will you record if i tell you i feel unwell",
+    "answer": "yes, if you tell me you feel unwell or any kinf of symptom you have, i can start recording for you."
+  },
+  {
+    "id": "kb_manual_q_indirect_17",
+    "question": "can you record if something feels strange in my chest",
+    "answer": "yes, i can start recording if you feel anything unusual in your chest."
+  },
+  {
+    "id": "kb_manual_q_indirect_18",
+    "question": "will you record if i feel my heart beating fast or skipping beats",
+    "answer": "yes, i can record if your heart feels fast, slow, irregular, or unusual in any way."
+  },
+  {
+    "id": "kb_manual_q_indirect_19",
+    "question": "can you take a recording if i feel anxiety or stress",
+    "answer": "if your anxiety or stress is causing heart-related symptoms — like fluttering, pounding, or feeling light-headed — you can press the button or ask me to record it. if your heart rhythm becomes abnormal, i’ll also record it automatically."
+  },
+  {
+    "id": "kb_manual_q_indirect_20",
+    "question": "can you start a recording if i feel lightheaded or about to faint",
+    "answer": "yes, i can start recording if you feel lightheaded, faint, or unstable."
+  },
+  {
+    "id": "kb_manual_q_indirect_21",
+    "question": "will you record if i feel palpitations",
+    "answer": "yes, i can record if you experience palpitations, fluttering, or pounding sensations."
+  },
+  {
+    "id": "kb_manual_q_indirect_22",
+    "question": "can you record if i suddenly feel weak",
+    "answer": "yes, i can start a recording if you suddenly feel weak or not right."
+  },
+  {
+    "id": "kb_manual_q_indirect_23",
+    "question": "can you record if i feel breathless or can’t breathe properly",
+    "answer": "yes, i can record if you feel breathless, tight-chested, or unable to catch your breath."
+  },
+  {
+    "id": "kb_manual_q_indirect_24",
+    "question": "can you start recording if something feels wrong with my heartbeat",
+    "answer": "yes, i can record if your heartbeat feels irregular, strong, soft, fast, or slow."
+  },
+  {
+    "id": "kb_manual_q_indirect_25",
+    "question": "will you always record if i ask you to",
+    "answer": "yes, anytime you ask me to start a recording, i will do it right away."
+  },
+  {
+    "id": "kb_manual_q_indirect_26",
+    "question": "do you log how i feel when i start a recording",
+    "answer": "yes, when you start a recording and describe your symptoms, i log what you felt so your doctor can review it."
+  },
+  {
+    "id": "kb_manual_q_indirect_27",
+    "question": "can you log my symptoms without recording",
+    "answer": "no, i only log symptoms when you start a recording so the information matches the heart data."
+  },
+  {
+    "id": "kb_manual_q_indirect_28",
+    "question": "do you track my symptoms automatically",
+    "answer": "our system automatically detects many heart-related symptoms by monitoring your rhythm, but it’s always helpful if you describe what you’re feeling. when you tell me your symptoms and start a recording, it gives much better information for diagnosis."
+  },
+  {
+    "id": "kb_manual_q_indirect_29",
+    "question": "should i start a recording even if i'm unsure about my symptoms",
+    "answer": "yes, if you’re unsure or something feels different, it’s best to start a recording so your doctor can check it."
+  },
+  {
+    "id": "kb_manual_q_indirect_30",
+    "question": "is it okay to record even if the feeling is mild",
+    "answer": "yes, even mild symptoms can be important. please start a recording whenever you notice any changes."
+  },
+  {
+    "id": "kb_manual_q_indirect_31",
+    "question": "is it safe to record if i feel stressed or emotional",
+    "answer": "yes, it’s safe to record during stress or emotional moments. your heart data may still be useful."
+  },
+  {
+    "id": "kb_manual_q_indirect_32",
+    "question": "can you record if the feeling comes and goes quickly",
+    "answer": "yes — even if the feeling is very quick or comes and goes, you should still start a recording. the device always saves around 20 seconds of heart rhythm before you start recording, so short symptoms are usually captured clearly."
+  },
+  {
+    "id": "kb_manual_q_indirect_33",
+    "question": "can you record if i feel something unusual at night",
+    "answer": "yes, i can start a recording anytime, day or night, if something feels unusual."
+  },
+  {
+    "id": "kb_manual_q_indirect_34",
+    "question": "can you record if i feel something while resting or lying down",
+    "answer": "yes, i can record whether you’re resting, lying down, sitting, or moving."
+  },
+  {
+    "id": "kb_manual_q_indirect_35",
+    "question": "is it okay to start a recording even if the symptom is gone now",
+    "answer": "yes, you can still start a recording. tell me what you felt, and i will capture your heart’s activity now."
+  },
+  {
+    "id": "kb_manual_q_indirect_36",
+    "question": "can you record if i feel something but i’m not sure if it’s related to my heart",
+    "answer": "yes, if you feel something unusual and are unsure, it’s better to start a recording to be safe."
+  },
+  {
+    "id": "kb_manual_q_indirect_37",
+    "question": "can you help me record if i feel something new or different",
+    "answer": "yes, i can record anytime you feel something new, different, or unexpected."
+  },
+  {
+    "id": "kb_manual_q_indirect_38",
+    "question": "will you record if i feel unsteady while walking",
+    "answer": "yes, i can record if you feel unsteady, off balance, or unstable. just ask me to do it."
+  },
+  {
+    "id": "kb_manual_q_indirect_39",
+    "question": "can you record if i feel my heartbeat change suddenly",
+    "answer": "yes, i can start recording if your heartbeat suddenly feels different, fast, slow, or irregular."
+  },
+  {
+    "id": "kb_manual_q_indirect_40",
+    "question": "can you record if i feel symptoms after exercising",
+    "answer": "yes, i can record if you feel symptoms during or after exercise."
+  },
+  {
+    "id": "kb_manual_q_indirect_41",
+    "question": "can you record if i feel symptoms while sitting or relaxing",
+    "answer": "yes, i can record whether you are active, resting, or relaxing."
+  },
+  {
+    "id": "kb_manual_q_indirect_42",
+    "question": "can you start a recording if i feel something while lying down",
+    "answer": "yes, i can record anytime you feel something while lying down."
+  },
+  {
+    "id": "kb_manual_q_indirect_43",
+    "question": "will you record if i feel pressure in my neck, arm, or jaw",
+    "answer": "yes, i can record your heart if you feel pressure, heaviness, pain, or discomfort in your neck, arm, or jaw. just ask me to do it."
+  },
+  {
+    "id": "kb_manual_q_indirect_44",
+    "question": "can you record if i feel a weird sensation in my stomach",
+    "answer": "if you think the feeling in your stomach might be heart-related — it’s always better to start a recording. when in doubt, just press the button or ask me to do it."
+  },
+  {
+    "id": "kb_manual_q_indirect_45",
+    "question": "can you record if i feel a sudden rush or wave in my body",
+    "answer": "if you think the feeling in your sudden rush or wave might be heart-related — it’s always better to start a recording. when in doubt, just press the button or ask me to do it."
+  },
+  {
+    "id": "kb_manual_q_indirect_46",
+    "question": "can you record if i feel pain that moves around my chest",
+    "answer": "yes, i can record if the pain moves, changes location, or shifts around your chest."
+  },
+  {
+    "id": "kb_manual_q_indirect_47",
+    "question": "can you record if my symptoms come only when i stand up or sit down",
+    "answer": "yes, i can record when you feel symptoms related to standing, sitting, or changing position."
+  },
+  {
+    "id": "kb_manual_q_indirect_48",
+    "question": "should i ask you to record even if i’m not sure it’s a real symptom",
+    "answer": "yes, if you’re unsure, it’s still a good idea to record. your doctor can decide if the data is useful."
+  }
+]

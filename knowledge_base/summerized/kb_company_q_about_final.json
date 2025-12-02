@@ -1,0 +1,2788 @@
+[
+  {
+    "id": "kb_company_q_about_1",
+    "question": "what is heartbug",
+    "answer": "heartbug is australia’s wearable heart monitoring service. it uses a small chest device to track your heart rhythm during day-to-day life so your doctor can better understand your symptoms."
+  },
+  {
+    "id": "kb_company_q_about_2",
+    "question": "what does heartbug do",
+    "answer": "heartbug continuously monitors your heart’s electrical activity and captures recordings when unusual rhythms appear or when you press the button during symptoms. this information helps your doctor assess your heart health."
+  },
+  {
+    "id": "kb_company_q_about_3",
+    "question": "what is heartbug used to monitor",
+    "answer": "heartbug is used to monitor your heart’s electrical signals to help investigate symptoms such as palpitations, dizziness, fluttering, fainting, skipped beats, or anything your doctor wants checked."
+  },
+  {
+    "id": "kb_company_q_about_4",
+    "question": "who typically uses heartbug",
+    "answer": "heartbug is used by people experiencing symptoms like palpitations, light-headedness, irregular heartbeats, or fainting spells. doctors prescribe it to adults of all ages who need clear information about their heart rhythm during daily life."
+  },
+  {
+    "id": "kb_company_q_about_5",
+    "question": "why would my doctor prescribe heartbug",
+    "answer": "your doctor may prescribe heartbug to investigate symptoms or to understand how your heart behaves throughout the day, during sleep, or when symptoms occur. the results help guide diagnosis and treatment decisions."
+  },
+  {
+    "id": "kb_company_q_about_6",
+    "question": "how does heartbug help my doctor",
+    "answer": "heartbug captures detailed ecg information while you go about your normal routine. this gives your doctor a more complete picture than a short in-clinic test and helps them make a more accurate assessment of your heart rhythm."
+  },
+  {
+    "id": "kb_company_q_about_7",
+    "question": "can heartbug help diagnose heart rhythm issues",
+    "answer": "heartbug provides the ecg data your doctor needs to identify many rhythm irregularities. while heartbug itself does not diagnose, it gives your doctor the information required to make a proper diagnosis."
+  },
+  {
+    "id": "kb_company_q_about_8",
+    "question": "what makes heartbug different from other monitors",
+    "answer": "heartbug is small, comfortable, and can be worn for longer periods, giving your doctor more continuous information. it also allows you to record symptoms instantly by pressing the button on the device."
+  },
+  {
+    "id": "kb_company_q_about_9",
+    "question": "how is heartbug different from a holter monitor",
+    "answer": "a traditional holter often records for 24–48 hours. heartbug is lighter, no need to implant, easier to wear, and can record for much longer. it also captures symptom-triggered events, giving your doctor more meaningful information."
+  },
+  {
+    "id": "kb_company_q_about_10",
+    "question": "how is heartbug different from other wearable ecg devices",
+    "answer": "unlike fitness trackers, heartbug uses medical-grade ecg technology and is prescribed by your doctor for clinical monitoring. it captures more detailed heart information needed for proper assessment."
+  },
+  {
+    "id": "kb_company_q_about_11",
+    "question": "what kind of device is heartbug",
+    "answer": "heartbug is a small, medical-grade wearable ecg monitor that sticks to your chest using special patches and quietly checks your heart rhythm all day and night."
+  },
+  {
+    "id": "kb_company_q_about_12",
+    "question": "what kind of monitor is heartbug",
+    "answer": "heartbug is a wearable ecg (electrocardiogram) monitor. it tracks the electrical activity of your heart, helping your doctor understand any irregular rhythms."
+  },
+  {
+    "id": "kb_company_q_about_14",
+    "question": "how does heartbug check my heart",
+    "answer": "heartbug checks your heart by reading your ecg—the electrical signals your heart produces. it monitors continuously and creates recordings automatically or when you press the button."
+  },
+  {
+    "id": "kb_company_q_about_15",
+    "question": "does heartbug check my heart all day",
+    "answer": "yes. heartbug monitors your heart rhythm continuously while you go about your normal activities, including sleeping."
+  },
+  {
+    "id": "kb_company_q_about_16",
+    "question": "is heartbug accurate",
+    "answer": "heartbug uses medical-grade ecg technology designed to give your doctor clear information about your heart rhythm. while no monitor detects every possible heartbeat abnormality, heartbug provides high-quality data for clinical assessment."
+  },
+  {
+    "id": "kb_company_q_about_17",
+    "question": "can heartbug help detect irregular heartbeats",
+    "answer": "yes. heartbug is designed to capture many types of irregular heart rhythms, especially when symptoms occur. your doctor then reviews the recordings to determine what the rhythm shows."
+  },
+  {
+    "id": "kb_company_q_about_18",
+    "question": "can i record symptoms with heartbug",
+    "answer": "yes. if you feel symptoms such as fluttering, dizziness, or a skipped beat, you can press the button on the device or ask me to capture a recording at that moment."
+  },
+  {
+    "id": "kb_company_q_about_19",
+    "question": "what kind of patch does heartbug use",
+    "answer": "heartbug uses medical-grade adhesive patches that hold the device in place and help capture a clear ecg signal. extra patches are provided free during your monitoring period."
+  },
+  {
+    "id": "kb_company_q_about_20",
+    "question": "does heartbug replace a doctor",
+    "answer": "no. heartbug does not replace your doctor. it simply provides detailed ecg information that helps your doctor make the most accurate assessment of your heart rhythm."
+  },
+  {
+    "id": "kb_company_q_about_21",
+    "question": "how does heartbug monitoring work",
+    "answer": "heartbug continuously monitors your heart’s electrical activity while you go about your normal routine. when the device detects anything unusual—or when you press the button to report symptoms—it creates a recording for your doctor to review."
+  },
+  {
+    "id": "kb_company_q_about_22",
+    "question": "what does heartbug monitor",
+    "answer": "heartbug monitors your heart’s electrical rhythm (ecg). it helps your doctor see if your symptoms, such as fluttering, skipped beats, or dizziness, are linked to any rhythm irregularities."
+  },
+  {
+    "id": "kb_company_q_about_23",
+    "question": "does heartbug detect abnormal heart rhythms automatically",
+    "answer": "yes. if heartbug identifies a rhythm that looks unusual, it automatically saves a recording. this helps ensure your doctor doesn’t miss important events."
+  },
+  {
+    "id": "kb_company_q_about_24",
+    "question": "can heartbug capture my symptoms when they happen",
+    "answer": "yes. if you feel something like palpitations, dizziness, or a skipped beat, simply press the button. the device will create a recording so your doctor can match the rhythm with your symptoms."
+  },
+  {
+    "id": "kb_company_q_about_26",
+    "question": "what happens if symptoms occur when i'm not wearing the device",
+    "answer": "heartbug can only record while it is attached. if you experience symptoms without the device, please note them and mention them to your doctor."
+  },
+  {
+    "id": "kb_company_q_about_27",
+    "question": "what triggers a recording on heartbug",
+    "answer": "recordings begin when you press the record button, when you tell it to me, or when the device automatically detects a rhythm that looks unusual."
+  },
+  {
+    "id": "kb_company_q_about_28",
+    "question": "does heartbug record continuously",
+    "answer": "no. heartbug monitors continuously, but recordings are only created during symptoms, button presses, or when the device detects an abnormal rhythm."
+  },
+  {
+    "id": "kb_company_q_about_29",
+    "question": "can heartbug miss an abnormal heartbeat",
+    "answer": "heartbug captures many abnormal rhythms, but no device can detect every possible irregularity. if you feel symptoms, always press the button or ask me to do a reocording to make sure a recording is captured."
+  },
+  {
+    "id": "kb_company_q_about_30",
+    "question": "does heartbug monitor my heart while i sleep",
+    "answer": "yes. heartbug monitors your heart at all times, including overnight. this can help your doctor see how your heart behaves during sleep."
+  },
+  {
+    "id": "kb_company_q_about_31",
+    "question": "does heartbug monitor during exercise or activity",
+    "answer": "yes. heartbug continues monitoring while you walk, exercise, work, or perform daily activities. press the button if you feel symptoms during activity."
+  },
+  {
+    "id": "kb_company_q_about_32",
+    "question": "what happens if my phone loses connection during monitoring",
+    "answer": "the device continues monitoring and stores data safely. once your phone reconnects, the data uploads automatically."
+  },
+  {
+    "id": "kb_company_q_about_33",
+    "question": "do i need to keep my phone with me at all times",
+    "answer": "no. heartbug stores data even if your phone isn’t with you. it will upload everything once your phone reconnects via bluetooth and internet. but always try to keep it closeby."
+  },
+  {
+    "id": "kb_company_q_about_34",
+    "question": "what happens if the battery runs out during monitoring",
+    "answer": "the heartbug battery cannot be recharged by the patient. if the battery ever runs out, the device will stop monitoring, so please contact the heartbug patient care team immediately and we will arrange a replacement device for you."
+  },
+  {
+    "id": "kb_company_q_about_35",
+    "question": "what happens at the end of my monitoring period",
+    "answer": "when your monitoring ends, return the device using the provided prepaid materials. once it is received, your recordings are analysed and a clinical report is sent to your doctor."
+  },
+  {
+    "id": "kb_company_q_about_36",
+    "question": "how does my doctor receive my heartbug results",
+    "answer": "heartbug’s clinical team reviews your recordings and prepares a detailed report. this report is securely delivered to your doctor to help guide your care."
+  },
+  {
+    "id": "kb_company_q_about_37",
+    "question": "can heartbug predict heart attacks",
+    "answer": "it is designed to monitor heart rhythms and capture irregularities your doctor wants to investigate. it will help to identify diseases."
+  },
+  {
+    "id": "kb_company_q_about_38",
+    "question": "can heartbug detect all heart problems",
+    "answer": "heartbug focuses on electrical rhythm patterns. it does not detect structural heart issues, blockages, or other conditions that require imaging or blood tests. your doctor may use other tests alongside heartbug."
+  },
+  {
+    "id": "kb_company_q_about_39",
+    "question": "can heartbug tell me my results immediately",
+    "answer": "no. heartbug does not give instant results. your recordings are reviewed by heartbug’s clinical team and interpreted by your doctor, who will explain the findings."
+  },
+  {
+    "id": "kb_company_q_about_40",
+    "question": "what should i do if i experience severe symptoms during monitoring",
+    "answer": "if you feel intense chest pain, severe shortness of breath, fainting, or any alarming symptoms, call 000 immediately. heartbug is not an emergency device."
+  },
+  {
+    "id": "kb_company_q_about_41",
+    "question": "is my heartbug data private",
+    "answer": "yes. your recordings are encrypted and securely transferred. only heartbug’s clinical team and your doctor have access to your data, and it is never shared without your permission."
+  },
+  {
+    "id": "kb_company_q_about_42",
+    "question": "how is my heart data stored",
+    "answer": "your data is stored securely on encrypted servers that meet australian medical privacy standards. access is limited to authorised clinical staff and your doctor."
+  },
+  {
+    "id": "kb_company_q_about_43",
+    "question": "who can see my heart recordings",
+    "answer": "only heartbug’s clinical team and your doctor review your recordings. your data is not shared with anyone else unless you request it."
+  },
+  {
+    "id": "kb_company_q_about_44",
+    "question": "is my information safe when it uploads through the app",
+    "answer": "yes. all data sent through the app is encrypted. uploading is designed to meet strict medical data security requirements."
+  },
+  {
+    "id": "kb_company_q_about_45",
+    "question": "does heartbug track my location or personal activities",
+    "answer": "no. heartbug only monitors your heart rhythm. it does not track your location, movement, conversations, or any personal activity outside of your ecg."
+  },
+  {
+    "id": "kb_company_q_about_46",
+    "question": "does heartbug share my data with anyone else",
+    "answer": "no. your data is not shared with family members, insurance companies, employers, or third-party organisations unless you provide explicit written approval."
+  },
+  {
+    "id": "kb_company_q_about_47",
+    "question": "is heartbug medically approved",
+    "answer": "yes. heartbug is a medically certified monitoring service used across australia. it is prescribed under your doctor’s supervision."
+  },
+  {
+    "id": "kb_company_q_about_49",
+    "question": "can heartbug interfere with my pacemaker or implanted device",
+    "answer": "heartbug does not interfere with pacemakers or implanted cardiac devices. however, always follow advice from your cardiologist if you have implanted hardware."
+  },
+  {
+    "id": "kb_company_q_about_50",
+    "question": "what happens after i finish monitoring",
+    "answer": "when monitoring is complete, return the device using the prepaid materials. your recordings are reviewed by the heartbug clinical team, and a report is sent directly to your doctor."
+  },
+  {
+    "id": "kb_company_q_about_51",
+    "question": "how long does it take to get my results",
+    "answer": "once your device is returned and the data is processed, a report is prepared and sent to your doctor. your doctor will discuss the findings with you during your follow-up appointment."
+  },
+  {
+    "id": "kb_company_q_about_52",
+    "question": "does heartbug give me results directly",
+    "answer": "no. heartbug provides the ecg data to your doctor. only your doctor can interpret the results and explain what they mean for your health."
+  },
+  {
+    "id": "kb_company_q_about_53",
+    "question": "why does the device need to be returned",
+    "answer": "the device is part of a medical service and is reused after it is cleaned, tested, and prepared for the next patient. returning it promptly ensures others receive their monitor on time."
+  },
+  {
+    "id": "kb_company_q_about_54",
+    "question": "is the device cleaned before being reused",
+    "answer": "yes. every heartbug device undergoes professional cleaning, disinfection, and safety testing before being used by the next patient."
+  },
+  {
+    "id": "kb_company_q_about_56",
+    "question": "what should i do if i accidentally damage the device",
+    "answer": "please contact heartbug support. they will check whether the device can be repaired or if a replacement is needed."
+  },
+  {
+    "id": "kb_company_q_about_57",
+    "question": "what should i do if my monitoring period needs to be extended",
+    "answer": "speak with your doctor. they can request an extension if more monitoring is needed, and heartbug will arrange additional time or supplies."
+  },
+  {
+    "id": "kb_company_q_about_58",
+    "question": "who reviews my recordings",
+    "answer": "your recordings are reviewed by heartbug’s clinical team. a detailed report is then prepared and sent to your doctor for interpretation."
+  },
+  {
+    "id": "kb_company_q_about_59",
+    "question": "where is heartbug based",
+    "answer": "heartbug is an australian company based in hillsdale, nsw. the service is supported locally by clinical and technical staff."
+  },
+  {
+    "id": "kb_company_q_about_60",
+    "question": "how do i contact heartbug",
+    "answer": "you can reach heartbug on 1800 529 275 or by emailing patientcare@heartbug.com.au. support is available during business hours (sydney time)."
+  },
+  {
+    "id": "kb_company_q_about_62",
+    "question": "what is the heartbug technology",
+    "answer": "heartbug uses a tiny, battery-powered ecg sensor connected to two adhesive stickers on your chest. the stickers capture your heart’s electrical signals and the device sends the data to the mobile app via bluetooth. the system continuously monitors your heart and automatically records abnormalities, while also allowing symptom-triggered manual recordings."
+  },
+  {
+    "id": "kb_company_q_about_63",
+    "question": "what is heartbug monitoring",
+    "answer": "heartbug monitoring is a service where your heart rhythm is recorded continuously for 1–4 weeks. during this period, the device automatically detects irregularities and you can make manual recordings whenever you feel symptoms. at the end, specialist cardiologists review all recordings and provide a full report to your referring doctor."
+  },
+  {
+    "id": "kb_company_q_about_64",
+    "question": "what is heartbug used for",
+    "answer": "heartbug is used to investigate heart symptoms such as palpitations, dizziness, fainting, chest discomfort, or irregular heartbeats. it helps doctors capture events that may not appear during short tests like standard ecgs or 24-hour holters."
+  },
+  {
+    "id": "kb_company_q_about_65",
+    "question": "what is the purpose of heartbug",
+    "answer": "the purpose of heartbug is to give doctors a clearer picture of your heart rhythm over a longer period of time. because it monitors continuously and can capture symptoms instantly, it helps identify rhythm issues that might otherwise be missed."
+  },
+  {
+    "id": "kb_company_q_about_66",
+    "question": "what does the heartbug device do",
+    "answer": "the heartbug device records your heart’s electrical activity, saves important rhythm events, and allows you to trigger recordings when you feel symptoms. it automatically keeps track of both normal and abnormal rhythms and sends the information to your doctor through the heartbug service."
+  },
+  {
+    "id": "kb_company_q_about_67",
+    "question": "what is the heartbug service",
+    "answer": "the heartbug service includes the wearable device, the mobile app, continuous data uploads, and expert analysis by cardiac technicians and cardiologists. after your monitoring period ends, your doctor receives a detailed ecg report based on everything the device recorded."
+  },
+  {
+    "id": "kb_company_q_about_68",
+    "question": "what does the company heartbug do",
+    "answer": "heartbug develops wearable ecg monitoring technology and provides long-term heart rhythm monitoring services. the company offers devices, patient support, data analysis, and specialist cardiologist reporting."
+  },
+  {
+    "id": "kb_company_q_about_69",
+    "question": "what is unique about heartbug technology",
+    "answer": "heartbug is extremely small, showerproof, comfortable to wear for weeks, and designed to capture both automatic and symptom-triggered events. unlike bulky holter monitors, it uses only two stickers and no wires across your body, making long-term monitoring much easier."
+  },
+  {
+    "id": "kb_company_q_about_70",
+    "question": "what system or platform does heartbug use",
+    "answer": "heartbug uses a bluetooth-connected wearable ecg device paired with a mobile app. recordings are uploaded to secure cloud servers, where cardiac technicians and cardiologists analyse your heart data and generate a medical report for your doctor."
+  },
+  {
+    "id": "kb_company_q_about_71",
+    "question": "what company makes heartbug",
+    "answer": "heartbug is made by heartbug pty ltd, an australian medical technology company based in sydney."
+  },
+  {
+    "id": "kb_company_q_about_72",
+    "question": "what is the difference between heartbug and other heart tests",
+    "answer": "traditional ecg tests record only a few seconds, and holter monitors usually record for 24–48 hours. heartbug is much smaller, easier to wear, and can record for up to 4 weeks. it captures everyday activity, sleep, symptoms you feel, and automatic abnormalities, giving doctors a more complete picture of your heart rhythm."
+  },
+  {
+    "id": "kb_company_q_about_73",
+    "question": "who is heartbug for",
+    "answer": "heartbug is for people who need their heart rhythm monitored over a longer period of time, usually because they experience symptoms such as palpitations, dizziness, fainting, fluttering, chest discomfort, or irregular heartbeats. doctors recommend heartbug when short tests like a standard ecg or a 24-hour holter may not capture the problem."
+  },
+  {
+    "id": "kb_company_q_about_74",
+    "question": "who can wear a heartbug",
+    "answer": "anyone who has been referred by a doctor for longer-term heart rhythm monitoring can wear a heartbug. it is suitable for adults of all ages, including young adults and seniors. the device is small, lightweight, and designed to be comfortable for daily use."
+  },
+  {
+    "id": "kb_company_q_about_75",
+    "question": "who benefits most from heartbug",
+    "answer": "people who experience symptoms that come and go — especially if they happen unpredictably — benefit most from heartbug. because it can record for up to 4 weeks, it increases the chance of capturing an irregular heart rhythm at the exact moment it occurs."
+  },
+  {
+    "id": "kb_company_q_about_76",
+    "question": "what symptoms qualify someone for heartbug",
+    "answer": "heartbug is commonly used for symptoms such as palpitations, skipped beats, fluttering, dizziness, fainting, shortness of breath, chest discomfort, or any irregular or unusual heart sensation. your doctor decides whether heartbug is appropriate based on your symptoms and medical history."
+  },
+  {
+    "id": "kb_company_q_about_77",
+    "question": "can elderly patients use heartbug",
+    "answer": "yes, heartbug is safe and suitable for seniors. the device is lightweight, waterproof for showers, and easy to use, making it comfortable for older patients who may need longer-term monitoring."
+  },
+  {
+    "id": "kb_company_q_about_78",
+    "question": "can children or teenagers use heartbug",
+    "answer": "children and teenagers can use heartbug if recommended by their doctor. however, very young children may find the stickers uncomfortable or may remove them accidentally, so the suitability is decided by the treating physician."
+  },
+  {
+    "id": "kb_company_q_about_79",
+    "question": "can pregnant or breastfeeding women use heartbug",
+    "answer": "yes, heartbug is safe for both pregnant and breastfeeding women. it simply records the heart’s electrical signals from the skin and does not interfere with pregnancy or breastfeeding in any way."
+  },
+  {
+    "id": "kb_company_q_about_80",
+    "question": "who should avoid heartbug",
+    "answer": "heartbug should not be used by anyone who has not been referred by a healthcare professional. people with severe skin allergies to medical adhesives should also speak with their doctor, as the device uses chest stickers. otherwise, heartbug is safe for most patients."
+  },
+  {
+    "id": "kb_company_q_about_82",
+    "question": "what are heartbug patches made of",
+    "answer": "the patches are made of soft, flexible medical adhesive materials designed for sensitive skin. they do not contain latex and are suitable for most people, including those with mild adhesive sensitivities."
+  },
+  {
+    "id": "kb_company_q_about_83",
+    "question": "is the heartbug patch waterproof",
+    "answer": "yes, the heartbug patches are waterproof. you can wear them in the shower without removing anything. just avoid scrubbing directly over the stickers to keep them secure and functioning well."
+  },
+  {
+    "id": "kb_company_q_about_84",
+    "question": "do heartbug patches work on sweaty skin",
+    "answer": "yes, the patches stay on through normal sweat, daily activity, light exercise, and warm weather. if a patch becomes loose due to heavy sweating, you can simply replace it with a spare one."
+  },
+  {
+    "id": "kb_company_q_about_85",
+    "question": "why does heartbug need a patch",
+    "answer": "the patch acts as the contact point between your skin and the heartbug device. it carries your heart’s electrical signals through the small metal connector to the device, allowing accurate ecg recording."
+  },
+  {
+    "id": "kb_company_q_about_86",
+    "question": "does heartbug use gel patches",
+    "answer": "no, heartbug does not use gel-based patches. the stickers are dry medical electrodes designed to stay comfortable and secure for long wear without leaving gel residue."
+  },
+  {
+    "id": "kb_company_q_about_87",
+    "question": "can heartbug patches irritate the skin",
+    "answer": "a small number of people may experience mild redness or irritation from the adhesive. if that happens, place the new patch slightly away from the irritated spot and use a soothing cream. a 1% hydrocortisone spray can also help calm the skin. if irritation persists, contact the patient care team."
+  },
+  {
+    "id": "kb_company_q_about_88",
+    "question": "how long does a heartbug patch last",
+    "answer": "each patch lasts until it naturally starts to peel off. you do not need to replace it daily. most people keep the same patch for several days or longer unless it loosens or falls off."
+  },
+  {
+    "id": "kb_company_q_about_89",
+    "question": "how many patches does heartbug need",
+    "answer": "heartbug uses two patches at all times — one for each connector on the device. spare patches are provided so you can replace one only if it falls off."
+  },
+  {
+    "id": "kb_company_q_about_90",
+    "question": "can i reuse a heartbug patch",
+    "answer": "no, patches cannot be reused. once a patch comes off, it should be replaced with a fresh one to ensure good signal quality."
+  },
+  {
+    "id": "kb_company_q_about_91",
+    "question": "can i buy extra heartbug patches",
+    "answer": "you don’t need to buy them. you can ask me to order more stickers or contact the patient care team. replacement stickers are delivered free of charge."
+  },
+  {
+    "id": "kb_company_q_about_92",
+    "question": "can i use third-party patches with heartbug",
+    "answer": "no, third-party patches should not be used. heartbug requires its own medical-grade electrode stickers to ensure proper connection, accurate readings, and safe use."
+  },
+  {
+    "id": "kb_company_q_about_93",
+    "question": "what size and shape are the heartbug patches",
+    "answer": "the patches are small, lightweight, rounded medical electrode stickers designed to sit comfortably on the chest. the exact shape helps them stay secure while allowing the press-stud connector to attach firmly to the heartbug device."
+  },
+  {
+    "id": "kb_company_q_about_94",
+    "question": "how does heartbug record my heartbeats",
+    "answer": "heartbug records your heartbeats by using two small adhesive electrode patches placed on your chest. these patches pick up the tiny electrical signals your heart produces with every beat, and the heartbug device reads these signals just like a medical ecg."
+  },
+  {
+    "id": "kb_company_q_about_95",
+    "question": "how does heartbug capture ecg signals",
+    "answer": "the patches have metal press-stud connectors that transfer the electrical activity from your skin to the heartbug device. the device then converts these signals into ecg data and sends it to your phone via bluetooth."
+  },
+  {
+    "id": "kb_company_q_about_96",
+    "question": "how does heartbug continuously monitor my heart",
+    "answer": "heartbug stays connected to your patches at all times, allowing it to continuously read your heart’s electrical activity throughout the day and night. it automatically records abnormal rhythms and stores the information until it uploads to your phone."
+  },
+  {
+    "id": "kb_company_q_about_97",
+    "question": "how does heartbug detect irregular beats",
+    "answer": "heartbug has built-in algorithms that watch your heart rhythm for patterns that look unusual, such as skipped beats, fast beats, or irregular rhythms. when it sees something out of the ordinary, it automatically saves an ecg recording."
+  },
+  {
+    "id": "kb_company_q_about_98",
+    "question": "how does heartbug record data",
+    "answer": "heartbug stores recordings inside the device, then syncs them to your phone using bluetooth. the phone uploads your data to secure heartbug servers whenever you’re connected to the internet. technicians and cardiologists then review everything at the end of your monitoring period."
+  },
+  {
+    "id": "kb_company_q_about_99",
+    "question": "how does heartbug know what to record",
+    "answer": "heartbug is always monitoring your heart’s electrical activity through the two chest patches. it constantly watches your heart rhythm in the background, even when you’re not making a manual recording."
+  },
+  {
+    "id": "kb_company_q_about_100",
+    "question": "how does heartbug detect unusual heart rhythms",
+    "answer": "the device uses built-in algorithms that look for patterns that are too fast, too slow, irregular, or unusual compared to normal heart rhythm. when something abnormal appears, heartbug automatically saves that section of your heart’s activity."
+  },
+  {
+    "id": "kb_company_q_about_101",
+    "question": "how does heartbug know when something is wrong",
+    "answer": "heartbug recognises irregularities such as skipped beats, rapid heartbeats, pauses, or rhythm changes. if the device detects something that doesn’t look normal, it creates an automatic recording so the cardiology team can review it later."
+  },
+  {
+    "id": "kb_company_q_about_102",
+    "question": "how does heartbug choose what events to save",
+    "answer": "the device automatically chooses events that meet its clinical criteria for abnormalities. these may include irregular rhythms, fast or slow heart rates, or any patterns that suggest something worth reviewing by a specialist."
+  },
+  {
+    "id": "kb_company_q_about_103",
+    "question": "does heartbug detect dizziness or fainting",
+    "answer": "no, heartbug cannot detect dizziness, fainting, stress, or any physical sensations you feel. it only measures the electrical activity of your heart. if you feel dizzy, faint, or unwell, you should tap “make a recording” in the app so your doctor can match your symptoms with your heart rhythm at that moment."
+  },
+  {
+    "id": "kb_company_q_about_104",
+    "question": "can heartbug detect emotions or stress",
+    "answer": "no, heartbug does not detect emotions, stress, panic attacks, or tiredness. it cannot measure feelings or mood—it only records your heart’s electrical signals. if you experience symptoms during stress or anxiety, you can still make a manual recording to capture what your heart was doing at that time."
+  },
+  {
+    "id": "kb_company_q_about_105",
+    "question": "how does heartbug know if i am ok",
+    "answer": "heartbug does not know how you feel physically. it simply monitors your heart rhythm. if your heart rhythm changes in a way that looks unusual, it will automatically record it. but it has no way of sensing how you feel—only you can report your symptoms."
+  },
+  {
+    "id": "kb_company_q_about_106",
+    "question": "does heartbug detect panic attacks",
+    "answer": "no, heartbug cannot detect panic attacks or emotional states. it only measures your heart’s electrical activity. if you experience symptoms during a panic episode, you can tap “make a recording” so your doctor can compare your heart rhythm to what you were feeling."
+  },
+  {
+    "id": "kb_company_q_about_107",
+    "question": "can heartbug tell if i am tired",
+    "answer": "no, heartbug cannot detect tiredness, fatigue, or how you feel. it only records your heart rhythm. if you feel unwell or notice symptoms while tired, you can still make a manual recording for your doctor to review."
+  },
+  {
+    "id": "kb_company_q_about_108",
+    "question": "how does heartbug store recordings",
+    "answer": "heartbug stores your recordings inside the device first. every time you make a manual recording or the device detects an abnormal rhythm, it saves the ecg data in its internal memory. once your phone connects via bluetooth, the recordings are transferred to the app and uploaded securely to the heartbug servers."
+  },
+  {
+    "id": "kb_company_q_about_109",
+    "question": "how does heartbug keep my data",
+    "answer": "your data is kept in three stages: first inside the heartbug device, then on your phone after syncing, and finally on secure encrypted heartbug servers. the data is only accessible to authorised heartbug technicians and cardiologists who prepare your report for your doctor."
+  },
+  {
+    "id": "kb_company_q_about_110",
+    "question": "how long does heartbug store data before uploading",
+    "answer": "heartbug stores recordings on the device until your phone is nearby and connected via bluetooth. once the phone has internet access, the app uploads everything to the heartbug servers automatically."
+  },
+  {
+    "id": "kb_company_q_about_111",
+    "question": "does heartbug delete old data",
+    "answer": "yes. heartbug can store up to 40 recordings at a time. if the memory is full, older recordings are automatically overwritten by newer ones. however, once a recording is synced to your phone, it is safely stored and will not be lost."
+  },
+  {
+    "id": "kb_company_q_about_112",
+    "question": "how much data can heartbug save",
+    "answer": "the device can save up to 40 events, including automatic recordings and manual recordings you trigger. after syncing to your phone, the memory clears space for new events."
+  },
+  {
+    "id": "kb_company_q_about_113",
+    "question": "how many events can heartbug store",
+    "answer": "heartbug can store up to 40 recordings in its internal memory before syncing with your phone."
+  },
+  {
+    "id": "kb_company_q_about_114",
+    "question": "how does heartbug upload the recordings",
+    "answer": "heartbug uploads your recordings through the mobile app. the device first saves events internally, then sends them to your phone via bluetooth. once your phone has an internet connection, the app automatically uploads everything to the secure heartbug servers."
+  },
+  {
+    "id": "kb_company_q_about_115",
+    "question": "how does heartbug communicate with my phone",
+    "answer": "heartbug connects to your phone using bluetooth. when bluetooth is on and the phone is nearby, the device automatically syncs any new recordings to the app without you needing to do anything."
+  },
+  {
+    "id": "kb_company_q_about_116",
+    "question": "how does heartbug connect to the app",
+    "answer": "the app pairs with the heartbug device using bluetooth during setup. after that, the connection happens automatically whenever the phone is close enough and bluetooth is enabled."
+  },
+  {
+    "id": "kb_company_q_about_117",
+    "question": "how does heartbug share results",
+    "answer": "heartbug does not send results directly to you. instead, your recordings are uploaded securely to the heartbug servers, where technicians and cardiologists analyse them. at the end of your monitoring period, a full report is sent to your referring doctor."
+  },
+  {
+    "id": "kb_company_q_about_118",
+    "question": "how does heartbug report results",
+    "answer": "after all your recordings are reviewed by specialist cardiologists, a detailed ecg report is prepared and sent directly to your referring doctor. this report includes all important events detected during your monitoring."
+  },
+  {
+    "id": "kb_company_q_about_119",
+    "question": "how often does heartbug upload recordings",
+    "answer": "heartbug uploads recordings whenever your phone is nearby, bluetooth is enabled, and the phone has internet access. uploads happen automatically in the background, often many times throughout the day."
+  },
+  {
+    "id": "kb_company_q_about_120",
+    "question": "how does heartbug alert my doctor",
+    "answer": "heartbug does not send live alerts or real-time notifications to your doctor. all recordings are uploaded to the heartbug servers, where cardiac technicians and cardiologists review them. However we will notify doctor as soon as our technician confirmed an alertable event."
+  },
+  {
+    "id": "kb_company_q_about_121",
+    "question": "does heartbug warn doctors immediately",
+    "answer": "no, heartbug is not an emergency or real-time alert system. it does not notify doctors instantly. However we will notify doctor as soon as our technician confirmed an alertable event. if you feel seriously unwell at any time, you should call 000 immediately."
+  },
+  {
+    "id": "kb_company_q_about_122",
+    "question": "does heartbug contact my doctor live",
+    "answer": "no, heartbug does not contact your doctor live. all data is reviewed later by heartbug clinicians, and the final report is sent to your doctor after the monitoring is finished. However we will notify doctor as soon as our technician confirmed an alertable event."
+  },
+  {
+    "id": "kb_company_q_about_123",
+    "question": "does heartbug use ai",
+    "answer": "yes, heartbug uses ai as part of the monitoring system. ai helps the device recognise unusual rhythm patterns and identify events worth reviewing, and me—the virtual assistant—also uses ai to support patients during monitoring."
+  },
+  {
+    "id": "kb_company_q_about_124",
+    "question": "does heartbug analyse my ecg using ai",
+    "answer": "yes, ai assists in highlighting irregular patterns in your ecg recordings. however, every recording is still reviewed by trained cardiac technicians and specialist cardiologists. ai supports the process, but final interpretation is always done by humans."
+  },
+  {
+    "id": "kb_company_q_about_125",
+    "question": "does heartbug automatically interpret rhythms",
+    "answer": "heartbug automatically detects when something looks unusual and saves the recording, but it does not provide medical interpretation to you. clinical interpretation is done later by heartbug clinicians and cardiologists."
+  },
+  {
+    "id": "kb_company_q_about_126",
+    "question": "does heartbug know if a rhythm is dangerous",
+    "answer": "no, heartbug cannot diagnose or decide whether a rhythm is dangerous. it can only detect patterns that look irregular. only a qualified cardiologist can determine the meaning and seriousness of any rhythm changes."
+  },
+  {
+    "id": "kb_company_q_about_127",
+    "question": "does heartbug diagnose issues automatically",
+    "answer": "no, heartbug does not diagnose any conditions. it records and highlights important heart rhythm events, and then specialist cardiologists review everything to make a clinical diagnosis if needed."
+  },
+  {
+    "id": "kb_company_q_about_128",
+    "question": "what does heartbug monitor in my heart",
+    "answer": "heartbug monitors the electrical activity of your heart. it tracks how your heart beats over time, looking at the rhythm, timing, and pattern of each heartbeat."
+  },
+  {
+    "id": "kb_company_q_about_129",
+    "question": "what heart signals does heartbug track",
+    "answer": "heartbug tracks your heart’s electrical signals through two chest patches. these signals form an ecg trace, which shows how your heart beats every second of the day."
+  },
+  {
+    "id": "kb_company_q_about_130",
+    "question": "what does heartbug check for",
+    "answer": "heartbug checks for irregular heart rhythms, fast or slow heart rates, skipped beats, pauses, and other electrical changes that may need a doctor’s review."
+  },
+  {
+    "id": "kb_company_q_about_131",
+    "question": "what heart rhythms can heartbug detect",
+    "answer": "heartbug can detect irregular rhythms such as skipped beats, extra beats, fast rhythms, slow rhythms, pauses, and fluttering patterns. these are captured as ecg recordings that specialists review."
+  },
+  {
+    "id": "kb_company_q_about_132",
+    "question": "what arrhythmias does heartbug detect",
+    "answer": "heartbug can detect common arrhythmias like premature beats, irregular rhythms, pauses, episodes of rapid heartbeat, and slow heartbeat patterns. final interpretation is always done by a cardiologist."
+  },
+  {
+    "id": "kb_company_q_about_133",
+    "question": "can heartbug detect skipped beats",
+    "answer": "yes, heartbug can detect skipped or missed beats by analysing changes in the electrical pattern of your heartbeat."
+  },
+  {
+    "id": "kb_company_q_about_134",
+    "question": "can heartbug detect premature beats",
+    "answer": "yes, heartbug can detect premature beats such as pacs or pvcs because they show up clearly on the ecg signal the device records."
+  },
+  {
+    "id": "kb_company_q_about_135",
+    "question": "can heartbug detect palpitations",
+    "answer": "heartbug records the rhythm your heart produces during palpitations, but it does not feel the sensation itself. if you feel palpitations, tapping “make a recording” helps capture what your heart was doing at that moment."
+  },
+  {
+    "id": "kb_company_q_about_136",
+    "question": "can heartbug detect heart pauses",
+    "answer": "yes, heartbug can detect electrical pauses or gaps between beats. these are saved automatically as events for cardiologists to review."
+  },
+  {
+    "id": "kb_company_q_about_137",
+    "question": "can heartbug detect breathing problems",
+    "answer": "no, heartbug cannot detect breathing problems. it only measures heart rhythm. it does not monitor oxygen levels or breathing patterns."
+  },
+  {
+    "id": "kb_company_q_about_138",
+    "question": "can heartbug detect chest pain",
+    "answer": "no, heartbug cannot feel chest pain. if you experience chest pain, you can make a manual recording so your doctor can compare your heart rhythm to your symptoms. chest pain always requires medical attention."
+  },
+  {
+    "id": "kb_company_q_about_139",
+    "question": "can heartbug detect fainting",
+    "answer": "no, heartbug cannot detect fainting or sense when you lose consciousness. it only records the heart’s electrical activity. if fainting is a concern, your doctor will review your ecg recordings for rhythm-related causes."
+  },
+  {
+    "id": "kb_company_q_about_140",
+    "question": "can heartbug detect blood pressure issues",
+    "answer": "no, heartbug does not measure blood pressure. it only records the electrical signals of your heart."
+  },
+  {
+    "id": "kb_company_q_about_141",
+    "question": "can heartbug detect fast heart rate",
+    "answer": "yes, heartbug can detect fast heart rates and automatically records them if they meet certain criteria for abnormal speed or rhythm."
+  },
+  {
+    "id": "kb_company_q_about_142",
+    "question": "can heartbug detect slow heart rate",
+    "answer": "yes, heartbug can detect slow heart rates. if the pattern appears unusual, the device saves the recording for clinical review."
+  },
+  {
+    "id": "kb_company_q_about_143",
+    "question": "can heartbug detect sudden heart rate changes",
+    "answer": "yes, heartbug can detect sudden changes in heart rate because they appear clearly in the electrical pattern the device monitors."
+  },
+  {
+    "id": "kb_company_q_about_144",
+    "question": "can heartbug detect fluttering",
+    "answer": "yes, fluttering sensations often show up as irregular or rapid rhythms in the ecg signal, which heartbug can record."
+  },
+  {
+    "id": "kb_company_q_about_145",
+    "question": "can heartbug detect anxiety attacks",
+    "answer": "no, heartbug cannot detect anxiety or emotional states. it only measures heart rhythm. if anxiety causes your heart to beat faster or irregularly, the device may record those heartbeat changes."
+  },
+  {
+    "id": "kb_company_q_about_146",
+    "question": "can heartbug detect sleep problems",
+    "answer": "no, heartbug does not track sleep quality or sleep disorders. it only records your heart rhythm while you sleep."
+  },
+  {
+    "id": "kb_company_q_about_150",
+    "question": "can heartbug detect dangerous rhythms",
+    "answer": "heartbug can record rhythms that appear fast, slow, or irregular, but it does not diagnose whether they are dangerous. specialist cardiologists review all recordings and determine if the rhythms are clinically significant."
+  },
+  {
+    "id": "kb_company_q_about_151",
+    "question": "how does heartbug upload data",
+    "answer": "heartbug uploads your data through the mobile app. the device first stores recordings internally, then sends them to your phone using bluetooth. once your phone has internet access, the app automatically uploads everything securely to the heartbug servers."
+  },
+  {
+    "id": "kb_company_q_about_152",
+    "question": "how does heartbug send my recordings",
+    "answer": "heartbug sends your recordings to your phone via bluetooth syncing. the phone then uploads them to the heartbug servers, where clinicians and cardiologists review them."
+  },
+  {
+    "id": "kb_company_q_about_153",
+    "question": "how does heartbug transmit ecg",
+    "answer": "ecg recordings are transferred from the device to the phone over bluetooth and then uploaded from the app to secure cloud servers whenever the phone has internet."
+  },
+  {
+    "id": "kb_company_q_about_154",
+    "question": "how does heartbug get data to doctors",
+    "answer": "heartbug clinicians and cardiologists review all your uploaded recordings. after your monitoring period ends, a full medical report is sent to your referring doctor."
+  },
+  {
+    "id": "kb_company_q_about_155",
+    "question": "how does heartbug upload my symptoms",
+    "answer": "when you tap “make a recording,” your symptom-triggered recording is saved on the device, then synced to your phone and uploaded the same way as automatic events."
+  },
+  {
+    "id": "kb_company_q_about_156",
+    "question": "how fast does heartbug upload data",
+    "answer": "uploads happen within seconds once your phone is close to the device, bluetooth is on, and you have an internet connection. the process is automatic and happens in the background."
+  },
+  {
+    "id": "kb_company_q_about_157",
+    "question": "does heartbug upload in real time",
+    "answer": "no, heartbug does not upload in real time. recordings upload when your phone is nearby with bluetooth and internet available. it is not a live-streaming device."
+  },
+  {
+    "id": "kb_company_q_about_158",
+    "question": "does heartbug upload automatically",
+    "answer": "yes, heartbug uploads automatically. as soon as your phone connects via bluetooth and has internet access, all recordings sync and upload without you needing to do anything."
+  },
+  {
+    "id": "kb_company_q_about_159",
+    "question": "does heartbug auto sync",
+    "answer": "yes, the device auto-syncs to your phone when bluetooth is enabled and the phone is close enough. the app handles the upload automatically afterward."
+  },
+  {
+    "id": "kb_company_q_about_160",
+    "question": "how long does heartbug take to sync",
+    "answer": "syncing usually takes only a few seconds, depending on how many recordings are stored on the device. even with multiple recordings, syncing is quick and happens in the background while you use your phone normally."
+  },
+  {
+    "id": "kb_company_q_about_161",
+    "question": "how does heartbug pair with the app",
+    "answer": "during setup, the app guides you through connecting your heartbug device using bluetooth. once paired, the connection happens automatically whenever your phone is nearby and bluetooth is turned on."
+  },
+  {
+    "id": "kb_company_q_about_162",
+    "question": "does heartbug require bluetooth",
+    "answer": "yes, heartbug needs bluetooth to sync recordings to your phone. without bluetooth, the device cannot transfer data to the app."
+  },
+  {
+    "id": "kb_company_q_about_164",
+    "question": "how often does heartbug sync bluetooth",
+    "answer": "heartbug syncs automatically whenever your phone is close enough, bluetooth is enabled, and the app is running. this typically happens many times throughout the day."
+  },
+  {
+    "id": "kb_company_q_about_165",
+    "question": "how does heartbug send data over bluetooth",
+    "answer": "when bluetooth is on, heartbug transfers stored recordings to the app using a secure, low-energy bluetooth connection designed for medical devices."
+  },
+
+  {
+    "id": "kb_company_q_about_167",
+    "question": "how do i make heartbug sync",
+    "answer": "make sure bluetooth is turned on, the app is open, and your phone is close to the device. once these conditions are met, syncing happens automatically."
+  },
+  {
+    "id": "kb_company_q_about_168",
+    "question": "does heartbug need internet to sync",
+    "answer": "heartbug does not need internet to sync to your phone—it only needs bluetooth. however, your phone does need internet afterward to upload the synced recordings to the heartbug servers."
+  },
+  {
+    "id": "kb_company_q_about_169",
+    "question": "does heartbug sync with hospital",
+    "answer": "no, heartbug does not sync directly with a hospital system. your recordings are uploaded securely to heartbug’s servers, where technicians and cardiologists review them. after review, your final report is sent to your referring doctor."
+  },
+  {
+    "id": "kb_company_q_about_170",
+    "question": "does heartbug connect directly to my doctor",
+    "answer": "no, heartbug does not connect directly to your doctor in real time. all recordings go to the heartbug clinical team first. they review your data and send a completed report to your doctor at the end of your monitoring period."
+  },
+  {
+    "id": "kb_company_q_about_171",
+    "question": "does heartbug message my doctor",
+    "answer": "heartbug does not message your doctor live. however, if our technicians identify an alertable event that requires urgent attention, we will notify your doctor as soon as it is clinically confirmed."
+  },
+  {
+    "id": "kb_company_q_about_172",
+    "question": "how does heartbug capture symptoms",
+    "answer": "heartbug captures your symptoms when you tell it. if you feel something—like palpitations, dizziness, fluttering or any unusual sensation—you can tap the “make a recording” button in the app or simply speak your symptom to me. the device then saves what your heart was doing at that exact moment."
+  },
+  {
+    "id": "kb_company_q_about_173",
+    "question": "how does heartbug record when i have symptoms",
+    "answer": "when you feel a symptom, you can tap the “make a recording” button or say your symptom aloud to me. heartbug will save the last 20 seconds before you pressed the button and record the next 60 seconds after, so your doctor can see what your heart was doing during your symptoms."
+  },
+  {
+    "id": "kb_company_q_about_174",
+    "question": "how does heartbug know i have palpitations",
+    "answer": "heartbug cannot feel palpitations. only you can. if you feel palpitations, you can tap “make a recording” or say something like “i’m feeling palpitations” to me, and the device will record the rhythm at that moment."
+  },
+  {
+    "id": "kb_company_q_about_175",
+    "question": "how does heartbug know when i feel dizzy",
+    "answer": "heartbug cannot detect dizziness by itself. if you feel dizzy, you can tell me your symptom or press the recording button so the device can capture what your heart was doing when you felt that way."
+  },
+  {
+    "id": "kb_company_q_about_176",
+    "question": "how does heartbug know when i feel faint",
+    "answer": "heartbug cannot sense fainting or the feeling of faintness. you need to tell me or tap the “make a recording” button when you feel faint so the device can capture the heart rhythm at that moment."
+  },
+  {
+    "id": "kb_company_q_about_177",
+    "question": "does heartbug sense when i am unwell",
+    "answer": "no, heartbug cannot sense how you feel. it only records electrical activity from your heart. if you feel unwell, you can tell me your symptom or tap the recording button to capture an event."
+  },
+  {
+    "id": "kb_company_q_about_178",
+    "question": "can heartbug tell if i feel something",
+    "answer": "no, heartbug cannot detect feelings or physical sensations. it relies on you to tap “make a recording” or speak your symptom to me whenever you notice something unusual."
+  },
+  {
+    "id": "kb_company_q_about_179",
+    "question": "how does heartbug detect dizziness",
+    "answer": "heartbug cannot detect dizziness. it only records your heart’s electrical activity. if you feel dizzy, you need to make a manual recording so your doctor can see what your heart was doing at that moment."
+  },
+  {
+    "id": "kb_company_q_about_180",
+    "question": "how does heartbug detect fainting",
+    "answer": "heartbug cannot detect fainting or sense when you lose consciousness. if fainting occurs, your doctor will review the recordings you make before or after the event, so it’s important to record whenever you can."
+  },
+  {
+    "id": "kb_company_q_about_181",
+    "question": "how does heartbug detect chest tightness",
+    "answer": "heartbug cannot detect chest tightness or chest pain. if you experience these symptoms, make a manual recording and seek medical help. chest tightness may require urgent attention."
+  },
+  {
+    "id": "kb_company_q_about_182",
+    "question": "does heartbug sense stress",
+    "answer": "no, heartbug cannot sense stress. it only monitors your heart rhythm. if you feel stressed and notice symptoms, you should make a manual recording."
+  },
+  {
+    "id": "kb_company_q_about_183",
+    "question": "does heartbug sense anxiety",
+    "answer": "no, heartbug cannot sense anxiety. only you can recognise how you feel. if anxiety causes symptoms like palpitations, you can record at that time."
+  },
+  {
+    "id": "kb_company_q_about_184",
+    "question": "does heartbug sense panic attacks",
+    "answer": "no, heartbug cannot detect panic attacks or emotional states. if you feel symptoms during a panic episode, you should make a manual recording to capture your heart rhythm."
+  },
+  {
+    "id": "kb_company_q_about_185",
+    "question": "does heartbug detect breathing issues",
+    "answer": "no, heartbug does not measure breathing or oxygen levels. if you have trouble breathing, you must seek medical attention and make a recording only if you are able."
+  },
+  {
+    "id": "kb_company_q_about_186",
+    "question": "does heartbug know when i stop breathing",
+    "answer": "no, heartbug cannot detect breathing stoppage. it monitors electrical signals from the heart only. breathing problems always require medical care."
+  },
+  {
+    "id": "kb_company_q_about_187",
+    "question": "does heartbug know when i'm upset",
+    "answer": "no, heartbug cannot sense emotions. if being upset causes noticeable heart symptoms, you can choose to make a manual recording."
+  },
+  {
+    "id": "kb_company_q_about_188",
+    "question": "does heartbug detect emotional changes",
+    "answer": "no, heartbug cannot detect emotional or mood changes. it only measures your heart rhythm. any symptoms you feel must be recorded manually if you want your doctor to review them."
+  },
+  {
+    "id": "kb_company_q_about_189",
+    "question": "do i need to press the heartbug button for symptoms",
+    "answer": "yes. if you feel symptoms like palpitations, dizziness, or chest fluttering, you should press the “make a recording” button in the app or tell me your symptom. this helps your doctor match your feelings with your heart rhythm."
+  },
+  {
+    "id": "kb_company_q_about_190",
+    "question": "what happens when i press the heartbug button",
+    "answer": "when you press the button, heartbug saves the last 20 seconds before you pressed it and then records the next 60 seconds after. this creates a complete snapshot of what your heart was doing during your symptoms."
+  },
+  {
+    "id": "kb_company_q_about_191",
+    "question": "does heartbug record if i forget to press the button",
+    "answer": "yes. heartbug also makes automatic recordings whenever it detects an irregular rhythm. however, these do not include your symptoms unless you manually record or tell me how you felt."
+  },
+  {
+    "id": "kb_company_q_about_192",
+    "question": "can i press the button multiple times",
+    "answer": "yes, you can press the button as many times as you need. every time you feel something unusual, it’s helpful to make a recording for your doctor."
+  },
+  {
+    "id": "kb_company_q_about_193",
+    "question": "what if i press the button by accident",
+    "answer": "no problem. the recording will still upload normally, and your doctor will simply see it as a regular manual recording. accidental presses do not harm the device or affect your monitoring."
+  },
+  {
+    "id": "kb_company_q_about_194",
+    "question": "what if i press the button too often",
+    "answer": "you can press the button as often as you feel symptoms. there is no limit for your manual recordings, and frequent recordings can help your doctor understand your symptoms better."
+  },
+  {
+    "id": "kb_company_q_about_195",
+    "question": "can heartbug record if i press the button late",
+    "answer": "yes. heartbug saves the last 20 seconds before you press the button, so even if you press it a little late, the beginning of your symptoms is still captured."
+  },
+  {
+    "id": "kb_company_q_about_196",
+    "question": "does the app record symptoms without the button",
+    "answer": "heartbug automatically records irregular rhythms, but it cannot know your symptoms unless you press the button or tell me what you felt. symptoms must be reported manually."
+  },
+  {
+    "id": "kb_company_q_about_197",
+    "question": "does the app listen for symptoms",
+    "answer": "no, the app does not listen for symptoms or detect how you feel. it only receives recordings from the heartbug device. symptoms must be reported by you."
+  },
+  {
+    "id": "kb_company_q_about_198",
+    "question": "can i report symptoms using the app only",
+    "answer": "yes. you can report symptoms by tapping the “make a recording” button in the app or by telling me your symptom. the device then records your heart rhythm at that moment."
+  },
+  {
+    "id": "kb_company_q_about_199",
+    "question": "does the app detect symptoms automatically",
+    "answer": "no, the app cannot detect symptoms automatically. only you know how you feel, so you need to report symptoms manually through the button or by speaking to me."
+  },
+  {
+    "id": "kb_company_q_about_200",
+    "question": "how does heartbug generate my report",
+    "answer": "after your monitoring period ends, all of your recordings are reviewed by trained cardiac technicians and specialist cardiologists. they examine every automatic and manual event, assess the heart rhythms, and create a detailed medical report that is sent to your referring doctor."
+  },
+  {
+    "id": "kb_company_q_about_201",
+    "question": "how does heartbug prepare results",
+    "answer": "your recordings are uploaded to the secure heartbug system, where clinicians review them, interpret the rhythms, and compile a final report that summarises all important findings for your doctor."
+  },
+  {
+    "id": "kb_company_q_about_202",
+    "question": "how does heartbug analyze data",
+    "answer": "ai helps highlight irregular patterns, but every recording is still checked manually by cardiac technicians and cardiologists. they analyse your heart rhythm, compare events, and document any significant findings."
+  },
+  {
+    "id": "kb_company_q_about_203",
+    "question": "how does heartbug review my recordings",
+    "answer": "each recording—automatic or manual—is viewed and assessed by the heartbug clinical team. they look for rhythm irregularities, changes in heart rate, and any events that may require medical attention."
+  },
+  {
+    "id": "kb_company_q_about_204",
+    "question": "how are heartbug results created",
+    "answer": "the final results are created by combining all recordings, your symptom-triggered events, and the clinicians’ interpretations into a structured report that your doctor receives."
+  },
+  {
+    "id": "kb_company_q_about_205",
+    "question": "how long does analysis take",
+    "answer": "analysis is performed after your full monitoring period is complete. reviewing all data can take some time because every heartbeat event is checked by technicians and cardiologists before the report is finalised."
+  },
+  {
+    "id": "kb_company_q_about_206",
+    "question": "how does heartbug process ecg",
+    "answer": "heartbug records the electrical signals of your heart and uploads them for clinical review. ai assists in identifying unusual rhythm patterns, but the final processing and interpretation are always done by human clinicians."
+  },
+  {
+    "id": "kb_company_q_about_207",
+    "question": "is heartbug report automated",
+    "answer": "no, the report is not automated. ai may assist with sorting and highlighting events, but every recording is manually reviewed and interpreted by qualified technicians and specialist cardiologists."
+  },
+  {
+    "id": "kb_company_q_about_208",
+    "question": "who checks heartbug results",
+    "answer": "your heartbug recordings are reviewed by trained cardiac technicians and then interpreted by specialist electrophysiologist cardiologists. the completed report is sent to your referring doctor."
+  },
+  {
+    "id": "kb_company_q_about_209",
+    "question": "how does heartbug send results to my doctor",
+    "answer": "after your monitoring period ends, your recordings are reviewed by cardiac technicians and specialist cardiologists. once the report is completed, it is securely sent to your referring doctor for review."
+  },
+  {
+    "id": "kb_company_q_about_210",
+    "question": "does my doctor see results instantly",
+    "answer": "no, your doctor does not see results instantly. recordings must first be reviewed by the heartbug clinical team. after the full analysis is completed, the final report is sent to your doctor."
+  },
+  {
+    "id": "kb_company_q_about_211",
+    "question": "how does my doctor get the heartbug report",
+    "answer": "your doctor receives the completed report electronically from heartbug once all your recordings have been analysed by technicians and cardiologists."
+  },
+  {
+    "id": "kb_company_q_about_212",
+    "question": "does heartbug notify my doctor when results are ready",
+    "answer": "yes, once the final report is complete, your doctor is notified and given access to the results. this is not instant—it happens only after full clinical review."
+  },
+  {
+    "id": "kb_company_q_about_213",
+    "question": "do doctors interpret heartbug data or machines",
+    "answer": "doctors interpret the data. ai may help identify unusual patterns, but all heartbug recordings are reviewed by trained cardiac technicians and specialist cardiologists before the final report is created."
+  },
+  {
+    "id": "kb_company_q_about_214",
+    "question": "does heartbug provide diagnosis",
+    "answer": "no, heartbug itself does not diagnose conditions. it records your heart rhythm and highlights irregularities. diagnosis is made by your doctor after reviewing the completed heartbug report."
+  },
+  {
+    "id": "kb_company_q_about_215",
+    "question": "who explains heartbug results to me",
+    "answer": "your referring doctor explains your heartbug results. heartbug cannot discuss your medical findings because only your doctor understands your full medical history and can provide proper clinical advice."
+  },
+  {
+    "id": "kb_company_q_about_216",
+    "question": "how quickly does heartbug send results",
+    "answer": "heartbug sends your results only after your full monitoring period is complete and all recordings have been reviewed by clinicians and cardiologists. this ensures your doctor receives a carefully analysed and accurate report."
+  },
+  {
+    "id": "kb_company_q_about_217",
+    "question": "does heartbug give results the same day",
+    "answer": "no, heartbug does not provide same-day results. the recordings must be reviewed thoroughly by the heartbug clinical team, which happens after your full monitoring period."
+  },
+  {
+    "id": "kb_company_q_about_218",
+    "question": "will i see results in the app",
+    "answer": "no, the app does not show results, reports, or recordings. you can only view live signal quality using the “see my heart” feature. your final results are sent directly to your referring doctor."
+  },
+  {
+    "id": "kb_company_q_about_219",
+    "question": "does heartbug give me results automatically",
+    "answer": "no, heartbug does not give results directly to you. once the clinical review is complete, your referring doctor will discuss the findings with you."
+  },
+  {
+    "id": "kb_company_q_about_220",
+    "question": "does heartbug predict heart issues",
+    "answer": "no, heartbug does not predict future heart problems. it only records your heart’s electrical activity so clinicians can review what actually happened during your monitoring period."
+  },
+  {
+    "id": "kb_company_q_about_221",
+    "question": "does heartbug warn me if something is wrong",
+    "answer": "no, heartbug does not warn you or give real-time alerts. it is not an emergency device. if you feel unwell at any time, you should seek medical help or call 000."
+  },
+  {
+    "id": "kb_company_q_about_222",
+    "question": "does heartbug tell me danger levels",
+    "answer": "no, heartbug does not show danger levels or interpret your heart rhythms for you. only your doctor can explain the medical significance of your recordings."
+  },
+  {
+    "id": "kb_company_q_about_223",
+    "question": "does heartbug rank my events",
+    "answer": "no, heartbug does not rank or score your events in the app. all recordings are reviewed later by clinicians and cardiologists, and your doctor receives the final report."
+  },
+  {
+    "id": "kb_company_q_about_224",
+    "question": "does heartbug send emergency alerts",
+    "answer": "no, heartbug does not send emergency alerts. it is not a real-time or emergency monitoring device. if you feel seriously unwell, you must call 000 immediately."
+  },
+  {
+    "id": "kb_company_q_about_225",
+    "question": "does heartbug notify hospital",
+    "answer": "no, heartbug does not notify any hospital or emergency service. your recordings are reviewed later by the heartbug clinical team."
+  },
+  {
+    "id": "kb_company_q_about_226",
+    "question": "does heartbug page my doctor",
+    "answer": "no, heartbug does not page or message your doctor in real time. doctors only receive your final report once the analysis is complete."
+  },
+  {
+    "id": "kb_company_q_about_227",
+    "question": "does heartbug send urgent warnings",
+    "answer": "heartbug does not provide urgent warnings to you or emergency teams. however, if the heartbug clinical team confirms an alertable event, they will notify your doctor as soon as possible—this is not real-time."
+  },
+  {
+    "id": "kb_company_q_about_228",
+    "question": "does heartbug alert if i faint",
+    "answer": "no, heartbug cannot detect fainting or alert anyone if you faint. if fainting occurs, seek medical help immediately."
+  },
+  {
+    "id": "kb_company_q_about_229",
+    "question": "does heartbug alert doctors in real-time",
+    "answer": "no, heartbug does not provide real-time alerts. all events are reviewed by the clinical team first, and doctors are notified only after a confirmed alertable finding."
+  },
+  {
+    "id": "kb_company_q_about_230",
+    "question": "will heartbug call an ambulance",
+    "answer": "no, heartbug cannot call an ambulance. if you feel very unwell, experience severe chest pain, or think something is wrong, call 000 right away."
+  },
+  {
+    "id": "kb_company_q_about_231",
+    "question": "will heartbug notify 000",
+    "answer": "no, heartbug does not contact 000 or any emergency service. it is not an emergency device and cannot request help on your behalf."
+  },
+  {
+    "id": "kb_company_q_about_232",
+    "question": "does my doctor watch heartbug live",
+    "answer": "no, your doctor does not watch your heartbug data live. heartbug is not a real-time monitoring system."
+  },
+  {
+    "id": "kb_company_q_about_233",
+    "question": "does heartbug stream live ecg to doctor",
+    "answer": "no, heartbug does not stream live ecg to your doctor. recordings are uploaded and reviewed later by the heartbug clinical team before the final report is sent to your doctor."
+  },
+  {
+    "id": "kb_company_q_about_234",
+    "question": "can my doctor monitor me while wearing heartbug",
+    "answer": "no, your doctor cannot monitor you live while you are wearing heartbug. all data is reviewed after it is uploaded, not in real time."
+  },
+  {
+    "id": "kb_company_q_about_235",
+    "question": "does heartbug give live feed",
+    "answer": "no, heartbug does not provide a live feed to doctors or emergency services. it records your heart rhythm and uploads the data when your phone syncs."
+  },
+  {
+    "id": "kb_company_q_about_236",
+    "question": "does heartbug show live heart monitor",
+    "answer": "you can view a live signal preview using the “see my heart” feature in the app, but this is only for checking signal quality. it is not streamed or shared with doctors."
+  },
+  {
+    "id": "kb_company_q_about_237",
+    "question": "do doctors track heartbug all day",
+    "answer": "no, doctors do not track heartbug all day. your data is reviewed later by clinicians and cardiologists, and your doctor receives the full report after your monitoring is finished."
+  },
+  {
+    "id": "kb_company_q_about_238",
+    "question": "can my cardiologist watch recordings immediately",
+    "answer": "no, your cardiologist cannot see recordings immediately. all events must first be uploaded and reviewed by the heartbug clinical team before the final report is sent to your doctor."
+  },
+  {
+    "id": "kb_company_q_about_239",
+    "question": "will doctor contact me if heartbug finds something",
+    "answer": "your doctor may contact you if the heartbug clinical team identifies something that needs attention. this is not real-time. technicians first review the event, and if it meets the criteria for an alertable finding, your doctor is notified as soon as it is clinically confirmed."
+  },
+  {
+    "id": "kb_company_q_about_240",
+    "question": "does heartbug send messages to doctor",
+    "answer": "heartbug does not send live messages to your doctor. only clinically confirmed alertable events are passed on to your doctor, and your full report is sent after your monitoring period ends."
+  },
+  {
+    "id": "kb_company_q_about_241",
+    "question": "can doctor text me through heartbug",
+    "answer": "no, doctors cannot text you through heartbug. any communication about your results will come directly from your doctor or their clinic, not through the device or the app."
+  },
+  {
+    "id": "kb_company_q_about_242",
+    "question": "do doctors get notified when events happen",
+    "answer": "doctors are not notified instantly when events happen. recordings are reviewed by heartbug technicians first. if an event is confirmed as alertable, your doctor will be notified—this is not real-time."
+  },
+  {
+    "id": "kb_company_q_about_243",
+    "question": "does doctor get alerts for every recording",
+    "answer": "no, doctors do not receive alerts for every recording. they are notified only if the heartbug clinical team identifies a confirmed alertable event. all other recordings are included in the final report sent after your monitoring period."
+  },
+  {
+    "id": "kb_company_q_about_244",
+    "question": "can heartbug detect heart attack and alert doctor",
+    "answer": "no, heartbug cannot detect a heart attack or alert your doctor in real time. it is not an emergency device. if you have chest pain, trouble breathing, collapse, or feel very unwell, you must call 000 immediately."
+  },
+  {
+    "id": "kb_company_q_about_245",
+    "question": "will heartbug call medical team",
+    "answer": "no, heartbug cannot call a medical team or contact emergency services. it only records your heart rhythm and uploads the data for later review."
+  },
+  {
+    "id": "kb_company_q_about_246",
+    "question": "does heartbug detect dangerous arrhythmias live",
+    "answer": "no, heartbug does not detect or alert dangerous arrhythmias in real time. recordings are reviewed by the heartbug clinical team first, and your doctor is notified only if a confirmed alertable event is found—this is not immediate."
+  },
+  {
+    "id": "kb_company_q_about_247",
+    "question": "will heartbug notify if i collapse",
+    "answer": "no, heartbug cannot detect collapse, fainting, or physical distress. it does not provide automatic alerts. if you collapse or feel seriously unwell, emergency services (000) must be contacted right away."
+  },
+  {
+    "id": "kb_company_q_about_248",
+    "question": "can heartbug monitor emotional state",
+    "answer": "no, heartbug cannot monitor your emotional state. it only measures the electrical activity of your heart and cannot detect feelings, mood, or stress levels."
+  },
+  {
+    "id": "kb_company_q_about_249",
+    "question": "does heartbug detect mental health issues",
+    "answer": "no, heartbug does not detect mental health conditions. it cannot sense anxiety, depression, panic attacks, or emotional changes. if you feel symptoms in your body, you need to make a manual recording for your doctor to review."
+  },
+  {
+    "id": "kb_company_q_about_250",
+    "question": "does heartbug track steps",
+    "answer": "no, heartbug does not track steps or movement. it is not a fitness or activity tracker. it only records your heart’s electrical activity."
+  },
+  {
+    "id": "kb_company_q_about_251",
+    "question": "does heartbug track-my movement",
+    "answer": "no, heartbug does not track movement, activity, or physical exercise. its only purpose is to monitor heart rhythm."
+  },
+  {
+    "id": "kb_company_q_about_252",
+    "question": "does heartbug track my sleep cycles",
+    "answer": "no, heartbug does not track sleep cycles or sleep quality. it only records your heart rhythm while you sleep."
+  },
+  {
+    "id": "kb_company_q_about_253",
+    "question": "does heartbug measure oxygen levels",
+    "answer": "no, heartbug does not measure blood oxygen levels. it only captures electrical signals from your heart."
+  },
+  {
+    "id": "kb_company_q_about_254",
+    "question": "does heartbug measure blood pressure",
+    "answer": "no, heartbug does not measure blood pressure. it cannot tell if your blood pressure is high or low."
+  },
+  {
+    "id": "kb_company_q_about_256",
+    "question": "does heartbug track calories",
+    "answer": "no, heartbug does not track calories or fitness metrics. it is a medical heart monitor, not a fitness device."
+  },
+  {
+    "id": "kb_company_q_about_257",
+    "question": "does heartbug track fitness levels",
+    "answer": "no, heartbug does not track fitness levels or exercise performance. it only monitors your heart rhythm through the patches on your chest."
+  },
+  {
+    "id": "kb_company_q_about_258",
+    "question": "does heartbug detect my surroundings",
+    "answer": "no, heartbug does not detect your surroundings. it cannot sense noise, movement, location, or anything happening around you. it only measures the electrical signals from your heart."
+  },
+  {
+    "id": "kb_company_q_about_259",
+    "question": "does heartbug record sounds",
+    "answer": "no, heartbug does not record any sounds. the device cannot hear or capture audio. the app only listens **when you press the start button** to use voice commands with me."
+  },
+  {
+    "id": "kb_company_q_about_260",
+    "question": "does heartbug listen to conversations",
+    "answer": "no, heartbug does not listen to conversations. the device cannot hear anything. the app only uses the microphone **after you press start** to speak to me, and it stops listening as soon as the interaction ends."
+  },
+  {
+    "id": "kb_company_q_about_261",
+    "question": "does heartbug monitor my breathing",
+    "answer": "no, heartbug does not monitor breathing or oxygen levels. it only records heart rhythm. it cannot detect if you are breathing fast, slow, or irregularly."
+  },
+  {
+    "id": "kb_company_q_about_262",
+    "question": "does heartbug detect falls",
+    "answer": "no, heartbug does not detect falls or motion. if you collapse or faint, the device cannot sense it, and it cannot alert anyone. if you feel seriously unwell, you must call 000 immediately."
+  },
+  {
+    "id": "kb_company_q_about_263",
+    "question": "can heartbug diagnose heart attacks",
+    "answer": "no, heartbug cannot diagnose a heart attack. it only records your heart’s electrical activity. if you have chest pain, shortness of breath, or think something is wrong, call 000 immediately."
+  },
+  {
+    "id": "kb_company_q_about_264",
+    "question": "can heartbug diagnose heart disease",
+    "answer": "no, heartbug does not diagnose heart disease. it simply records your heart rhythm for your doctor to review. diagnosis must be made by a qualified doctor based on your full medical history and tests."
+  },
+  {
+    "id": "kb_company_q_about_265",
+    "question": "can heartbug diagnose blockages",
+    "answer": "no, heartbug cannot detect or diagnose blocked arteries. blockages require tests such as blood tests, ultrasounds, or imaging ordered by your doctor."
+  },
+  {
+    "id": "kb_company_q_about_266",
+    "question": "can heartbug diagnose valve problems",
+    "answer": "no, heartbug cannot diagnose valve issues. valve problems are usually found using ultrasounds like echocardiograms, not ecg monitors."
+  },
+  {
+    "id": "kb_company_q_about_267",
+    "question": "can heartbug detect stroke symptoms",
+    "answer": "no, heartbug cannot detect stroke or stroke symptoms. if you notice sudden weakness, numbness, difficulty speaking, or facial drooping, call 000 immediately."
+  },
+  {
+    "id": "kb_company_q_about_269",
+    "question": "can heartbug diagnose fainting causes",
+    "answer": "no, heartbug cannot diagnose why you faint. it records your heart rhythm, but only your doctor can determine the cause of fainting based on your recordings and other medical tests."
+  },
+  {
+    "id": "kb_company_q_about_270",
+    "question": "does heartbug know if i'm healthy",
+    "answer": "no, heartbug cannot tell if you are healthy or unhealthy. it only records your heart’s electrical activity. your doctor reviews the final report and decides what it means for your health."
+  },
+  {
+    "id": "kb_company_q_about_271",
+    "question": "does heartbug know when i'm unwell",
+    "answer": "no, heartbug cannot sense how you feel or know when you are unwell. if you feel symptoms, you need to press the recording button or tell me so your doctor can compare your symptoms with your heart rhythm."
+  },
+  {
+    "id": "kb_company_q_about_272",
+    "question": "does heartbug decide if my rhythm is dangerous",
+    "answer": "no, heartbug does not decide danger levels. it records unusual rhythms, but only trained clinicians and cardiologists can determine whether something is dangerous or clinically important."
+  },
+  {
+    "id": "kb_company_q_about_273",
+    "question": "does heartbug warn me directly",
+    "answer": "no, heartbug does not warn you or give danger alerts. it is not an emergency device. if you feel seriously unwell, call 000 immediately."
+  },
+  {
+    "id": "kb_company_q_about_274",
+    "question": "does heartbug rank my symptoms",
+    "answer": "no, heartbug does not rank or score your symptoms. symptom information only appears when you manually record or tell me what you felt."
+  },
+  {
+    "id": "kb_company_q_about_275",
+    "question": "does heartbug predict health problems",
+    "answer": "no, heartbug cannot predict future health issues. it only records what your heart is doing during your monitoring period."
+  },
+  {
+    "id": "kb_company_q_about_276",
+    "question": "does heartbug have ai",
+    "answer": "yes, heartbug uses ai to help identify unusual rhythm patterns and to power me, the virtual assistant. however, all recordings are still reviewed by human clinicians and cardiologists. ai does not diagnose or make medical decisions."
+  },
+  {
+    "id": "kb_company_q_about_277",
+    "question": "how does heartbug filter noise",
+    "answer": "heartbug uses built-in filtering to reduce noise from movement, clothing friction, and everyday activity. the device focuses on the electrical signals coming from the heart and filters out signals that do not match normal ecg patterns."
+  },
+  {
+    "id": "kb_company_q_about_278",
+    "question": "how does heartbug handle motion artifacts",
+    "answer": "motion artifacts—caused by movement, stretching, or rubbing—are reduced by heartbug’s signal-processing filters. while some noise is normal during activity, the device still works to keep the ecg trace as clean as possible."
+  },
+  {
+    "id": "kb_company_q_about_279",
+    "question": "how does heartbug manage bad signal",
+    "answer": "if the signal becomes weak or noisy, heartbug continues trying to record but may show reduced signal quality in the app. most issues come from loose stickers or poor skin contact, which are easy to fix."
+  },
+  {
+    "id": "kb_company_q_about_280",
+    "question": "does heartbug detect poor contact",
+    "answer": "yes, heartbug can detect when the contact between the device and the patches is poor. if the connection is very weak, the device may show poor signal in the “see my heart” screen."
+  },
+  {
+    "id": "kb_company_q_about_281",
+    "question": "why does heartbug show poor signal",
+    "answer": "poor signal usually means the stickers are starting to peel, the skin is sweaty, or the patch has shifted. gently pressing the patch down or replacing a loose one normally fixes the issue."
+  },
+  {
+    "id": "kb_company_q_about_282",
+    "question": "how does heartbug avoid false recordings",
+    "answer": "heartbug uses algorithms to tell the difference between noise and true heart rhythm events. this helps prevent false recordings caused by movement or poor contact."
+  },
+  {
+    "id": "kb_company_q_about_283",
+    "question": "how does heartbug avoid noise during movement",
+    "answer": "heartbug applies filters that reduce electrical noise created by everyday motion. although some noise is expected during activity, the device is designed to keep the heart signal readable."
+  },
+  {
+    "id": "kb_company_q_about_284",
+    "question": "how does heartbug get clean ecg",
+    "answer": "clean ecg comes from good skin contact, fresh patches, and proper placement. heartbug’s internal filtering then removes minor noise to produce a clear recording for clinicians."
+  },
+  {
+    "id": "kb_company_q_about_285",
+    "question": "how does heartbug detect loose patch",
+    "answer": "heartbug detects loose or lifting patches when the electrical signal becomes weak or unstable. this usually appears as poor signal quality on the “see my heart” feature."
+  },
+  {
+    "id": "kb_company_q_about_286",
+    "question": "what happens if the patch peels slightly",
+    "answer": "if a patch is peeling, the signal may drop or become noisy. you should replace only the peeling patch with a new one to restore good contact."
+  },
+  {
+    "id": "kb_company_q_about_287",
+    "question": "what if heartbug signal quality drops",
+    "answer": "if the signal drops, check the patches, press them down gently, or replace the loose one. once the contact is restored, the signal returns to normal and recording continues properly."
+  },
+  {
+    "id": "kb_company_q_about_288",
+    "question": "what algorithm does heartbug use",
+    "answer": "heartbug uses medically validated signal-processing algorithms to identify unusual heart rhythm patterns. these algorithms help highlight irregular activity, but all recordings are still reviewed by trained clinicians and specialist cardiologists."
+  },
+  {
+    "id": "kb_company_q_about_289",
+    "question": "how accurate is heartbug detection",
+    "answer": "heartbug is designed to accurately capture the electrical activity of your heart through high-quality ecg signals. detection accuracy depends on good skin contact and proper patch placement. all important events are confirmed manually by clinicians to ensure accuracy."
+  },
+  {
+    "id": "kb_company_q_about_290",
+    "question": "how does heartbug decide if a beat is irregular",
+    "answer": "heartbug’s algorithms look for electrical patterns that differ from normal rhythm—such as beats that come too early, too late, too fast, or too slow. when the device sees something outside the normal pattern, it saves a recording for clinical review."
+  },
+  {
+    "id": "kb_company_q_about_291",
+    "question": "how does heartbug measure accuracy",
+    "answer": "accuracy is ensured through a combination of device filtering, clean patch contact, and clinical review. while the algorithm flags unusual rhythms, technicians and cardiologists confirm all findings before your final report is created."
+  },
+  {
+    "id": "kb_company_q_about_292",
+    "question": "is heartbug algorithm FDA or TGA certified",
+    "answer": "yes. heartbug is a regulated medical device and meets the standards required by the australian therapeutic goods administration (TGA). the system is clinically validated and approved for medical use."
+  },
+  {
+    "id": "kb_company_q_about_293",
+    "question": "does heartbug use machine learning",
+    "answer": "yes, heartbug uses machine learning to help identify unusual rhythm patterns and to support me, the virtual assistant. however, ai does not diagnose conditions—human clinicians review everything."
+  },
+  {
+    "id": "kb_company_q_about_294",
+    "question": "how does heartbug identify arrhythmias",
+    "answer": "heartbug identifies potential arrhythmias by analysing electrical patterns in each heartbeat. if a pattern looks abnormal, the device records it so clinicians can interpret the rhythm properly."
+  },
+  {
+    "id": "kb_company_q_about_295",
+    "question": "does heartbug use pattern recognition",
+    "answer": "yes, the device uses pattern-recognition techniques to detect heartbeats that look different from your normal rhythm. once detected, the event is saved for clinical review."
+  },
+  {
+    "id": "kb_company_q_about_296",
+    "question": "is heartbug clinically validated",
+    "answer": "yes, heartbug is clinically validated and reviewed by specialist electrophysiologist cardiologists. every recording is checked manually to ensure accuracy and reliability."
+  },
+  {
+    "id": "kb_company_q_about_297",
+    "question": "does heartbug have error correction",
+    "answer": "yes, heartbug has signal-processing filters that help correct minor noise and motion artefacts. however, final interpretation is always done by human experts to ensure accuracy."
+  },
+  {
+    "id": "kb_company_q_about_298",
+    "question": "what sensor does heartbug use",
+    "answer": "heartbug uses medical-grade ECG electrodes through two chest patches. these patches detect the tiny electrical signals your heart produces with every beat."
+  },
+  {
+    "id": "kb_company_q_about_299",
+    "question": "what ecg technology does heartbug use",
+    "answer": "heartbug uses a single-lead ECG system, which records the electrical activity of your heart through two adhesive electrodes placed on your chest."
+  },
+  {
+    "id": "kb_company_q_about_300",
+    "question": "what electronics are inside heartbug",
+    "answer": "inside heartbug is a low-power medical ECG sensing circuit, a processor for signal filtering, bluetooth for syncing, and internal memory for storing recordings before upload."
+  },
+  {
+    "id": "kb_company_q_about_301",
+    "question": "does heartbug have a processor",
+    "answer": "yes, heartbug contains a small, low-power processor that filters noise, detects irregular patterns, and prepares ECG data for syncing to the app."
+  },
+  {
+    "id": "kb_company_q_about_302",
+    "question": "how much memory does heartbug have",
+    "answer": "heartbug has enough internal memory to store up to 40 ECG events at a time. once recordings are synced to your phone, space is cleared for new events."
+  },
+  {
+    "id": "kb_company_q_about_303",
+    "question": "does heartbug have RAM",
+    "answer": "yes, like all microcontroller-based devices, heartbug uses a small amount of RAM to process ECG signals and manage internal operations."
+  },
+  {
+    "id": "kb_company_q_about_304",
+    "question": "what microcontroller does heartbug have",
+    "answer": "heartbug uses a low-power medical-grade microcontroller designed for ECG signal acquisition and bluetooth communication. the exact model is not disclosed publicly."
+  },
+  {
+    "id": "kb_company_q_about_305",
+    "question": "what type of battery does heartbug use",
+    "answer": "heartbug uses a sealed, long-life medical battery. it cannot be charged or replaced by the patient. the battery lasts for the full monitoring period."
+  },
+  {
+    "id": "kb_company_q_about_306",
+    "question": "does heartbug have multiple electrodes",
+    "answer": "heartbug uses two electrodes, provided through the two chest patches. together they create a single-lead ECG signal."
+  },
+  {
+    "id": "kb_company_q_about_307",
+    "question": "does heartbug measure impedance",
+    "answer": "no, heartbug does not measure body impedance. it only measures electrical activity from the heart through the adhesive patches."
+  },
+  {
+    "id": "kb_company_q_about_308",
+    "question": "does heartbug measure oxygen",
+    "answer": "no, heartbug does not measure oxygen levels. it only records electrical activity from your heart and does not monitor blood oxygen or breathing."
+  },
+  {
+    "id": "kb_company_q_about_309",
+    "question": "does heartbug measure temperature",
+    "answer": "no, heartbug does not measure body temperature. it is not designed to track vital signs other than heart rhythm."
+  },
+  {
+    "id": "kb_company_q_about_310",
+    "question": "does heartbug sense hydration",
+    "answer": "no, heartbug cannot sense hydration levels or detect dehydration. it only records heart rhythm data."
+  },
+  {
+    "id": "kb_company_q_about_311",
+    "question": "does heartbug detect chemicals",
+    "answer": "no, heartbug does not detect chemicals, hormones, or any substances in your body. it measures electrical signals only."
+  },
+  {
+    "id": "kb_company_q_about_312",
+    "question": "does heartbug detect infection",
+    "answer": "no, heartbug cannot detect infections. it does not measure temperature, oxygen, inflammation, or other infection markers."
+  },
+  {
+    "id": "kb_company_q_about_313",
+    "question": "does heartbug analyse blood pressure",
+    "answer": "no, heartbug does not measure or analyse blood pressure. if you need blood pressure monitoring, your doctor will recommend separate testing."
+  },
+  {
+    "id": "kb_company_q_about_314",
+    "question": "can heartbug detect body position",
+    "answer": "no, heartbug cannot detect body position such as standing, sitting, or lying down. it only records heart activity through two chest stickers."
+  },
+  {
+    "id": "kb_company_q_about_315",
+    "question": "can heartbug detect falls",
+    "answer": "no, heartbug cannot detect falls or motion. it does not sense movement or physical activity levels. if you collapse or faint, it cannot alert anyone."
+  },
+  {
+    "id": "kb_company_q_about_316",
+    "question": "can heartbug detect sleep stages",
+    "answer": "no, heartbug cannot detect sleep stages or sleep quality. it only records your heart rhythm while you sleep."
+  },
+  {
+    "id": "kb_company_q_about_317",
+    "question": "how long does the heartbug battery last exactly",
+    "answer": "the heartbug battery is designed to last for the entire monitoring period, which is typically up to 28 days or longer. it does not require charging and will last the full duration of your study."
+  },
+  {
+    "id": "kb_company_q_about_318",
+    "question": "how many days does heartbug run on one battery",
+    "answer": "heartbug runs for more than 28 days on a single sealed medical battery. the battery is built to last the full monitoring period without charging."
+  },
+  {
+    "id": "kb_company_q_about_319",
+    "question": "does heartbug last 28 days",
+    "answer": "yes, heartbug is designed to last the full 28-day monitoring period, and often even longer. you do not need to charge or replace the battery."
+  },
+  {
+    "id": "kb_company_q_about_320",
+    "question": "does battery drain faster with activity",
+    "answer": "no, your physical activity does not affect the battery life. movement, exercise, or daily activity does not change how long the battery lasts."
+  },
+  {
+    "id": "kb_company_q_about_321",
+    "question": "why did my heartbug battery run out early",
+    "answer": "early battery depletion is very rare. if it happens, contact the heartbug patient care team for a replacement device. the battery is sealed and not user-replaceable."
+  },
+  {
+    "id": "kb_company_q_about_322",
+    "question": "does cold weather affect battery",
+    "answer": "extremely cold temperatures may cause the battery to appear weaker temporarily, but under normal conditions it still lasts the full monitoring period."
+  },
+  {
+    "id": "kb_company_q_about_323",
+    "question": "does heat affect heartbug battery",
+    "answer": "very hot environments can stress most batteries, but normal daily temperatures will not affect your heartbug’s battery life. it is designed for everyday use."
+  },
+  {
+    "id": "kb_company_q_about_324",
+    "question": "does movement reduce battery life",
+    "answer": "no, movement does not reduce the battery life. walking, exercising, or normal daily activity does not impact how long the device runs."
+  },
+  {
+    "id": "kb_company_q_about_325",
+    "question": "can i recharge heartbug",
+    "answer": "no, you cannot recharge heartbug. it uses a sealed medical battery designed to last the entire monitoring period without charging."
+  },
+  {
+    "id": "kb_company_q_about_326",
+    "question": "how do i charge heartbug",
+    "answer": "heartbug does not require charging. there is no charging port or cable. the battery is built to last more than 28 days."
+  },
+  {
+    "id": "kb_company_q_about_327",
+    "question": "can i plug heartbug into power",
+    "answer": "no, heartbug cannot be plugged into power. it is a fully sealed medical device with no external charging connection."
+  },
+  {
+    "id": "kb_company_q_about_328",
+    "question": "does heartbug come with a charger",
+    "answer": "no, heartbug does not come with a charger because it does not need one. the battery lasts the entire monitoring period."
+  },
+  {
+    "id": "kb_company_q_about_329",
+    "question": "does heartbug use replaceable batteries",
+    "answer": "no, heartbug does not use replaceable batteries. the battery is sealed inside the device and cannot be changed by the patient."
+  },
+  {
+    "id": "kb_company_q_about_330",
+    "question": "can i install a new battery in heartbug",
+    "answer": "no, the battery cannot be replaced or opened. if the battery ever runs out early, contact the heartbug patient care team for help."
+  },
+  {
+    "id": "kb_company_q_about_331",
+    "question": "does the clinic recharge heartbug",
+    "answer": "no, the clinic does not recharge heartbug. each device contains a sealed long-life battery designed to last through your entire monitoring period."
+  },
+  {
+    "id": "kb_company_q_about_332",
+    "question": "does heartbug charge through the app",
+    "answer": "no, the app cannot charge heartbug. the device does not support charging in any form."
+  },
+  {
+    "id": "kb_company_q_about_333",
+    "question": "does heartbug show battery percentage",
+    "answer": "no, the heartbug device does not show a battery percentage. however, the app will automatically notify you if the battery is running low."
+  },
+  {
+    "id": "kb_company_q_about_334",
+    "question": "how do i know heartbug is low on battery",
+    "answer": "you will receive a notification in the app when the battery is low. this is the only way to know, as the device itself does not display battery levels."
+  },
+  {
+    "id": "kb_company_q_about_335",
+    "question": "does the app warn about low battery",
+    "answer": "yes, the app will alert you if the heartbug battery becomes low. this ensures you have enough time to contact patient care for a replacement if needed."
+  },
+  {
+    "id": "kb_company_q_about_336",
+    "question": "does heartbug blink when battery is low",
+    "answer": "no, the lights on the device do not indicate battery status. light flashes are only for lead contact, pairing, or device activity—not battery level."
+  },
+  {
+    "id": "kb_company_q_about_337",
+    "question": "does heartbug stop recording when battery is low",
+    "answer": "heartbug will eventually stop recording if the battery becomes fully depleted, but the app will notify you well before this happens so the device can be replaced if needed."
+  },
+  {
+    "id": "kb_company_q_about_338",
+    "question": "why is my heartbug light dim",
+    "answer": "a dim or faint light does not indicate battery level. the device light intensity is normal and not related to battery status. only the app provides low-battery alerts."
+  },
+  {
+    "id": "kb_company_q_about_339",
+    "question": "does light blinking mean low battery",
+    "answer": "no, blinking lights do not indicate low battery. they only show lead contact (green), pairing (blue), or leads-off or firmware update (red). battery alerts come through the app."
+  },
+  {
+    "id": "kb_company_q_about_340",
+    "question": "does light colour indicate battery status",
+    "answer": "no, the light colours on heartbug do not represent battery status. battery information is only provided through notifications in the app."
+  },
+  {
+    "id": "kb_company_q_about_341",
+    "question": "how much data can heartbug hold",
+    "answer": "heartbug can hold up to 40 ECG events at a time. these include both automatic recordings and manual recordings you trigger during symptoms."
+  },
+  {
+    "id": "kb_company_q_about_342",
+    "question": "how many recordings can heartbug store",
+    "answer": "heartbug can store a maximum of 40 recordings before it needs to sync with your phone."
+  },
+  {
+    "id": "kb_company_q_about_343",
+    "question": "how many events fit in heartbug",
+    "answer": "the device can store 40 events in its internal memory. once it syncs to your phone, space is freed for new recordings."
+  },
+  {
+    "id": "kb_company_q_about_344",
+    "question": "does heartbug have data limits",
+    "answer": "yes, heartbug has a fixed limit of 40 recordings. after syncing, the device clears space automatically."
+  },
+  {
+    "id": "kb_company_q_about_345",
+    "question": "can heartbug run out of storage",
+    "answer": "yes, the device can temporarily run out of storage if it has collected 40 recordings and hasn’t synced with your phone. once the phone connects via bluetooth, everything uploads and storage is cleared."
+  },
+  {
+    "id": "kb_company_q_about_346",
+    "question": "what happens if storage is full",
+    "answer": "if storage is full, heartbug will overwrite the oldest recording with a new one. syncing to your phone prevents any data loss because the phone uploads everything to the cloud."
+  },
+  {
+    "id": "kb_company_q_about_347",
+    "question": "does heartbug overwrite older recordings",
+    "answer": "yes, if the device reaches its 40-event limit, it automatically overwrites the oldest recordings with new ones. once synced, no recordings are lost."
+  },
+  {
+    "id": "kb_company_q_about_348",
+    "question": "does heartbug delete old data automatically",
+    "answer": "yes, heartbug automatically replaces old recordings when its memory is full, but only if they have already been synced to your phone."
+  },
+  {
+    "id": "kb_company_q_about_349",
+    "question": "does heartbug save every heartbeat",
+    "answer": "no, heartbug does not save every heartbeat. it records short ECG clips during automatic events or when you press the recording button. continuous full-time storage is not required for diagnosis."
+  },
+  {
+    "id": "kb_company_q_about_350",
+    "question": "how long does heartbug keep data",
+    "answer": "heartbug only keeps your data on the device until it syncs with your phone. once uploaded to the secure heartbug servers, the device clears space automatically."
+  },
+  {
+    "id": "kb_company_q_about_351",
+    "question": "does heartbug clear data after upload",
+    "answer": "yes, after your recordings sync to your phone and upload successfully, heartbug clears its internal memory to make room for new events."
+  },
+  {
+    "id": "kb_company_q_about_352",
+    "question": "does heartbug keep a backup",
+    "answer": "no, the device itself does not keep a backup. your data is stored securely on the heartbug servers after upload, not on the device."
+  },
+  {
+    "id": "kb_company_q_about_353",
+    "question": "does heartbug reset after return",
+    "answer": "yes, after a patient returns the device, it is fully wiped and reset before being used again. no data from previous patients remains on the device."
+  },
+  {
+    "id": "kb_company_q_about_354",
+    "question": "does heartbug store data permanently",
+    "answer": "no, heartbug does not store data permanently on the device. data is only held temporarily until it syncs to your phone and uploads to the server."
+  },
+  {
+    "id": "kb_company_q_about_355",
+    "question": "is heartbug data wiped after each patient",
+    "answer": "yes, all data is securely removed from the device after each monitoring period. every device is cleaned, reset, and wiped before it is given to another patient."
+  },
+  {
+    "id": "kb_company_q_about_356",
+    "question": "what happens to my data after monitoring ends",
+    "answer": "once your monitoring ends, your recordings remain safely stored on the secure heartbug servers. clinicians analyse them, prepare your final report, and then your doctor discusses the results with you. the device itself no longer contains your data."
+  },
+  {
+    "id": "kb_company_q_about_357",
+    "question": "can heartbug data become corrupted",
+    "answer": "it is extremely rare for heartbug data to become corrupted. recordings are saved in small, secure segments and synced to your phone frequently, which protects your data from loss."
+  },
+  {
+    "id": "kb_company_q_about_358",
+    "question": "can recordings be lost",
+    "answer": "recordings are only at risk of being lost if the device reaches its 40-event limit and has not synced to your phone. once your phone syncs the data, nothing is lost and everything is safely uploaded to the heartbug servers."
+  },
+  {
+    "id": "kb_company_q_about_359",
+    "question": "what if heartbug fails mid-recording",
+    "answer": "if heartbug loses contact briefly mid-recording, it will save whatever portion of the ECG it was able to collect. once it reconnects, it continues monitoring normally. the clinical team can still review incomplete recordings."
+  },
+  {
+    "id": "kb_company_q_about_360",
+    "question": "what if the event does not save",
+    "answer": "if an event does not save, heartbug will continue monitoring and will capture future events automatically. you can also press the recording button again if you feel symptoms. syncing to your phone prevents storage issues."
+  },
+  {
+    "id": "kb_company_q_about_361",
+    "question": "can heartbug data be recovered",
+    "answer": "if the data has already synced to your phone or uploaded to the heartbug servers, it cannot be lost and does not need recovery. unsynced data on the device cannot be recovered if the device is physically damaged, but this is extremely uncommon."
+  },
+  {
+    "id": "kb_company_q_about_362",
+    "question": "what happens if bluetooth fails",
+    "answer": "if bluetooth fails, heartbug cannot sync recordings to your phone. the device will keep storing events until bluetooth reconnects. restart your phone and reopen the app if the connection does not return after basic troubleshooting."
+  },
+  {
+    "id": "kb_company_q_about_363",
+    "question": "why is heartbug not connecting to bluetooth",
+    "answer": "heartbug may not connect if bluetooth is off, the app is closed, the phone is too far away, or another device is interfering. turning bluetooth off and on again, restarting your phone, or reopening the app usually fixes it."
+  },
+  {
+    "id": "kb_company_q_about_364",
+    "question": "how often does heartbug use bluetooth",
+    "answer": "heartbug uses bluetooth whenever your phone is nearby and bluetooth is enabled. syncing happens automatically in the background multiple times throughout the day."
+  },
+  {
+    "id": "kb_company_q_about_365",
+    "question": "does heartbug use bluetooth all the time",
+    "answer": "heartbug uses bluetooth only when your phone is within range. the rest of the time it stores recordings internally and waits for the next sync opportunity."
+  },
+  {
+    "id": "kb_company_q_about_366",
+    "question": "can i turn bluetooth off",
+    "answer": "you can turn bluetooth off, but heartbug will not sync while it is off. the device will continue recording, and the data will upload once bluetooth is back on."
+  },
+  {
+    "id": "kb_company_q_about_367",
+    "question": "what happens if i disable bluetooth",
+    "answer": "if bluetooth is disabled, heartbug cannot send recordings to your phone. turn bluetooth back on to allow syncing. if it still won’t connect, restart your phone and reopen the app."
+  },
+  {
+    "id": "kb_company_q_about_368",
+    "question": "does heartbug work without bluetooth",
+    "answer": "heartbug continues recording without bluetooth, but it cannot upload or sync data until bluetooth is turned back on and the phone is nearby."
+  },
+  {
+    "id": "kb_company_q_about_369",
+    "question": "why does bluetooth disconnect",
+    "answer": "bluetooth may disconnect if the phone moves too far away, the app is closed, or the phone goes into low-power mode. reopening the app or restarting your phone usually restores the connection."
+  },
+  {
+    "id": "kb_company_q_about_370",
+    "question": "how far can i go from my phone",
+    "answer": "bluetooth range is typically 5–10 meters indoors. going further than this can cause the connection to drop, but syncing resumes automatically when you return."
+  },
+  {
+    "id": "kb_company_q_about_371",
+    "question": "can i leave phone at home with heartbug on",
+    "answer": "yes, heartbug will keep recording even if your phone is not with you. recordings will sync once you are back within bluetooth range. however, it’s best to keep your phone nearby when possible to avoid delays in uploading."
+  },
+  {
+    "id": "kb_company_q_about_372",
+    "question": "does heartbug record if my phone is far",
+    "answer": "yes, heartbug keeps recording even if your phone is far away. the device stores events internally and uploads them later when your phone is back in range."
+  },
+  {
+    "id": "kb_company_q_about_373",
+    "question": "what if i forget my phone",
+    "answer": "if you forget your phone, heartbug will continue recording normally. once you return and bluetooth reconnects, all stored recordings will sync automatically."
+  },
+  {
+    "id": "kb_company_q_about_374",
+    "question": "does heartbug still work if phone is off",
+    "answer": "yes, heartbug continues recording even if your phone is off. recordings will sync once the phone is powered back on and bluetooth is enabled."
+  },
+  {
+    "id": "kb_company_q_about_375",
+    "question": "can heartbug record when phone battery dies",
+    "answer": "yes, heartbug will keep recording while your phone battery is dead. syncing will resume automatically when you charge your phone and open the app."
+  },
+  {
+    "id": "kb_company_q_about_376",
+    "question": "can heartbug sync after days without phone",
+    "answer": "yes, heartbug can sync after several days without the phone. it can store up to 40 events internally. once your phone reconnects, everything will upload automatically."
+  },
+  {
+    "id": "kb_company_q_about_377",
+    "question": "do i need to keep the app open",
+    "answer": "yes, you should keep the app running in the background. do not force-quit it. the app needs to be open to sync recordings when bluetooth connects."
+  },
+  {
+    "id": "kb_company_q_about_378",
+    "question": "does heartbug stop recording without phone nearby",
+    "answer": "no, heartbug never stops recording just because the phone is not nearby. it continues monitoring and saves recordings internally until it can sync."
+  },
+  {
+    "id": "kb_company_q_about_379",
+    "question": "does heartbug need internet",
+    "answer": "heartbug itself does not need internet to record your heart rhythm. the device keeps recording normally even if you are offline. only the app needs internet later to upload your recordings to the heartbug servers."
+  },
+  {
+    "id": "kb_company_q_about_380",
+    "question": "can heartbug upload without internet",
+    "answer": "no, recordings cannot upload without internet. they will wait on your phone until you reconnect to mobile data or Wi-Fi, then they upload automatically."
+  },
+  {
+    "id": "kb_company_q_about_381",
+    "question": "does heartbug save until internet returns",
+    "answer": "yes, heartbug saves all recordings on the device until they sync to your phone, and the app stores them until internet is available. nothing is lost if you are offline."
+  },
+  {
+    "id": "kb_company_q_about_382",
+    "question": "does heartbug upload on mobile data",
+    "answer": "yes, the app can upload recordings using either mobile data or Wi-Fi. as long as your phone has an active internet connection, uploads will happen automatically."
+  },
+  {
+    "id": "kb_company_q_about_383",
+    "question": "why is heartbug not uploading on wifi",
+    "answer": "uploads may fail if Wi-Fi has no internet, is unstable, or the app is closed. reconnecting Wi-Fi, reopening the app, or restarting your phone usually fixes it. once internet returns, uploads resume automatically."
+  },
+  {
+    "id": "kb_company_q_about_384",
+    "question": "does heartbug need fast internet",
+    "answer": "no, heartbug does not need fast internet. even slow or weak internet is enough for uploads. the files are small and upload quietly in the background."
+  },
+  {
+    "id": "kb_company_q_about_385",
+    "question": "does heartbug stop recording when internet is off",
+    "answer": "no, heartbug keeps recording normally even with no internet. it only uploads later when your phone reconnects. recording is never affected by internet availability."
+  },
+  {
+    "id": "kb_company_q_about_386",
+    "question": "does the app notify when connection fails",
+    "answer": "yes, the app will notify you if bluetooth is off, the internet is unavailable, or the leads are off. these alerts help you fix the issue so heartbug can keep syncing normally."
+  },
+  {
+    "id": "kb_company_q_about_387",
+    "question": "what does “not connected” mean",
+    "answer": "“not connected” means your phone is not currently linked to the heartbug device—usually because bluetooth is off, the phone is too far away, or the app was closed. turning bluetooth on and reopening the app usually fixes it."
+  },
+  {
+    "id": "kb_company_q_about_388",
+    "question": "why is the app not receiving data",
+    "answer": "the app may not receive data if bluetooth is off, the phone is out of range, the internet is unavailable, or the leads are off. the app will notify you which issue is happening so you can correct it."
+  },
+  {
+    "id": "kb_company_q_about_389",
+    "question": "how to reconnect heartbug",
+    "answer": "make sure bluetooth is on, keep the phone close to the device, and open the app. if it still does not reconnect, restart your phone and reopen the app to restore the connection."
+  },
+  {
+    "id": "kb_company_q_about_390",
+    "question": "what does sync pending mean",
+    "answer": "“sync pending” means recordings are waiting to be uploaded. this happens if the phone has no internet or bluetooth is not connected. once both are available, the app will upload automatically."
+  },
+  {
+    "id": "kb_company_q_about_391",
+    "question": "does heartbug monitor during walking",
+    "answer": "yes, heartbug works during walking and all normal daily activities. the device continues recording your heart rhythm no matter what you’re doing."
+  },
+  {
+    "id": "kb_company_q_about_392",
+    "question": "does heartbug work during daily activities",
+    "answer": "yes, heartbug is designed to be worn all day during normal routines, including working, shopping, cooking, and moving around. it continues recording throughout."
+  },
+  {
+    "id": "kb_company_q_about_393",
+    "question": "can i wear heartbug while working",
+    "answer": "yes, you can wear heartbug at work without any issues. it is small, lightweight, and designed to stay on during all regular tasks."
+  },
+  {
+    "id": "kb_company_q_about_394",
+    "question": "does heartbug record while driving",
+    "answer": "yes, heartbug records normally while you are driving. movement does not stop or interrupt recording."
+  },
+  {
+    "id": "kb_company_q_about_395",
+    "question": "can i wear heartbug at office",
+    "answer": "yes, heartbug is safe to wear at the office. you can sit, stand, type, and move around normally."
+  },
+  {
+    "id": "kb_company_q_about_396",
+    "question": "does heartbug work while sleeping",
+    "answer": "yes, heartbug works while you sleep. it continues monitoring your heart rhythm all night and can record events that happen during sleep."
+  },
+  {
+    "id": "kb_company_q_about_397",
+    "question": "does heartbug work while cooking",
+    "answer": "yes, heartbug works while cooking or doing household chores. everyday movements do not affect recording."
+  },
+  {
+    "id": "kb_company_q_about_398",
+    "question": "does heartbug detect movement during chores",
+    "answer": "heartbug does not detect movement, but it continues recording your heart rhythm even with movement or activity noise."
+  },
+  {
+    "id": "kb_company_q_about_399",
+    "question": "can i wear heartbug at the gym",
+    "answer": "yes, you can wear heartbug at the gym. it stays on during most workouts and continues recording your heart rhythm."
+  },
+  {
+    "id": "kb_company_q_about_400",
+    "question": "can i lift weights with heartbug",
+    "answer": "yes, you can lift weights while wearing heartbug. some strong upper-body movements may cause mild signal noise, but the device will keep recording."
+  },
+  {
+    "id": "kb_company_q_about_401",
+    "question": "can i do cardio wearing heartbug",
+    "answer": "yes, heartbug continues working during cardio exercises like running, cycling, or elliptical training."
+  },
+  {
+    "id": "kb_company_q_about_402",
+    "question": "can i run while wearing heartbug",
+    "answer": "yes, you can run with heartbug on. sweat and movement may add some noise to the signal, but recording continues normally."
+  },
+  {
+    "id": "kb_company_q_about_403",
+    "question": "will sweat affect heartbug",
+    "answer": "normal sweat does not affect heartbug. the patches are designed to stay on through everyday activity and mild sweating."
+  },
+  {
+    "id": "kb_company_q_about_404",
+    "question": "does sweating stop recordings",
+    "answer": "no, sweating does not stop recordings. however, very heavy sweating may loosen a patch. if a sticker lifts, replace it with a new one."
+  },
+  {
+    "id": "kb_company_q_about_405",
+    "question": "can i play sports with heartbug",
+    "answer": "yes, you can play light to moderate sports while wearing heartbug. avoid high-impact sports that could knock the device off."
+  },
+  {
+    "id": "kb_company_q_about_406",
+    "question": "can i cycle with heartbug",
+    "answer": "yes, cycling is perfectly fine with heartbug. the device continues recording throughout your ride."
+  },
+  {
+    "id": "kb_company_q_about_407",
+    "question": "can i do yoga with heartbug",
+    "answer": "yes, you can do yoga while wearing heartbug. stretching and bending do not affect recording."
+  },
+  {
+    "id": "kb_company_q_about_408",
+    "question": "can heartbug fall off during exercise",
+    "answer": "heartbug is designed to stay on during normal exercise. if a patch becomes loose from heavy sweating or intense movement, simply replace the loose sticker with a new one."
+  },
+  {
+    "id": "kb_company_q_about_409",
+    "question": "can i swim with heartbug",
+    "answer": "no, you cannot swim with heartbug. swimming blocks the device from detecting your heart’s signals. you must remove the device before swimming but leave the stickers on."
+  },
+  {
+    "id": "kb_company_q_about_410",
+    "question": "can i shower with heartbug",
+    "answer": "yes, you can shower with heartbug on. the device and stickers are waterproof for showers—just avoid scrubbing directly over the patches."
+  },
+  {
+    "id": "kb_company_q_about_411",
+    "question": "can i take a bath wearing heartbug",
+    "answer": "no, do not take a bath with heartbug. remove the device before getting into a bath, but leave the stickers on your skin."
+  },
+  {
+    "id": "kb_company_q_about_412",
+    "question": "can i go in sauna with heartbug",
+    "answer": "no, saunas are not recommended. high heat and humidity can weaken the adhesive and may damage the device."
+  },
+  {
+    "id": "kb_company_q_about_413",
+    "question": "can i go into steam room",
+    "answer": "no, steam rooms should be avoided. intense heat and moisture can loosen the patches and affect the device."
+  },
+  {
+    "id": "kb_company_q_about_414",
+    "question": "does hot weather affect adhesive",
+    "answer": "very hot weather can make the skin sweat more, which may loosen the adhesive. if a patch starts lifting, replace it with a new one."
+  },
+  {
+    "id": "kb_company_q_about_415",
+    "question": "does sunscreen affect heartbug adhesive",
+    "answer": "yes, sunscreen, lotions, and oils can weaken the adhesive. keep the skin clean, dry, and free of creams before putting on the stickers."
+  },
+  {
+    "id": "kb_company_q_about_416",
+    "question": "can i swim in ocean with heartbug",
+    "answer": "no, you cannot swim in the ocean with heartbug. remove the device before going into any body of water, but keep the stickers on."
+  },
+  {
+    "id": "kb_company_q_about_417",
+    "question": "can i use heartbug in pool",
+    "answer": "no, heartbug cannot be used in pools. water stops the device from reading your heart signals. remove the device before entering the pool."
+  },
+  {
+    "id": "kb_company_q_about_418",
+    "question": "can i wear tight clothing over heartbug",
+    "answer": "yes, you can wear tight clothing, but avoid anything that rubs excessively on the device, as it may lift the patches."
+  },
+  {
+    "id": "kb_company_q_about_419",
+    "question": "can heartbug be worn under bra strap",
+    "answer": "yes, heartbug can be worn under a bra strap, but try to avoid constant rubbing or pressure directly on the device."
+  },
+  {
+    "id": "kb_company_q_about_420",
+    "question": "does heartbug work with backpack straps",
+    "answer": "yes, backpack straps are fine, but if a strap presses directly on the device, it may cause mild irritation or loosen the patches."
+  },
+  {
+    "id": "kb_company_q_about_421",
+    "question": "does heartbug irritate with seatbelt",
+    "answer": "heartbug works normally with a seatbelt. if the belt rubs on the device, adjust slightly for comfort."
+  },
+  {
+    "id": "kb_company_q_about_422",
+    "question": "can i sleep face-down with heartbug",
+    "answer": "yes, you can sleep face-down, but pressure on the device may feel uncomfortable or cause slight signal noise. it still records normally."
+  },
+  {
+    "id": "kb_company_q_about_423",
+    "question": "does heartbug bother when lying on side",
+    "answer": "most people can lie on their side comfortably. you may feel the device slightly, but it continues working and recording normally."
+  },
+  {
+    "id": "kb_company_q_about_424",
+    "question": "why is my heartbug flashing",
+    "answer": "heartbug flashes to show normal activity such as leads-on or bluetooth pairing. this is not a problem. to check the device properly, tap the “see my heart” button or ask me to show your heart — you will see a live trace if everything is working."
+  },
+  {
+    "id": "kb_company_q_about_425",
+    "question": "why is the heartbug light blinking",
+    "answer": "a blinking light is normal. it could mean the device has leads on, is waking up, or is pairing over bluetooth. use the “see my heart” button to confirm the device is recording normally."
+  },
+  {
+    "id": "kb_company_q_about_426",
+    "question": "what does blinking light mean on heartbug",
+    "answer": "blinking simply shows activity like leads connected or bluetooth pairing. it is not used for battery or error messaging. you can verify everything by tapping “see my heart” to view live signal quality."
+  },
+  {
+    "id": "kb_company_q_about_427",
+    "question": "why is there no light on heartbug",
+    "answer": "no light is normal when the device is idle. it does not blink constantly. to check that it is working, always use the “see my heart” button to view the live trace."
+  },
+  {
+    "id": "kb_company_q_about_428",
+    "question": "why is my heartbug light solid",
+    "answer": "a solid light can appear briefly when waking up or pairing. this is normal. use the “see my heart” feature to confirm the device is functioning correctly."
+  },
+  {
+    "id": "kb_company_q_about_429",
+    "question": "why is the heartbug light dim",
+    "answer": "the light brightness does not indicate any problem. dim or faint light is normal. the app will tell you if anything is wrong. check “see my heart” to confirm the device is working."
+  },
+  {
+    "id": "kb_company_q_about_430",
+    "question": "what does orange light mean",
+    "answer": "heartbug does not use orange lights for battery or errors. the only meaningful light indicators are green (leads on), red (leads off), and blue (bluetooth pairing). for accurate confirmation, use the “see my heart” button."
+  },
+  {
+    "id": "kb_company_q_about_431",
+    "question": "what does red light mean",
+    "answer": "a red light usually means the leads are off or the device is updating. check if a sticker has lifted. after fixing it, tap “see my heart” to confirm the signal is good."
+  },
+  {
+    "id": "kb_company_q_about_432",
+    "question": "what does green light mean",
+    "answer": "green light means the leads are connected properly. this is a normal indicator. for the best check, tap “see my heart” to view the live trace."
+  },
+  {
+    "id": "kb_company_q_about_433",
+    "question": "does blinking mean an error",
+    "answer": "no, blinking does not mean an error. lights do not show recording status or battery level. rely on the app notifications and the “see my heart” button to verify everything."
+  },
+  {
+    "id": "kb_company_q_about_434",
+    "question": "does blinking mean low battery",
+    "answer": "no, the lights do not indicate battery status. the app will notify you if the battery is low. use “see my heart” to check the device’s signal at any time."
+  },
+  {
+    "id": "kb_company_q_about_435",
+    "question": "how do i know heartbug is recording",
+    "answer": "heartbug does not show recordings through lights. to confirm recording or signal quality, always tap the “see my heart” button to view a live trace on the screen."
+  },
+  {
+    "id": "kb_company_q_about_436",
+    "question": "how do i know heartbug is working",
+    "answer": "the best way to check is by tapping “see my heart” or asking me to show your heart. you will see a live ECG trace if the device is working correctly."
+  },
+  {
+    "id": "kb_company_q_about_437",
+    "question": "how do i know heartbug is turned on",
+    "answer": "heartbug is always on during the monitoring period. use “see my heart” to confirm it is active — the live trace proves the device is functioning."
+  },
+  {
+    "id": "kb_company_q_about_438",
+    "question": "why is my heartbug light turning off",
+    "answer": "the light turns off automatically to save power. this is normal. use “see my heart” anytime you want to confirm the device is working."
+  },
+  {
+    "id": "kb_company_q_about_439",
+    "question": "what if my heartbug light never blinks",
+    "answer": "that is normal. the device does not blink constantly. the correct way to check function is by tapping “see my heart” to view live signal quality."
+  },
+  {
+    "id": "kb_company_q_about_440",
+    "question": "why did my heartbug stop recording",
+    "answer": "heartbug does not stop recording unless the patches are loose or leads are off. check the stickers and then use “see my heart” to confirm the connection."
+  },
+  {
+    "id": "kb_company_q_about_441",
+    "question": "why is heartbug not recording events",
+    "answer": "events may not appear if none met the criteria or the device has not synced. use “see my heart” to confirm it is connected, and keep your phone nearby for syncing."
+  },
+  {
+    "id": "kb_company_q_about_442",
+    "question": "why does heartbug not capture symptoms",
+    "answer": "heartbug cannot detect symptoms unless you press “make a recording” or tell me your symptom. this is required for the device to record during how you felt."
+  },
+  {
+    "id": "kb_company_q_about_443",
+    "question": "why is heartbug missing recordings",
+    "answer": "this can happen if the device reached its 40-event storage limit before syncing. keep your phone close and check the device using “see my heart.”"
+  },
+  {
+    "id": "kb_company_q_about_444",
+    "question": "why is heartbug not saving data",
+    "answer": "if the device cannot sync due to bluetooth or internet issues, data may appear delayed. once connected, everything uploads. use “see my heart” to ensure the device is active."
+  },
+  {
+    "id": "kb_company_q_about_445",
+    "question": "what if recordings are not uploading",
+    "answer": "check bluetooth and internet. the app will notify you if either is off. reopen the app or restart your phone. once connected, uploads resume automatically."
+  },
+  {
+    "id": "kb_company_q_about_446",
+    "question": "why did heartbug not capture my palpitations",
+    "answer": "heartbug cannot feel symptoms. you must press the recording button or tell me your symptom for it to be captured. use “see my heart” to confirm the device is connected."
+  },
+  {
+    "id": "kb_company_q_about_447",
+    "question": "what if heartbug doesn’t record fast heart rate",
+    "answer": "the device records based on set criteria. if you felt something but it didn’t trigger automatic recording, press the recording button next time to capture your symptom. confirm the connection using “see my heart.”"
+  },
+  {
+    "id": "kb_company_q_about_448",
+    "question": "what if heartbug records too many events",
+    "answer": "frequent automatic events may happen if the device detects many irregular patterns. this is normal. syncing will upload everything. use “see my heart” to check signal quality and patch contact."
+  },
+  {
+    "id": "kb_company_q_about_449",
+    "question": "why does heartbug show zero recordings",
+    "answer": "the app never shows recordings or event history to patients. seeing zero recordings is normal because the app does not display any saved ECG data. to check that your device is connected properly, tap “see my heart” to view the live trace."
+  },
+  {
+    "id": "kb_company_q_about_450",
+    "question": "why is the app showing no new events",
+    "answer": "the app does not display any events or recordings to you. this is expected. you can only check live signal quality using the “see my heart” button."
+  },
+  {
+    "id": "kb_company_q_about_451",
+    "question": "why are older events missing",
+    "answer": "the app does not show event lists or recording history at all, so nothing is actually missing. only the live trace is visible to you. all recordings are stored securely and reviewed by the heartbug clinical team."
+  },
+  {
+    "id": "kb_company_q_about_452",
+    "question": "why is heartbug not connecting",
+    "answer": "heartbug may not connect if bluetooth is off, the phone is too far away, or the app was closed. turn bluetooth on, keep your phone close, open the app, or restart your phone to reconnect."
+  },
+  {
+    "id": "kb_company_q_about_453",
+    "question": "why is heartbug not syncing",
+    "answer": "syncing fails when bluetooth or internet is off. the app will notify you. turn both on, reopen the app, or restart your phone. syncing will resume automatically."
+  },
+  {
+    "id": "kb_company_q_about_454",
+    "question": "why does bluetooth keep disconnecting",
+    "answer": "bluetooth may disconnect if the phone is too far away, in low-power mode, or if the app is closed. keep the phone nearby and open the app. restart the phone if needed."
+  },
+  {
+    "id": "kb_company_q_about_455",
+    "question": "why is the app not pairing",
+    "answer": "pairing may fail if bluetooth is off, another device is interfering, or the phone needs a restart. turn bluetooth off and on again, reopen the app, or restart the phone."
+  },
+  {
+    "id": "kb_company_q_about_456",
+    "question": "why does the app say “device not connected”",
+    "answer": "this means bluetooth is not connected. bring your phone close to the device, turn bluetooth on, open the app, or restart the phone to reconnect."
+  },
+  {
+    "id": "kb_company_q_about_457",
+    "question": "why is heartbug not sending data to the app",
+    "answer": "the device cannot send data if bluetooth is off, if the phone is too far away, or if the app is closed. fix bluetooth and reopen the app to resume syncing."
+  },
+  {
+    "id": "kb_company_q_about_458",
+    "question": "why can’t heartbug upload data",
+    "answer": "uploads require internet on your phone. if you’re offline, recordings wait until internet returns. the app will upload automatically when connected."
+  },
+  {
+    "id": "kb_company_q_about_459",
+    "question": "what if heartbug won’t reconnect",
+    "answer": "turn bluetooth off and on, bring the phone closer, reopen the app, or restart the phone. these steps fix most reconnection issues."
+  },
+  {
+    "id": "kb_company_q_about_460",
+    "question": "what if heartbug never pairs",
+    "answer": "if pairing never starts, restart your phone, ensure bluetooth is on, and open the app again. if it still fails, contact patient care for assistance."
+  },
+  {
+    "id": "kb_company_q_about_461",
+    "question": "what if the app cannot find heartbug",
+    "answer": "this happens if the device is out of range or bluetooth is off. bring the phone closer and restart bluetooth or the phone."
+  },
+  {
+    "id": "kb_company_q_about_462",
+    "question": "why did heartbug fall off",
+    "answer": "heartbug may fall off if a patch loosened from sweat, heat, or movement. replace the loose patch with a fresh one. keep skin clean and dry before applying."
+  },
+  {
+    "id": "kb_company_q_about_463",
+    "question": "what if the patch keeps peeling",
+    "answer": "replace it with a new patch. ensure skin is clean, dry, and free of lotion or sunscreen. place the new sticker slightly to the side of the original spot."
+  },
+  {
+    "id": "kb_company_q_about_464",
+    "question": "what if heartbug gets wet accidentally",
+    "answer": "showering is fine. but if the device becomes submerged (bath, pool, ocean), dry it and reconnect it to the stickers. use “see my heart” to confirm it’s working."
+  },
+  {
+    "id": "kb_company_q_about_465",
+    "question": "what if heartbug is dropped",
+    "answer": "a small drop usually does not harm the device. reconnect it and check using “see my heart.” if you notice anything unusual, contact patient care."
+  },
+  {
+    "id": "kb_company_q_about_466",
+    "question": "what if i accidentally hit heartbug",
+    "answer": "accidentally bumping the device is not a problem. ensure it’s still attached and use “see my heart” to view the live trace."
+  },
+  {
+    "id": "kb_company_q_about_467",
+    "question": "why is the heartbug sticky pad irritating my skin",
+    "answer": "some people have mild sensitivity to adhesive. move the patch slightly to fresh skin and apply soothing cream to the irritated area. hydrocortisone 1% spray can help."
+  },
+  {
+    "id": "kb_company_q_about_468",
+    "question": "why is my skin red after removing the patch",
+    "answer": "mild redness is common due to adhesive contact. shift the new patch slightly sideways and let the irritated skin rest. apply gentle soothing cream if needed."
+  },
+  {
+    "id": "kb_company_q_about_469",
+    "question": "does sweating cause patch failure",
+    "answer": "heavy sweating can loosen patches. if a patch lifts, replace it with a fresh one. normal daily sweat is usually fine."
+  },
+  {
+    "id": "kb_company_q_about_470",
+    "question": "what if the patch leaves residue",
+    "answer": "adhesive residue can be cleaned with warm water and mild soap. avoid using oils or lotions under the patch, as these weaken the adhesive."
+  },
+  {
+    "id": "kb_company_q_about_471",
+    "question": "what if heartbug gets dirty",
+    "answer": "wipe the device gently with a dry or slightly damp cloth. do not use chemicals, and do not submerge it in water. reconnect it and check “see my heart” to confirm it’s working."
+  },
+  {
+    "id": "kb_company_q_about_472",
+    "question": "why is the heartbug app not opening",
+    "answer": "this can happen if the app was force-closed, the phone needs a restart, or the system is low on memory. close the app completely and reopen it. if it still doesn’t open, restart your phone and try again."
+  },
+  {
+    "id": "kb_company_q_about_473",
+    "question": "why is the app stuck",
+    "answer": "the app may get stuck if your phone is overloaded or the connection is interrupted. close the app fully, reopen it, or restart your phone. this usually fixes the issue."
+  },
+  {
+    "id": "kb_company_q_about_474",
+    "question": "why is the app showing a blank screen",
+    "answer": "a blank screen usually means the app didn’t load correctly. close it completely and reopen it. if it continues, restart your phone to reset the system."
+  },
+  {
+    "id": "kb_company_q_about_475",
+    "question": "why is the app showing old data",
+    "answer": "the app does not show events or recordings to patients, so any displayed information is only the standard status screen. if the display looks outdated or wrong, restart the app or your phone to refresh it."
+  },
+  {
+    "id": "kb_company_q_about_476",
+    "question": "what if the app freezes",
+    "answer": "force-close the app and reopen it. if it still freezes, restart your phone. this resets bluetooth, internet, and app state, which usually solves the problem."
+  },
+  {
+    "id": "kb_company_q_about_477",
+    "question": "what if the app crashes",
+    "answer": "restart the app first. if it keeps crashing, restart your phone and reopen the app. make sure your phone has enough storage and is updated to the latest software version."
+  },
+  {
+    "id": "kb_company_q_about_478",
+    "question": "why is the app not tracking symptoms",
+    "answer": "the app does not automatically track symptoms. you must press the “make a recording” button or tell me your symptom for it to be recorded. the app will not detect or track symptoms by itself."
+  },
+  {
+    "id": "kb_company_q_about_479",
+    "question": "can heartbug detect heart blockage",
+    "answer": "no, heartbug cannot detect blocked arteries or heart blockages. blockages require imaging tests such as CT scans, angiography, or stress tests ordered by your doctor."
+  },
+  {
+    "id": "kb_company_q_about_480",
+    "question": "can heartbug detect blocked arteries",
+    "answer": "no, heartbug cannot detect blocked arteries. it only records electrical activity from the heart, not blood flow."
+  },
+  {
+    "id": "kb_company_q_about_481",
+    "question": "can heartbug detect valve problems",
+    "answer": "no, heartbug cannot detect valve issues. valve problems are diagnosed through echocardiograms (heart ultrasounds), not ECG monitors."
+  },
+  {
+    "id": "kb_company_q_about_482",
+    "question": "can heartbug detect congestive heart failure",
+    "answer": "no, heartbug cannot diagnose heart failure. it does not measure fluid, pressure, or pumping strength of the heart."
+  },
+  {
+    "id": "kb_company_q_about_483",
+    "question": "can heartbug detect structural heart disease",
+    "answer": "no, heartbug cannot detect structural heart disease. structural problems require ultrasound, MRI, or other imaging tests."
+  },
+  {
+    "id": "kb_company_q_about_484",
+    "question": "can heartbug detect enlarged heart",
+    "answer": "no, heartbug cannot detect an enlarged heart. enlargement is seen on imaging such as chest x-ray or echocardiogram."
+  },
+  {
+    "id": "kb_company_q_about_485",
+    "question": "can heartbug detect fluid in lungs",
+    "answer": "no, heartbug cannot detect lung fluid or breathing issues. it only records the electrical signals from your heart."
+  },
+  {
+    "id": "kb_company_q_about_486",
+    "question": "can heartbug detect coronary artery disease",
+    "answer": "no, heartbug cannot diagnose coronary artery disease. this requires specialised tests like stress tests, CT calcium scoring, or angiography."
+  },
+  {
+    "id": "kb_company_q_about_487",
+    "question": "can heartbug detect ischemia",
+    "answer": "no, heartbug cannot reliably detect ischemia (reduced blood flow). ischemia requires specific ECG leads, blood tests, or imaging."
+  },
+  {
+    "id": "kb_company_q_about_488",
+    "question": "can heartbug detect pacemaker malfunction",
+    "answer": "no, heartbug does not detect pacemaker function or malfunction. pacemaker checks must be done with specialised clinic equipment."
+  },
+  {
+    "id": "kb_company_q_about_489",
+    "question": "can heartbug detect cardiac inflammation",
+    "answer": "no, heartbug cannot detect inflammation of the heart. conditions like myocarditis or pericarditis require blood tests and imaging."
+  },
+  {
+    "id": "kb_company_q_about_490",
+    "question": "can heartbug detect myocarditis",
+    "answer": "no, myocarditis cannot be diagnosed with heartbug. doctors use blood tests, MRI, and other clinical assessments."
+  },
+  {
+    "id": "kb_company_q_about_491",
+    "question": "can heartbug detect pericarditis",
+    "answer": "no, heartbug cannot diagnose pericarditis. this condition requires medical assessment, imaging, and blood tests."
+  },
+  {
+    "id": "kb_company_q_about_492",
+    "question": "can heartbug detect heart attack",
+    "answer": "no, heartbug cannot detect or diagnose a heart attack. if you have chest pain, shortness of breath, or think something is wrong, call 000 immediately."
+  },
+  {
+    "id": "kb_company_q_about_493",
+    "question": "can heartbug detect stroke",
+    "answer": "no, heartbug cannot detect stroke or stroke symptoms. any sudden weakness, speech trouble, or numbness is a medical emergency—call 000."
+  },
+  {
+    "id": "kb_company_q_about_494",
+    "question": "can heartbug detect cardiac arrest",
+    "answer": "no, heartbug cannot detect or respond to cardiac arrest. it does not alert emergency services in any situation."
+  },
+  {
+    "id": "kb_company_q_about_495",
+    "question": "can heartbug detect pulmonary embolism",
+    "answer": "no, heartbug cannot detect blood clots in the lungs. pulmonary embolism requires urgent medical evaluation."
+  },
+  {
+    "id": "kb_company_q_about_496",
+    "question": "can heartbug detect my heart stopping",
+    "answer": "no, heartbug cannot detect or alert anyone if your heart stops. it does not provide real-time monitoring or emergency response."
+  },
+  {
+    "id": "kb_company_q_about_497",
+    "question": "can heartbug detect sudden death risk",
+    "answer": "no, heartbug cannot predict sudden cardiac events. it records your heartbeat but cannot forecast future risk."
+  },
+  {
+    "id": "kb_company_q_about_498",
+    "question": "can heartbug detect when i collapse",
+    "answer": "no, heartbug cannot detect collapse, fainting, or physical distress. it only records the heart’s electrical activity and cannot alert anyone if something happens."
+  },
+  {
+    "id": "kb_company_q_about_499",
+    "question": "can heartbug detect dehydration",
+    "answer": "no, heartbug cannot detect dehydration. it only records your heart’s electrical activity and cannot measure hydration levels or body fluids."
+  },
+  {
+    "id": "kb_company_q_about_500",
+    "question": "can heartbug detect infection",
+    "answer": "no, heartbug cannot detect infections. it does not measure temperature, inflammation, or any markers related to infection."
+  },
+  {
+    "id": "kb_company_q_about_501",
+    "question": "can heartbug detect anxiety attack",
+    "answer": "no, heartbug cannot detect anxiety attacks. it cannot sense emotions or mental health states. if you feel symptoms during anxiety, you must manually make a recording."
+  },
+  {
+    "id": "kb_company_q_about_502",
+    "question": "can heartbug detect panic attack",
+    "answer": "no, heartbug cannot detect panic attacks. it cannot measure feelings or stress levels. you need to press the recording button if you feel anything concerning."
+  },
+  {
+    "id": "kb_company_q_about_503",
+    "question": "can heartbug detect dizziness",
+    "answer": "no, heartbug cannot detect dizziness. only you can tell when you feel dizzy. if dizziness occurs, you should make a manual recording."
+  },
+  {
+    "id": "kb_company_q_about_504",
+    "question": "can heartbug detect vertigo",
+    "answer": "no, heartbug cannot detect vertigo. it only records heart rhythm and cannot sense balance or spinning sensations."
+  },
+  {
+    "id": "kb_company_q_about_505",
+    "question": "can heartbug detect sleep apnea",
+    "answer": "no, heartbug cannot detect sleep apnea. it does not measure breathing or oxygen levels while you sleep."
+  },
+  {
+    "id": "kb_company_q_about_506",
+    "question": "can heartbug detect seizures",
+    "answer": "no, heartbug cannot detect seizures. it does not monitor brain activity or movement."
+  },
+  {
+    "id": "kb_company_q_about_507",
+    "question": "can heartbug detect migraines",
+    "answer": "no, heartbug cannot detect migraines or headache symptoms. it only measures electrical activity from your heart."
+  },
+  {
+    "id": "kb_company_q_about_508",
+    "question": "can heartbug detect asthma attack",
+    "answer": "no, heartbug cannot detect asthma attacks. it cannot measure breathing, lung function, or oxygen levels."
+  },
+  {
+    "id": "kb_company_q_about_509",
+    "question": "can heartbug detect diabetes issues",
+    "answer": "no, heartbug cannot detect diabetes-related problems. it does not measure glucose levels or metabolic changes."
+  },
+  {
+    "id": "kb_company_q_about_510",
+    "question": "can heartbug monitor my blood sugar",
+    "answer": "no, heartbug cannot measure blood sugar. glucose monitoring requires specific diabetic testing devices."
+  },
+  {
+    "id": "kb_company_q_about_511",
+    "question": "can heartbug monitor my oxygen levels",
+    "answer": "no, heartbug does not measure oxygen saturation. you would need a pulse oximeter for oxygen monitoring."
+  },
+  {
+    "id": "kb_company_q_about_512",
+    "question": "can heartbug monitor my BP",
+    "answer": "no, heartbug cannot measure blood pressure. it only records electrical signals from your heart."
+  },
+  {
+    "id": "kb_company_q_about_513",
+    "question": "can heartbug track temperature",
+    "answer": "no, heartbug does not measure body temperature. it is not designed to track vital signs."
+  },
+  {
+    "id": "kb_company_q_about_514",
+    "question": "can heartbug measure stress levels",
+    "answer": "no, heartbug cannot measure stress or emotional changes. it only records heart rhythm. if stress causes symptoms, you must make a manual recording."
+  },
+  {
+    "id": "kb_company_q_about_515",
+    "question": "can magnets affect heartbug",
+    "answer": "normal household magnets do not affect heartbug. just avoid very strong industrial magnets, which is standard advice for all electronic devices."
+  },
+  {
+    "id": "kb_company_q_about_516",
+    "question": "can microwaves interfere with heartbug",
+    "answer": "no, microwaves do not interfere with heartbug. it is safe to use appliances like microwaves, ovens, and induction cooktops while wearing the device."
+  },
+  {
+    "id": "kb_company_q_about_517",
+    "question": "can wifi affect heartbug",
+    "answer": "no, Wi-Fi does not interfere with heartbug. the device only uses bluetooth to sync with your phone, and Wi-Fi signals do not affect it."
+  },
+  {
+    "id": "kb_company_q_about_518",
+    "question": "can mobile towers interfere with heartbug",
+    "answer": "no, mobile towers and phone signals do not affect heartbug. it continues recording normally wherever you go."
+  },
+  {
+    "id": "kb_company_q_about_519",
+    "question": "can x-rays affect heartbug",
+    "answer": "x-rays do not harm heartbug, but the device usually needs to be removed for chest x-rays because it may block the image. follow the instructions given by the imaging staff."
+  },
+  {
+    "id": "kb_company_q_about_520",
+    "question": "can radiation affect heartbug",
+    "answer": "normal background radiation and everyday sources of radiation do not affect heartbug. however, high-intensity medical imaging such as MRI is not safe for the device."
+  },
+  {
+    "id": "kb_company_q_about_521",
+    "question": "can airport scanners affect heartbug",
+    "answer": "airport security scanners are safe for heartbug. you can walk through metal detectors and body scanners without removing the device."
+  },
+  {
+    "id": "kb_company_q_about_522",
+    "question": "is heartbug safe in airport security",
+    "answer": "yes, heartbug is safe during airport security checks. the device does not need to be removed for metal detectors or body scanners."
+  },
+  {
+    "id": "kb_company_q_about_523",
+    "question": "can metal detectors interfere with heartbug",
+    "answer": "no, metal detectors do not interfere with heartbug. it will work normally after passing through them."
+  },
+  {
+    "id": "kb_company_q_about_524",
+    "question": "is heartbug safe in MRI room",
+    "answer": "no, heartbug must be removed before entering an MRI room. strong magnetic fields in MRI machines can damage the device. remove the device but leave the stickers on your skin unless instructed otherwise."
+  },
+  {
+    "id": "kb_company_q_about_525",
+    "question": "can heartbug be worn during CT scan",
+    "answer": "inform the radiology staff and follow their instructions, as some scans may require temporary removal."
+  },
+  {
+    "id": "kb_company_q_about_526",
+    "question": "can heartbug be worn during x-ray",
+    "answer": "heartbug often needs to be removed for chest x-rays because it may block the image. always follow the instructions of the imaging technician."
+  },
+  {
+    "id": "kb_company_q_about_527",
+    "question": "does heartbug interfere with pacemaker",
+    "answer": "no, heartbug does not interfere with pacemakers. it is safe to wear with implanted devices."
+  },
+  {
+    "id": "kb_company_q_about_528",
+    "question": "does heartbug affect ICD",
+    "answer": "no, heartbug does not affect ICDs (implantable defibrillators). it does not emit signals that interact with implanted devices."
+  },
+  {
+    "id": "kb_company_q_about_529",
+    "question": "does ICD affect heartbug",
+    "answer": "no, ICDs do not affect heartbug. the device will continue recording your heart rhythm normally."
+  },
+  {
+    "id": "kb_company_q_about_530",
+    "question": "is heartbug safe with implanted devices",
+    "answer": "yes, heartbug is safe to use alongside implanted devices such as pacemakers and ICDs. it does not interfere with their function."
+  },
+  {
+    "id": "kb_company_q_about_531",
+    "question": "can i wear heartbug near welding machines",
+    "answer": "yes, you can usually wear heartbug near welding machines. everyday electromagnetic fields do not affect the device. however, very large industrial welders may create strong EM fields, so keep a reasonable distance if possible."
+  },
+  {
+    "id": "kb_company_q_about_532",
+    "question": "can i wear heartbug near generators",
+    "answer": "yes, generators are safe. heartbug is not affected by normal electrical or mechanical equipment, including portable or industrial generators."
+  },
+  {
+    "id": "kb_company_q_about_533",
+    "question": "can i wear heartbug in a factory with strong magnets",
+    "answer": "you can safely wear heartbug around normal magnets found in workplaces. avoid extremely strong industrial magnets or magnetised heavy machinery, as very high magnetic fields can affect any electronic device."
+  },
+  {
+    "id": "kb_company_q_about_534",
+    "question": "can i wear heartbug near high-voltage equipment",
+    "answer": "yes, heartbug is safe around most high-voltage equipment. everyday EM fields, power lines, or machinery do not interfere with recording."
+  },
+  {
+    "id": "kb_company_q_about_535",
+    "question": "can heartbug be affected by induction cooktops",
+    "answer": "no, induction cooktops do not interfere with heartbug. you can cook normally while wearing the device."
+  },
+  {
+    "id": "kb_company_q_about_536",
+    "question": "does induction stove affect heartbug",
+    "answer": "no, induction stoves are safe. they do not affect the heartbug device or its recordings."
+  },
+  {
+    "id": "kb_company_q_about_537",
+    "question": "does electric blanket affect heartbug",
+    "answer": "no, electric blankets are safe to use. they do not interfere with the heartbug or its sensors."
+  },
+  {
+    "id": "kb_company_q_about_538",
+    "question": "does heated vest affect heartbug",
+    "answer": "no, heated clothing does not interfere with heartbug. the device continues recording as normal."
+  },
+  {
+    "id": "kb_company_q_about_539",
+    "question": "does massage chair affect heartbug",
+    "answer": "a massage chair may create movement noise in the signal, but it will not damage heartbug or stop recording. the device will continue working normally."
+  },
+  {
+    "id": "kb_company_q_about_540",
+    "question": "is heartbug free",
+    "answer": "yes, heartbug is usually free for patients because it is bulk-billed through Medicare when ordered by your doctor. you do not pay anything out of pocket for the monitoring."
+  },
+  {
+    "id": "kb_company_q_about_541",
+    "question": "do i have to pay for heartbug",
+    "answer": "no, patients do not have to pay for the device when it is arranged by your doctor. heartbug is bulk-billed through Medicare."
+  },
+  {
+    "id": "kb_company_q_about_543",
+    "question": "does private insurance cover heartbug",
+    "answer": "heartbug does not require private insurance. it is bulk-billed through Medicare. private health funds do not need to be involved."
+  },
+  {
+    "id": "kb_company_q_about_544",
+    "question": "is there a rental fee for heartbug",
+    "answer": "no, there is no rental fee. the device is loaned to you for the monitoring period at no cost when ordered by your doctor."
+  },
+  {
+    "id": "kb_company_q_about_545",
+    "question": "do i pay for patches",
+    "answer": "no, patches are free. if you need more, you can ask me or contact patient care and they will send replacements at no charge."
+  },
+  {
+    "id": "kb_company_q_about_546",
+    "question": "do i pay for return shipping",
+    "answer": "no, return shipping is free. the heartbug kit includes a prepaid return envelope for sending the device back."
+  },
+  {
+    "id": "kb_company_q_about_547",
+    "question": "what if i return heartbug late",
+    "answer": "there is no fee for returning heartbug late, but please return it as soon as you finish. it helps other patients start their monitoring on time."
+  },
+  {
+    "id": "kb_company_q_about_548",
+    "question": "is heartbug bulk-billed",
+    "answer": "yes, heartbug is bulk-billed through Medicare when ordered by your doctor, so most patients pay nothing."
+  },
+  {
+    "id": "kb_company_q_about_549",
+    "question": "is heartbug covered by my health fund",
+    "answer": "heartbug does not require private health fund coverage. it is covered by Medicare and provided at no cost to you."
+  },
+  {
+    "id": "kb_company_q_about_550",
+    "question": "does heartbug have hidden fees",
+    "answer": "no, there are no hidden fees. everything—device, patches, delivery, support, and return shipping—is included at no cost for Medicare patients."
+  },
+  {
+    "id": "kb_company_q_about_551",
+    "question": "what if i lose the heartbug device",
+    "answer": "if the device is not returned, a replacement fee of $950 may be charged because the device is expensive. please keep it safe while you are using it."
+  },
+  {
+    "id": "kb_company_q_about_552",
+    "question": "what if i damage the heartbug",
+    "answer": "accidental damage is okay—heartbug will not blame you. just contact patient care and they will assist you. intentional or negligent loss may incur a replacement fee."
+  },
+  {
+    "id": "kb_company_q_about_553",
+    "question": "what if heartbug breaks",
+    "answer": "if heartbug stops working or breaks, contact patient care. they will send you a replacement device. accidental breaks are not your fault."
+  },
+  {
+    "id": "kb_company_q_about_554",
+    "question": "what if patch damages my skin",
+    "answer": "if your skin becomes irritated or red, move the patch slightly and use a soothing cream. skin irritation does not incur any cost. contact patient care if it persists."
+  },
+  {
+    "id": "kb_company_q_about_555",
+    "question": "do i pay if i break heartbug",
+    "answer": "accidental damage does not result in charges. however, if the device is not returned at all, a replacement fee may apply."
+  },
+  {
+    "id": "kb_company_q_about_556",
+    "question": "is there a fee for a lost device",
+    "answer": "yes. if heartbug is not returned after your monitoring period, a $950 replacement fee may apply, as the device is expensive and needed for other patients."
+  },
+  {
+    "id": "kb_company_q_about_557",
+    "question": "how do i return heartbug",
+    "answer": "place the device in the prepaid return envelope included in your kit and drop it in any Australia Post box. return shipping is free."
+  },
+  {
+    "id": "kb_company_q_about_558",
+    "question": "where do i drop off heartbug",
+    "answer": "you can drop the prepaid return envelope into any Australia Post box or hand it in at an Australia Post office."
+  },
+  {
+    "id": "kb_company_q_about_559",
+    "question": "can i return heartbug to my doctor",
+    "answer": "no, please do not return heartbug to your doctor. always use the prepaid return envelope so it goes back to the heartbug processing centre."
+  },
+  {
+    "id": "kb_company_q_about_560",
+    "question": "can someone else return heartbug for me",
+    "answer": "yes, anyone can drop the prepaid envelope into a post box for you."
+  },
+  {
+    "id": "kb_company_q_about_561",
+    "question": "do i need to clean heartbug before returning",
+    "answer": "no cleaning is required. simply remove the device from your chest and place it directly into the return envelope."
+  },
+  {
+    "id": "kb_company_q_about_562",
+    "question": "what if the return kit is missing",
+    "answer": "if your return envelope is missing, contact heartbug patient care and we will send you a new prepaid return kit at no cost."
+  },
+  {
+    "id": "kb_company_q_about_563",
+    "question": "what if the envelope is lost",
+    "answer": "if your return envelope is lost or damaged, we will send you a replacement prepaid envelope for free. just contact patient care."
+  },
+  {
+    "id": "kb_company_q_about_564",
+    "question": "can i return heartbug at a clinic",
+    "answer": "no, clinics cannot accept returns. all devices must be returned using the prepaid Australia Post envelope."
+  },
+  {
+    "id": "kb_company_q_about_565",
+    "question": "can courier pick up heartbug",
+    "answer": "courier pickup is not needed. simply post the prepaid envelope in any Australia Post box."
+  },
+  {
+    "id": "kb_company_q_about_566",
+    "question": "do i need to pack patches when returning heartbug",
+    "answer": "no, do not return used or unused patches. only return the device itself in the prepaid envelope."
+  },
+  {
+    "id": "kb_company_q_about_567",
+    "question": "can i extend monitoring",
+    "answer": "yes, monitoring can be extended if your doctor requests it. please contact your doctor or patient care before your end date."
+  },
+  {
+    "id": "kb_company_q_about_568",
+    "question": "can i get more patches",
+    "answer": "yes, we can send you more patches for free. just ask me or contact patient care and we will post replacements to you."
+  },
+  {
+    "id": "kb_company_q_about_569",
+    "question": "can i ask for a new device",
+    "answer": "yes, if your device stops working or is damaged, we will send a replacement. contact patient care immediately."
+  },
+  {
+    "id": "kb_company_q_about_570",
+    "question": "what if the device stops early",
+    "answer": "if the device stops working before your monitoring period ends, contact patient care. we will send a replacement device at no cost."
+  },
+  {
+    "id": "kb_company_q_about_571",
+    "question": "can doctor extend heartbug period",
+    "answer": "yes, your doctor can extend your monitoring if clinically needed. they simply contact heartbug to update the monitoring period."
+  }
+]

@@ -1,0 +1,11 @@
+#Env files
+.env
+.env.*
+!.env.example
+
+# Ignore this folder
+ml_model/
+
+# Python cache
+__pycache__/
+*.py[cod]

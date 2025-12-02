@@ -1,0 +1,185 @@
+# app/services/llm_service.py
+import httpx
+import json
+import logging
+from typing import Optional
+from typing import AsyncGenerator
+import re
+from app.prompts.llm_prompts_open_ai import CLEAN_PROMPT, RESPONSE_PROMPT, RESPONSE_PROMPT_WEB_SEARCH, RESPONSE_PROMPT_WEB_RESULTS
+from app.types.output_llm_type import *
+from openai import OpenAI
+from app.core.config import Config
+from app.types.output_llm_type import OpenAICleanResponse, OpenAIWebSearchResponse
+from app.utils.text_utils import ends_with_urlish, parse_llm_json
+from app.services.chat_history_manager import ChatHistoryManager
+
+logger = logging.getLogger(__name__)
+config = Config()
+chat_history_manager = ChatHistoryManager()
+
+BUGSY_RESPONSE_FORMAT = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "BugsyPipelineResponse",
+        "schema": OpenAICleanResponse.model_json_schema()
+    }
+}
+
+BUGSY_RESPONSE_FORMAT_WEB = {
+    "format": {
+        "type": "json_schema",
+        "name": "BugsyWebSearchResponse",
+        "schema": {
+            "type": "object",
+            "properties": {
+                "speakable_text": {
+                    "type": "string",
+                }
+            },
+            "required": ["speakable_text"],
+            "additionalProperties": False
+        }
+    }
+}
+
+
+class LLMService:
+    """
+    Handles all communication with the local LLM server (Ollama)
+    """
+
+    def __init__(
+        self,
+        model: str = config.OPEN_AI_MODEL,
+        client: OpenAI = OpenAI(api_key=config.OPEN_AI_KEY),
+        timeout: float = 60.0,
+    ):
+        self.model = model
+        self.client = client
+        self.timeout = timeout
+
+    # 1. Non-streaming call (cleaning)
+
+    async def clean_transcription(self, raw_text: str ="", chat_history: list =[]) -> Optional[str]:
+        """
+        Internal method to call openAI api.
+        """
+        messages=[
+            {"role": "system", "content": CLEAN_PROMPT},
+            *chat_history,
+            {"role": "user", "content": raw_text}
+            ]
+        
+        logger.warning( f" CHAT HISTORY: {chat_history} LATEST: {raw_text}")
+
+        try:
+            response = self.client.chat.completions.create(
+                model=self.model,
+                response_format=BUGSY_RESPONSE_FORMAT,
+                messages= messages
+            )
+
+            return OpenAICleanResponse(**json.loads(response.choices[0].message.content))
+
+        except httpx.RequestError as e:
+            logger.error(f"LLM server connection error: {e}")
+        except httpx.HTTPStatusError as e:
+            logger.error(f"LLM server returned error {e.response.status_code}: {e.response.text}")
+        except Exception as e:
+            logger.exception(f"Unexpected LLM error: {e}")
+
+        return None
+    
+        
+    # 2. TRUE streaming token generator (for voice)
+
+    async def stream_tokens(self, prompt: str, chat_history: list =[], temperature: float = 0.2) -> AsyncGenerator[str, None]:
+        """
+        Streams raw tokens from openai as they are generated.
+        """
+
+        messages=[
+            {"role": "system", "content": prompt},
+            *chat_history
+            ]
+
+        with self.client.chat.completions.create(
+            model=self.model,
+            temperature= temperature,
+            messages=messages,
+            stream= True
+        ) as response:
+            for event in response:
+                if event.choices[0].delta.content:
+                    chunk = event.choices[0].delta.content
+                    yield chunk
+
+
+    async def stream_response_phrases(self, context: list,chat_history: list =[], temperature: float = 0.4, min_words: int = 10) -> AsyncGenerator[str, None]:
+        """
+        Streams from Ollama token-by-token but returns larger natural phrases for TTS.
+        """
+        prompt = RESPONSE_PROMPT.format(context="\n".join(context) if context else "No relevant KB results.")
+
+        # buffer = ""
+        # Helper to count words robustly (ignores punctuation)
+        # def _word_count(text: str) -> int:
+        #     return len(re.findall(r"\b\w+(?:['-]\w+)?\b", text))
+
+        # async for token in self.stream_tokens(prompt, temperature=temperature):
+        #     buffer += token
+
+        #     # 1. Sentence-based split (no space needed)
+        #     if buffer.endswith((".", "!", "?")) and not ends_with_urlish(buffer):
+        #         if _word_count(buffer) >= min_words:
+        #             yield buffer.strip()
+        #             buffer = ""
+        #         continue
+
+        # # Emit any final remainder (always, even if short)
+        # if buffer.strip():
+        #     yield buffer.strip()
+
+        async for token in self.stream_tokens(chat_history=chat_history, prompt=prompt, temperature=temperature):
+            yield token
+
+
+    async def web_search_response(self, chat_history: list =[], temperature: float = 0.4, min_words: int = 10) -> AsyncGenerator[str, None]:
+        """
+        Streams raw tokens from openai as they are generated. Web tool
+        """
+
+        messages = chat_history_manager.get_history_for_responses_api(RESPONSE_PROMPT_WEB_SEARCH,chat_history)
+        
+        response = self.client.responses.create(
+            model=self.model,
+            temperature= temperature,
+            input=messages,
+            include=["web_search_call.action.sources"],
+            max_output_tokens=2048,
+            text= BUGSY_RESPONSE_FORMAT_WEB,
+            tools=[
+                    {
+                        "type": "web_search",
+                        "user_location": {
+                            "type": "approximate",
+                            "country": "AU",
+                            "region": "NSW",
+                            "city": "Sydney"
+                        },
+                        "search_context_size": "medium"
+                    }
+                ],
+        )
+
+        search_results = parse_llm_json(response.output_text)
+        logger.info(f"WEB SEARCH: {search_results}")
+
+        prompt = RESPONSE_PROMPT_WEB_RESULTS.format(context= search_results)
+
+        async for token in self.stream_tokens(chat_history=chat_history, prompt= prompt, temperature=temperature):
+            yield token
+
+
+
+

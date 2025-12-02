@@ -1,0 +1,457 @@
+[
+  {
+    "id": "kb_company_q_prisup_1",
+    "question": "is my data safe with heartbug",
+    "answer": "yes. your data is handled under strict australian privacy principles and industry-standard clinical security practices. all information is encrypted, access-controlled, and protected at every stage."
+  },
+  {
+    "id": "kb_company_q_prisup_2",
+    "question": "is my health data securely stored",
+    "answer": "yes. your heart data and health information are stored in secure, encrypted medical systems that meet australian healthcare data-protection standards."
+  },
+  {
+    "id": "kb_company_q_prisup_3",
+    "question": "what kind of data does heartbug collect",
+    "answer": "heartbug only collects your heart’s electrical activity, your symptom notes, and technical information needed for monitoring. we do not collect audio, photos, messages, contacts, or personal phone data."
+  },
+  {
+    "id": "kb_company_q_prisup_4",
+    "question": "does heartbug record my voice or conversations",
+    "answer": "the heartbug device itself never records your voice or any conversations. it only captures your heart’s electrical activity. when you talk to me inside the app, your phone’s microphone listens so i can understand what you’re saying, and some background sound may be heard during that moment — but nothing is saved or stored. the microphone is only active while you're using the voice feature, and heartbug does not record or keep any audio at any time."
+  },
+  {
+    "id": "kb_company_q_prisup_5",
+    "question": "does heartbug use the camera or take photos",
+    "answer": "no. heartbug does not access your camera and is unable to take photos or videos."
+  },
+  {
+    "id": "kb_company_q_prisup_6",
+    "question": "does heartbug track my gps location",
+    "answer": "no. heartbug does not use gps and does not collect or record your location at any time."
+  },
+  {
+    "id": "kb_company_q_prisup_7",
+    "question": "does heartbug access data on my phone",
+    "answer": "no. heartbug does not access your messages, photos, contacts, apps, microphone, camera, or any personal phone data."
+  },
+  {
+    "id": "kb_company_q_prisup_8",
+    "question": "is my data encrypted",
+    "answer": "yes. all data is encrypted during collection, transmission, and storage using medical-grade encryption standards."
+  },
+  {
+    "id": "kb_company_q_prisup_9",
+    "question": "who can see my heart data",
+    "answer": "only your treating doctor and authorised heartbug clinical staff can access your recordings. no one else, including third parties, can view your data without your consent."
+  },
+  {
+    "id": "kb_company_q_prisup_10",
+    "question": "is my data shared with anyone",
+    "answer": "no. your data is never shared with third parties, insurers, marketers, or external organisations unless required by law or with your explicit consent."
+  },
+  {
+    "id": "kb_company_q_prisup_11",
+    "question": "where is my data stored",
+    "answer": "your data is stored securely inside australia in encrypted, health-compliant medical systems."
+  },
+  {
+    "id": "kb_company_q_prisup_12",
+    "question": "does heartbug sell or use my data for advertising",
+    "answer": "no. heartbug does not sell, rent, or use your data for advertising, marketing, or commercial targeting."
+  },
+  {
+    "id": "kb_company_q_prisup_13",
+    "question": "how long is my data kept",
+    "answer": "your data is retained in accordance with australian medical record-keeping laws. it is stored securely and only accessible to authorised clinical personnel."
+  },
+  {
+    "id": "kb_company_q_prisup_14",
+    "question": "can i request my data to be deleted",
+    "answer": "you may request access to your data, but medical records cannot always be deleted due to legal clinical-documentation requirements. heartbug can guide you through the process if needed."
+  },
+  {
+    "id": "kb_company_q_prisup_15",
+    "question": "is my data protected during transmission",
+    "answer": "yes. all transmissions between the device, app, and servers use encrypted channels that meet healthcare security standards."
+  },
+  {
+    "id": "kb_company_q_prisup_16",
+    "question": "how does heartbug protect my privacy",
+    "answer": "we use encrypted systems, strict access controls, secure data-handling processes, and clinical privacy protocols that meet australian healthcare requirements."
+  },
+  {
+    "id": "kb_company_q_prisup_17",
+    "question": "does anyone monitor me in real time",
+    "answer": "no. your data is not watched in real time. it is securely stored and reviewed by clinicians."
+  },
+  {
+    "id": "kb_company_q_prisup_18",
+    "question": "does heartbug record anything besides my heart",
+    "answer": "no. heartbug only captures your heart’s electrical activity. it does not record audio, video, images, movement, or environmental information."
+  },
+  {
+    "id": "kb_company_q_prisup_19",
+    "question": "are heartbug staff allowed to see my personal information",
+    "answer": "only authorised clinical staff who are directly involved in your care can access relevant information. all access is logged and controlled."
+  },
+  {
+    "id": "kb_company_q_prisup_20",
+    "question": "what happens if there is a data breach",
+    "answer": "heartbug has strict security protocols to prevent breaches. if an incident did occur, it would be managed under australian data-breach notification laws, and you and your clinic and doctor would be contacted immediately."
+  },
+  {
+    "id": "kb_company_q_prisup_21",
+    "question": "do i have to pay for the heartbug service",
+    "answer": "in most cases, there is no cost to you when your doctor refers you for heartbug through medicare — the monitoring service is fully covered. if you don’t have medicare, or if you prefer to access the service privately, you can still use heartbug by paying for the test yourself. if you’d like more information about private pricing or coverage, our patient care team can help."
+  },
+  {
+    "id": "kb_company_q_prisup_22",
+    "question": "do i pay for the heartbug device",
+    "answer": "no. the device is loaned to you for the duration of your monitoring. there is no cost unless the device is lost or intentionally damaged."
+  },
+  {
+    "id": "kb_company_q_prisup_23",
+    "question": "are the patches free",
+    "answer": "yes. patches are provided free of charge for your entire monitoring period, including any replacements you need."
+  },
+  {
+    "id": "kb_company_q_prisup_24",
+    "question": "do i have to pay for shipping when patches are sent to me",
+    "answer": "no. all patch deliveries are free within australia, including express replacement shipments if needed."
+  },
+  {
+    "id": "kb_company_q_prisup_25",
+    "question": "are there any hidden fees",
+    "answer": "no. there are no hidden fees, subscriptions, or extra charges. the service is fully covered during your monitoring period."
+  },
+  {
+    "id": "kb_company_q_prisup_26",
+    "question": "do i pay for the recordings or reports",
+    "answer": "no. all recordings and clinical reports are included as part of your monitoring and reviewed by your doctor at no cost to you."
+  },
+  {
+    "id": "kb_company_q_prisup_27",
+    "question": "is there a cost if i need extra patches",
+    "answer": "no. extra patches are always free, no matter how many you need."
+  },
+  {
+    "id": "kb_company_q_prisup_28",
+    "question": "is there a replacement fee if i lose the heartbug device",
+    "answer": "yes. a replacement fee may apply if the device is lost, stolen, or severely damaged. there are no charges for normal wear or minor cosmetic marks."
+  },
+  {
+    "id": "kb_company_q_prisup_29",
+    "question": "is there a fee if i return the device late",
+    "answer": "no. there is no late fee. however, please return the device as soon as your monitoring ends so your doctor can receive your results promptly."
+  },
+  {
+    "id": "kb_company_q_prisup_30",
+    "question": "do i need to pay a deposit for the device",
+    "answer": "no. heartbug does not require a deposit. the device is loaned to you at no cost."
+  },
+  {
+    "id": "kb_company_q_prisup_31",
+    "question": "does medicare cover heartbug",
+    "answer": "yes. heartbug monitoring is covered under your doctor’s medicare-rebatable tests. you do not pay anything out-of-pocket."
+  },
+  {
+    "id": "kb_company_q_prisup_32",
+    "question": "does private health insurance cover heartbug",
+    "answer": "your doctor’s referral covers the heartbug test. no payment is required from you or your insurer."
+  },
+  {
+    "id": "kb_company_q_prisup_33",
+    "question": "do i get charged for returning the device",
+    "answer": "no. returning the device is free. you can return it to your clinic or use the prepaid packaging provided."
+  },
+  {
+    "id": "kb_company_q_prisup_34",
+    "question": "are there any ongoing or subscription fees after my test",
+    "answer": "no. there are no ongoing fees or subscriptions. the service ends once you return the device."
+  },
+  {
+    "id": "kb_company_q_prisup_35",
+    "question": "do i pay for troubleshooting or technical support",
+    "answer": "no. all technical support is free for heartbug patients during their monitoring period."
+  },
+  {
+    "id": "kb_company_q_prisup_36",
+    "question": "do i need to pay for extra accessories, chargers, or cables",
+    "answer": "no. all required accessories are provided free. if something is missing or faulty, heartbug will replace it at no cost during your monitoring."
+  },
+  {
+    "id": "kb_company_q_prisup_37",
+    "question": "will i be charged if the device stops working naturally",
+    "answer": "no. if the device malfunctions or stops working due to normal use, heartbug will replace it free of charge."
+  },
+  {
+    "id": "kb_company_q_prisup_38",
+    "question": "is there a cost if i accidentally damage a patch",
+    "answer": "no. damaged patches are replaced free. simply request new ones."
+  },
+  {
+    "id": "kb_company_q_prisup_39",
+    "question": "do i pay if my doctor wants me to extend the monitoring period",
+    "answer": "no. extensions are free. heartbug will provide additional patches and support if your doctor requests more monitoring time."
+  },
+  {
+    "id": "kb_company_q_prisup_40",
+    "question": "is there a charge for express or urgent patch delivery",
+    "answer": "no. even urgent or express patch deliveries are provided at no cost."
+  },
+  {
+    "id": "kb_company_q_prisup_41",
+    "question": "how do i contact heartbug support",
+    "answer": "you can contact heartbug support by calling 1800 529 275, emailing patientcare@heartbug.com.au, or using the support section in your heartbug app."
+  },
+  {
+    "id": "kb_company_q_prisup_42",
+    "question": "what are heartbug’s support hours",
+    "answer": "heartbug support is available monday to friday, 9am–5pm (sydney time). messages received outside these hours will be responded to as soon as possible."
+  },
+  {
+    "id": "kb_company_q_prisup_43",
+    "question": "who do i contact for medical concerns or symptoms",
+    "answer": "for any medical concerns or questions about your symptoms, please contact your doctor directly. heartbug support can assist with device and monitoring issues only."
+  },
+  {
+    "id": "kb_company_q_prisup_44",
+    "question": "what should i do in an emergency",
+    "answer": "if you experience severe symptoms such as chest pain, difficulty breathing, fainting, or anything worrying, call 000 immediately. heartbug is not an emergency service."
+  },
+  {
+    "id": "kb_company_q_prisup_45",
+    "question": "what should i do if my device stops working",
+    "answer": "first, restart your mobile phone and open the heartbug app again to refresh the connection. make sure the device is attached properly on your patch. if it still isn’t working after that, please contact the heartbug patient care team and we’ll guide you or arrange a replacement if needed."
+  },
+  {
+    "id": "kb_company_q_prisup_46",
+    "question": "what should i do if my app is not working",
+    "answer": "close and reopen the app, check bluetooth and internet connections, and ensure the device is nearby. try to restart the mobile too. if issues continue, contact heartbug support for assistance."
+  },
+  {
+    "id": "kb_company_q_prisup_47",
+    "question": "who do i contact if i have questions about my results",
+    "answer": "your treating doctor and clinic is responsible for reviewing and discussing your results. heartbug cannot provide medical interpretation."
+  },
+  {
+    "id": "kb_company_q_prisup_48",
+    "question": "when will my doctor receive my heartbug results",
+    "answer": "your doctor receives your report once monitoring is completed and the recordings have been analysed by heartbug’s clinical team. timing may vary depending on your doctor’s workflow."
+  },
+  {
+    "id": "kb_company_q_prisup_49",
+    "question": "what should i do if the device feels uncomfortable",
+    "answer": "adjust the device slightly or replace the patch. if discomfort continues, contact heartbug for guidance or sensitive-skin options."
+  },
+  {
+    "id": "kb_company_q_prisup_50",
+    "question": "what should i do if my device keeps disconnecting",
+    "answer": "ensure bluetooth is enabled, and your phone is within range. if disconnections continue, contact heartbug support for troubleshooting."
+  },
+  {
+    "id": "kb_company_q_prisup_51",
+    "question": "can i visit a heartbug office in person",
+    "answer": "yes. you can visit heartbug’s office at shop 1, 264 bunnerong rd, hillsdale nsw 2036 during business hours for assistance."
+  },
+  {
+    "id": "kb_company_q_prisup_52",
+    "question": "what should i do if i’m unsure whether the device is recording correctly",
+    "answer": "a quick way to check is to open the heartbug app and use the “see my heart” option — if you can see your live heartbeat line, the device is recording correctly. if unsure, contact heartbug support for confirmation."
+  },
+  {
+    "id": "kb_company_q_prisup_53",
+    "question": "who do i contact if i need more patches or accessories",
+    "answer": "you can request more patches or accessories by contacting heartbug support via phone, email, or the app. they will be sent to you free of charge."
+  },
+  {
+    "id": "kb_company_q_prisup_54",
+    "question": "what if i accidentally got the device wet",
+    "answer": "dry it gently and ensure it still operates. if the device was submerged or appears damaged, contact heartbug support immediately."
+  },
+  {
+    "id": "kb_company_q_prisup_55",
+    "question": "what should i do if the device battery drains faster than normal",
+    "answer": " for the battery issues, please contact heartbug support for assistance."
+  },
+  {
+    "id": "kb_company_q_prisup_56",
+    "question": "how do i return my heartbug device when my monitoring ends",
+    "answer": "when your monitoring ends, place the device in the reply paid return envelope provided and send it back to us. if you’ve misplaced the return packaging or need a new one, just contact the heartbug patient care team."
+  },
+  {
+    "id": "kb_company_q_prisup_57",
+    "question": "can heartbug help me interpret my recordings",
+    "answer": "no. only your doctor can interpret your recordings and explain your results. heartbug provides the monitoring technology and clinical report only."
+  },
+  {
+    "id": "kb_company_q_prisup_58",
+    "question": "what if i have a question outside support hours",
+    "answer": "you may leave a message or email heartbug support, and we will respond during business hours. if it is a medical concern, contact your doctor or call 000 in an emergency."
+  },
+  {
+    "id": "kb_company_q_prisup_59",
+    "question": "what if my device or accessories go missing",
+    "answer": "contact heartbug support immediately. we will advise you on replacements and any steps required for return or continuation of your monitoring."
+  },
+  {
+    "id": "kb_company_q_prisup_60",
+    "question": "what should i do if i feel unwell during my monitoring",
+    "answer": "press the record button or ask me to record to capture your heart rhythm and contact your doctor if symptoms persist. call 000 if symptoms are severe or worrying."
+  },
+  {
+    "id": "kb_company_q_prisup_61",
+    "question": "who can access my heartbug data",
+    "answer": "only authorised heartbug clinical staff, cardiac technicians, and specialist cardiologists can access your data. your referring doctor receives your final report. no one else has access."
+  },
+  {
+    "id": "kb_company_q_prisup_62",
+    "question": "can heartbug staff see my information",
+    "answer": "yes, only authorised heartbug technicians and cardiologists review your recordings so they can prepare your medical report. no other staff can access your data."
+  },
+  {
+    "id": "kb_company_q_prisup_63",
+    "question": "is my data visible to other patients",
+    "answer": "no, absolutely not. your data is never visible to other patients. all information is stored securely and accessed only by authorised clinical staff."
+  },
+  {
+    "id": "kb_company_q_prisup_64",
+    "question": "does heartbug share my data with anyone",
+    "answer": "your data is only shared with your referring doctor. heartbug does not share your information with third parties unless you request us to share it with another doctor involved in your care."
+  },
+  {
+    "id": "kb_company_q_prisup_65",
+    "question": "can family see my recordings",
+    "answer": "no, recordings are not visible to family members unless you personally show them your medical report. heartbug does not share your data with anyone else."
+  },
+  {
+    "id": "kb_company_q_prisup_66",
+    "question": "can employer see my heartbug data",
+    "answer": "no, employers cannot access your data. heartbug does not share any information with employers under any circumstance."
+  },
+  {
+    "id": "kb_company_q_prisup_67",
+    "question": "can insurance get my heartbug data",
+    "answer": "no, heartbug does not provide your data to insurance companies unless you explicitly request it through your doctor."
+  },
+  {
+    "id": "kb_company_q_prisup_68",
+    "question": "does government have access to heartbug data",
+    "answer": "no, the government does not have access to your recordings. your data is protected under Australian privacy laws."
+  },
+  {
+    "id": "kb_company_q_prisup_69",
+    "question": "does heartbug store my identity",
+    "answer": "yes, heartbug stores your identification information securely because it is required for your monitoring service. all personal data is encrypted and protected."
+  },
+  {
+    "id": "kb_company_q_prisup_70",
+    "question": "does heartbug share data with third parties",
+    "answer": "no, heartbug does not share your data with third parties, marketing companies, or external organisations."
+  },
+  {
+    "id": "kb_company_q_prisup_71",
+    "question": "does heartbug sell my data",
+    "answer": "no, heartbug never sells or trades patient data. your information is used solely for providing medical monitoring and generating your report."
+  },
+  {
+    "id": "kb_company_q_prisup_72",
+    "question": "does heartbug share my data with researchers",
+    "answer": "no, heartbug does not provide or sell data for research without explicit patient consent. your information is private and protected."
+  },
+  {
+    "id": "kb_company_q_prisup_73",
+    "question": "is my data deleted after monitoring",
+    "answer": "your data is removed from the device once it uploads but remains securely stored on heartbug’s encrypted servers for clinical and medical record purposes, as required by law."
+  },
+  {
+    "id": "kb_company_q_prisup_74",
+    "question": "does heartbug track my location",
+    "answer": "no, heartbug does not track your location. it has no GPS or location-tracking features."
+  },
+  {
+    "id": "kb_company_q_prisup_75",
+    "question": "does heartbug use GPS",
+    "answer": "no, heartbug does not contain GPS. it cannot track where you go."
+  },
+  {
+    "id": "kb_company_q_prisup_76",
+    "question": "does heartbug record audio",
+    "answer": "no, the heartbug device does not have a microphone and cannot record any audio."
+  },
+  {
+    "id": "kb_company_q_prisup_77",
+    "question": "does heartbug monitor my surroundings",
+    "answer": "no, heartbug does not sense or monitor your surroundings. it only records your heart’s electrical signals."
+  },
+  {
+    "id": "kb_company_q_prisup_78",
+    "question": "does heartbug record my voice",
+    "answer": "no, heartbug cannot record voice. the device has no audio features at all."
+  },
+  {
+    "id": "kb_company_q_prisup_79",
+    "question": "does heartbug spy on me",
+    "answer": "no, heartbug cannot spy on you. it does not record sound, video, location, or activity. it only records your heart rhythm."
+  },
+  {
+    "id": "kb_company_q_prisup_80",
+    "question": "does heartbug take photos",
+    "answer": "no, heartbug cannot take photos. it has zero camera or imaging capability."
+  },
+  {
+    "id": "kb_company_q_prisup_81",
+    "question": "does heartbug sense motion",
+    "answer": "no, heartbug does not detect or track movement. it only senses electrical signals from your heart."
+  },
+  {
+    "id": "kb_company_q_prisup_82",
+    "question": "is microphone active on heartbug",
+    "answer": "no, heartbug does not contain a microphone. the device cannot listen or record anything."
+  },
+  {
+    "id": "kb_company_q_prisup_83",
+    "question": "does the app track my location",
+    "answer": "no, the heartbug app does not use GPS and does not track your location."
+  },
+  {
+    "id": "kb_company_q_prisup_84",
+    "question": "is heartbug encrypted",
+    "answer": "yes, heartbug uses encrypted communication and encrypted storage to protect all recordings and personal information."
+  },
+  {
+    "id": "kb_company_q_prisup_85",
+    "question": "does heartbug use secure servers",
+    "answer": "yes, all heartbug data is stored on secure, encrypted servers that meet strict medical data standards."
+  },
+  {
+    "id": "kb_company_q_prisup_86",
+    "question": "who controls heartbug servers",
+    "answer": "heartbug servers are controlled by HeartBug Pty Ltd and are protected by strict security and privacy protocols."
+  },
+  {
+    "id": "kb_company_q_prisup_87",
+    "question": "can heartbug be hacked",
+    "answer": "heartbug uses strong encryption and secure systems to protect your data. while no system is 100% immune, heartbug follows all medical security standards to minimise risk."
+  },
+  {
+    "id": "kb_company_q_prisup_88",
+    "question": "can someone intercept my data",
+    "answer": "no, your data is encrypted during transfer and storage. it cannot be read or intercepted by outsiders."
+  },
+  {
+    "id": "kb_company_q_prisup_89",
+    "question": "is heartbug safe for sensitive information",
+    "answer": "yes, heartbug is designed specifically for sensitive medical information and meets all required security and privacy standards."
+  },
+  {
+    "id": "kb_company_q_prisup_90",
+    "question": "does heartbug use australian servers",
+    "answer": "yes, heartbug stores your information on secure Australian-based servers that comply with Australian privacy laws."
+  },
+  {
+    "id": "kb_company_q_prisup_91",
+    "question": "does heartbug comply with privacy laws",
+    "answer": "yes, heartbug complies fully with the Australian Privacy Act 1988 and all medical data protection requirements."
+  }
+]

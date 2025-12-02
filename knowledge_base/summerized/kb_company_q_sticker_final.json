@@ -1,0 +1,327 @@
+[
+  {
+    "id": "kb_company_q_sticker_1",
+    "question": "how do i order new patches",
+    "answer": "you can order patches anytime by asking me to place an order for you or by calling our patient care team on 1800 529 275."
+  },
+  {
+    "id": "kb_company_q_sticker_2",
+    "question": "are heartbug patches free",
+    "answer": "yes, replacement patches are free for all heartbug patients during your monitoring period."
+  },
+  {
+    "id": "kb_company_q_sticker_3",
+    "question": "how many patches do i receive in a pack",
+    "answer": "each pack that heartbug sends includes enough patches to cover your monitoring period. if you need more, you can request additional patches anytime."
+  },
+  {
+    "id": "kb_company_q_sticker_4",
+    "question": "how long does each patch last",
+    "answer": "a single patch normally lasts up to many days, depending on your skin type and activity levels. replace the patch sooner if it becomes loose or uncomfortable."
+  },
+  {
+    "id": "kb_company_q_sticker_5",
+    "question": "can i reuse a patch",
+    "answer": "no, patches cannot be reused. once removed, please discard the used patch and apply a fresh one."
+  },
+  {
+    "id": "kb_company_q_sticker_6",
+    "question": "what should i do if i run out of patches",
+    "answer": "if you’re running low or have run out, just ask me to order more or call our patient care team on 1800 529 275. we’ll send them right away. so your monitoring is not interrupted."
+  },
+  {
+    "id": "kb_company_q_sticker_7",
+    "question": "can i request more patches before i run out",
+    "answer": "yes, you can request more patches anytime. it’s a good idea to reorder when you have only a few left."
+  },
+  {
+    "id": "kb_company_q_sticker_8",
+    "question": "what should i do if my patch comes off",
+    "answer": "if your patch falls off, clean and dry your skin and apply a new patch. if this happens frequently, make sure the skin is clean, dry, and free of lotion."
+  },
+  {
+    "id": "kb_company_q_sticker_9",
+    "question": "what if my patch stops sticking properly",
+    "answer": "replace it with a new patch. make sure the skin is clean, dry, and free from lotions or oils. if stickiness continues to be a problem, contact heartbug for support."
+  },
+  {
+    "id": "kb_company_q_sticker_10",
+    "question": "what if i sweat a lot and the patch loosens",
+    "answer": "if sweat loosens the patch, replace it with a fresh one on clean, dry skin. if you’re active or perspiring often, you may need to replace patches more frequently."
+  },
+  {
+    "id": "kb_company_q_sticker_11",
+    "question": "can i use extra tape to keep the patch on",
+    "answer": "do not put tape directly over the electrodes, as this may affect the recording.please contact heartbug if the patch won’t stay on."
+  },
+  {
+    "id": "kb_company_q_sticker_12",
+    "question": "what should i do if the patch irritates my skin",
+    "answer": "remove the patch and let your skin rest. place the next patch on a slightly different area of your chest. you can also use a gentle over-the-counter hydrocortisone 1% product, like dermaid 1%, to soothe the irritated area if needed. just make sure the skin is clean and dry before applying a new patch. if the irritation continues or gets worse, please contact the heartbug patient care team for alternative patch options."
+  },
+  {
+    "id": "kb_company_q_sticker_13",
+    "question": "is it normal to have redness under the patch",
+    "answer": "mild temporary redness can occur. if redness is painful, itchy, blistered, or persists after removing the patch, stop using it and contact heartbug for advice."
+  },
+  {
+    "id": "kb_company_q_sticker_14",
+    "question": "can i shower while wearing the patch",
+    "answer": "yes, the patches are water-resistant and you can shower with them. however, avoid direct water pressure on the device and pat the area dry afterward. it will survive the shower as long as you don’t scrub them"
+  },
+  {
+    "id": "kb_company_q_sticker_15",
+    "question": "can i swim while wearing the patch",
+    "answer": "no, swimming is not allowed. water immersion can loosen the patch and damage the device."
+  },
+  {
+    "id": "kb_company_q_sticker_16",
+    "question": "what if the patch feels itchy",
+    "answer": "if the patch feels itchy, monitor it for a short time. if the itching increases or becomes uncomfortable, replace the patch or contact heartbug about sensitive-skin options."
+  },
+  {
+    "id": "kb_company_q_sticker_17",
+    "question": "what should i do if the patch becomes painful",
+    "answer": "remove the patch immediately if you feel pain. apply a new one to a different area. if pain persists, contact heartbug support."
+  },
+  {
+    "id": "kb_company_q_sticker_18",
+    "question": "can i move the patch to a different location on my chest",
+    "answer": "yes, you may move the patch slightly if your skin is irritated or uncomfortable. keep it on the upper left chest area for the best recording quality."
+  },
+  {
+    "id": "kb_company_q_sticker_19",
+    "question": "do patches expire",
+    "answer": "patches do not have a short-term expiry, but they should be stored in a cool, dry place. if a patch looks damaged or loses adhesion, discard it and use a new one."
+  },
+  {
+    "id": "kb_company_q_sticker_20",
+    "question": "how should i store my patches",
+    "answer": "store patches in a cool, dry place away from heat and moisture. keep them sealed in their packaging until use."
+  },
+  {
+    "id": "kb_company_q_sticker_21",
+    "question": "how long does it take for patches to be delivered",
+    "answer": "patches are usually delivered within 1–3 business days, depending on your location. regional and remote areas may take slightly longer."
+  },
+  {
+    "id": "kb_company_q_sticker_22",
+    "question": "how can i track my patch delivery",
+    "answer": "you’ll receive tracking updates through the heartbug app, and we also send notifications when your order is shipped or updated. if you haven’t received tracking details, contact us and we’ll check it for you."
+  },
+  {
+    "id": "kb_company_q_sticker_23",
+    "question": "what should i do if my patches have not arrived",
+    "answer": "if your patches haven’t arrived within the expected time, contact heartbug and we’ll resend them or check the delivery status for you."
+  },
+  {
+    "id": "kb_company_q_sticker_24",
+    "question": "what if my delivery is delayed",
+    "answer": "contact heartbug if your delivery is delayed. we can arrange an urgent replacement pack or provide temporary solutions if you’re running low."
+  },
+  {
+    "id": "kb_company_q_sticker_25",
+    "question": "what if the courier lost my patch delivery",
+    "answer": "if a delivery is lost, heartbug will resend your patches immediately at no cost to you."
+  },
+  {
+    "id": "kb_company_q_sticker_26",
+    "question": "what should i do if i received the wrong patches",
+    "answer": "if you received the wrong type or quantity of patches, contact heartbug and we will send the correct patches right away."
+  },
+  {
+    "id": "kb_company_q_sticker_27",
+    "question": "can i request an urgent patch delivery",
+    "answer": "yes, if you are close to running out, heartbug can arrange an urgent express patch delivery."
+  },
+  {
+    "id": "kb_company_q_sticker_28",
+    "question": "do i need to return unused patches",
+    "answer": "no, you don’t need to send any unused patches back. you only return the heartbug device at the end of your monitoring."
+  },
+  {
+    "id": "kb_company_q_sticker_29",
+    "question": "do i need to sign for patch deliveries",
+    "answer": "most patch packs do not require a signature. they are normally delivered to your mailbox or doorstep."
+  },
+  {
+    "id": "kb_company_q_sticker_30",
+    "question": "can patches be delivered to a different address",
+    "answer": "yes, patches can be delivered to an alternative address. just let the heartbug team know your preferred location."
+  },
+  {
+    "id": "kb_company_q_sticker_31",
+    "question": "can i collect patches from a heartbug office",
+    "answer": "yes, you may collect patches from the heartbug office during business hours if that is more convenient for you."
+  },
+  {
+    "id": "kb_company_q_sticker_32",
+    "question": "will heartbug automatically send more patches",
+    "answer": "no, patches are not automatically sent. you need to request more when you are running low."
+  },
+  {
+    "id": "kb_company_q_sticker_33",
+    "question": "can i get patches delivered overseas",
+    "answer": "heartbug generally only ships within australia. contact us to discuss options if you are temporarily overseas."
+  },
+  {
+    "id": "kb_company_q_sticker_34",
+    "question": "what should i do if my patch pack arrives damaged",
+    "answer": "if your patch pack arrives damaged, contact heartbug and we will send a replacement pack immediately."
+  },
+  {
+    "id": "kb_company_q_sticker_35",
+    "question": "what if the patch adhesive sheets are damaged or won’t peel properly",
+    "answer": "if any patches are damaged or unusable, please contact heartbug and we will send you a replacement set."
+  },
+  {
+    "id": "kb_company_q_sticker_36",
+    "question": "can i get extra patches just in case",
+    "answer": "yes, you can request extra patches at any time if you want to keep spare ones available."
+  },
+  {
+    "id": "kb_company_q_sticker_37",
+    "question": "can i change my delivery address after requesting patches",
+    "answer": "yes, you can update your delivery address — just contact heartbug as soon as possible so we send them to the correct place."
+  },
+  {
+    "id": "kb_company_q_sticker_38",
+    "question": "will i be charged for delivery",
+    "answer": "no, delivery of replacement patches is completely free within australia."
+  },
+  {
+    "id": "kb_company_q_sticker_39",
+    "question": "can i get patches delivered to my workplace",
+    "answer": "yes, we can deliver patches to your home, workplace, or any address you prefer."
+  },
+  {
+    "id": "kb_company_q_sticker_40",
+    "question": "what should i do if only part of my patch order arrived",
+    "answer": "if your order arrived incomplete, contact heartbug and we will send the missing patches right away."
+  },
+  {
+    "id": "kb_company_q_sticker_41",
+    "question": "how do i apply a heartbug patch correctly",
+    "answer": "open your stickers and put them on. skin prep really important for a good connection! have a nice warm shower and wash the area well with soap and water. ensure your skin is free of any hair, moisturiser, creams, oils or perfume. peel the plastic from the back of the stickers and place the stickers on your skin while it is still warm after the shower. make sure the press stud tabs on the stickers are pointing downwards to the floor."
+  },
+  {
+    "id": "kb_company_q_sticker_42",
+    "question": "where should i place the patch on my chest",
+    "answer": "place the patch on the upper left side of your chest. this position gives the best recording quality. avoid placing it too close to the armpit or over bony areas."
+  },
+  {
+    "id": "kb_company_q_sticker_43",
+    "question": "how do i remove a patch safely",
+    "answer": "gently peel the patch off your skin from one corner. if it feels stuck, remove it after a warm shower to soften the adhesive."
+  },
+  {
+    "id": "kb_company_q_sticker_44",
+    "question": "can i replace the patch early if it feels uncomfortable",
+    "answer": "yes, you can replace the patch anytime if it feels uncomfortable, itchy, or loose."
+  },
+  {
+    "id": "kb_company_q_sticker_45",
+    "question": "what should i do if the patch causes a rash",
+    "answer": "remove the patch immediately, move to a new area of the chest, and let the skin rest. contact heartbug if the irritation continues or if you need sensitive-skin patches."
+  },
+  {
+    "id": "kb_company_q_sticker_46",
+    "question": "do you offer sensitive-skin patches",
+    "answer": "yes, we have different types of patches available. if you’re experiencing irritation, please contact our patient care team and they’ll arrange the best patch type for you."
+  },
+  {
+    "id": "kb_company_q_sticker_47",
+    "question": "can i exercise while wearing the patch",
+    "answer": "yes, you can exercise while wearing the patch. if you sweat heavily, replace the patch afterward if it becomes loose or less sticky."
+  },
+  {
+    "id": "kb_company_q_sticker_48",
+    "question": "what should i do if the patch keeps lifting at the edges",
+    "answer": "remove it, clean and dry your skin thoroughly, and apply a new patch. if lifting continues, contact heartbug for advice or additional patches."
+  },
+  {
+    "id": "kb_company_q_sticker_49",
+    "question": "can i dry the patch with a towel after showering",
+    "answer": "yes, gently pat the patch dry. avoid rubbing the patch as this can loosen the adhesive."
+  },
+  {
+    "id": "kb_company_q_sticker_50",
+    "question": "can i place the patch on hairy skin",
+    "answer": "it’s best to shave or trim the area before applying the patch. hair can prevent proper adhesion and affect comfort."
+  },
+  {
+    "id": "kb_company_q_sticker_51",
+    "question": "what should i do if the patch feels too tight or pulling",
+    "answer": "remove it and reposition a new patch. the patch should feel secure but not tight or stretching your skin."
+  },
+  {
+    "id": "kb_company_q_sticker_52",
+    "question": "can i put the patch back on if it falls off",
+    "answer": "no, once a patch comes off, it cannot be reapplied. replace it with a fresh patch."
+  },
+  {
+    "id": "kb_company_q_sticker_53",
+    "question": "how should i prepare my skin before applying a new patch",
+    "answer": "clean the area with mild soap and warm water, dry thoroughly, and ensure your skin is free of any hair, moisturiser, creams, oils or perfume."
+  },
+  {
+    "id": "kb_company_q_sticker_54",
+    "question": "what should i do if patches are not sticking due to oily skin",
+    "answer": "clean your skin with soap and water, dry completely, and consider using an alcohol wipe to remove excess oils. then apply a new patch."
+  },
+  {
+    "id": "kb_company_q_sticker_55",
+    "question": "can i apply the patch to a different spot if my skin is irritated",
+    "answer": "yes, you can move the patch to a nearby area of your upper left chest to allow the irritated area to heal."
+  },
+  {
+    "id": "kb_company_q_sticker_56",
+    "question": "can i wear the patch during sleep",
+    "answer": "yes, you have to sleep with the patch on."
+  },
+  {
+    "id": "kb_company_q_sticker_57",
+    "question": "can patches come off more easily in hot weather",
+    "answer": "yes, heat and sweat can loosen the patch. replace it if needed and keep the skin dry before applying a new one."
+  },
+  {
+    "id": "kb_company_q_sticker_58",
+    "question": "what should i do if i feel discomfort under the patch",
+    "answer": "remove the patch and apply a new one in a slightly different spot. if discomfort continues, contact heartbug for advice or sensitive-skin patches."
+  },
+  {
+    "id": "kb_company_q_sticker_59",
+    "question": "can lotions or creams affect the patch",
+    "answer": "yes, lotions and creams can prevent the patch from sticking properly. avoid applying them near the patch area."
+  },
+  {
+    "id": "kb_company_q_sticker_60",
+    "question": "can i apply a new patch immediately after removing the old one",
+    "answer": "yes, as long as the skin is clean, dry, and not irritated, you can apply a new patch right away."
+  },
+  {
+    "id": "kb_company_q_sticker_61",
+    "question": "what if i accidentally bend or fold the patch while applying it",
+    "answer": "if the adhesive surface is creased or contaminated, replace it with a fresh patch to ensure proper contact with your skin."
+  },
+  {
+    "id": "kb_company_q_sticker_62",
+    "question": "can i keep patches in my car or hot places",
+    "answer": "avoid storing patches in hot environments like cars, as heat can affect the adhesive. store them in a cool, dry place."
+  },
+  {
+    "id": "kb_company_q_sticker_63",
+    "question": "can i use my own adhesive or medical tape with the patches",
+    "answer": "do not cover the electrodes with tape or adhesives. contact heartbug if adhesion issues continue."
+  },
+  {
+    "id": "kb_company_q_sticker_64",
+    "question": "do patches work the same on all skin types",
+    "answer": "patches work well for most people, but some skin types may require more frequent replacement or sensitive-skin options."
+  },
+  {
+    "id": "kb_company_q_sticker_65",
+    "question": "what if the patch edges curl after a shower",
+    "answer": "if the edges lift after showering, replace the patch so recordings are not affected."
+  }
+]

@@ -1,0 +1,72 @@
+[
+  {
+    "id": "kb_company_q_prisup_1",
+    "question": "is my heartbug data private",
+    "answer": "your data is handled under strict australian privacy principles and industry-standard clinical security practices. your recordings are encrypted and securely transferred. all information is encrypted, access-controlled, and protected at every stage. only heartbug’s clinical team and your doctor have access to your data, and it is never shared without your permission."
+  },
+  {
+    "id": "kb_company_q_prisup_2",
+    "question": "is my health data securely stored",
+    "answer": "your heart data and health information are stored in secure, encrypted medical systems that meet australian healthcare data-protection standards."
+  },
+  {
+    "id": "kb_company_q_prisup_3",
+    "question": "what kind of data does heartbug collect",
+    "answer": "heartbug company or i only collects your heart’s electrical activity, your symptom notes, technical information needed for monitoring and your identification information. we do not collect audio, photos, contacts, or personal phone data."
+  },
+  {
+    "id": "kb_company_q_prisup_4",
+    "question": "does heartbug record my voice or conversations",
+    "answer": "the heartbug device itself never records your voice or any conversations. it only captures your heart’s electrical activity. when you talk to me inside the app, your phone’s microphone listens so i can understand what you’re saying, and some background sound may be heard during that moment — but nothing is saved or stored. the microphone is only active while you're using the voice feature, and heartbug company does not record or keep any audio at any time."
+  },
+  {
+    "id": "kb_company_q_prisup_5",
+    "question": "does heartbug track my gps location",
+    "answer": "heartbug company does not use gps and does not collect or record your location at any time."
+  },
+  {
+    "id": "kb_company_q_prisup_6",
+    "question": "how do i contact heartbug",
+    "answer": "you can reach heartbug on 1800 529 275 or by emailing patientcare@heartbug.com.au. support is available during business hours (sydney time)."
+  },
+  {
+    "id": "kb_company_q_prisup_7",
+    "question": "who can see my heart data",
+    "answer": "only your treating doctor and authorised heartbug clinical staff can access your recordings and reports. no one else, including third parties, family members, marketers, insurance companies, employers, researchers, government or external organisations unless required by law or with your explicit written consent."
+  },
+  {
+    "id": "kb_company_q_prisup_8",
+    "question": "does heartbug sell or use my data for advertising",
+    "answer": "heartbug does not sell, rent, or use your data for advertising, marketing, or commercial targeting."
+  },
+  {
+    "id": "kb_company_q_prisup_9",
+    "question": "can i request my data to be deleted",
+    "answer": "you may request access to your data, but medical records cannot always be deleted due to legal clinical-documentation requirements. heartbug can guide you through the process if needed. this would need to be in writing and emailed to patientcare@heartbug.com.au"
+  },
+  {
+    "id": "kb_company_q_prisup_10",
+    "question": "what happens if there is a data breach",
+    "answer": "heartbug has strict security protocols to prevent breaches. if an incident did occur, it would be managed under australian data-breach notification laws, and you and your clinic and doctor would be contacted immediately."
+  },
+  {
+    "id": "kb_company_q_prisup_11",
+    "question": "what are heartbug’s operating hours",
+    "answer": "heartbug support is available monday to friday, 9am–5pm (sydney time). messages received outside these hours will be responded to as soon as possible. if you have a question outside support hours, you may leave a message or email heartbug support, and we will respond during business hours. if it is a medical concern, contact your doctor or call 000 in an emergency."
+  },
+  {
+    "id": "kb_company_q_prisup_12",
+    "question": "who do i contact for medical concerns or symptoms",
+    "answer": "for any medical concerns or questions about your symptoms, please contact your doctor directly. heartbug support can assist with device and monitoring issues only. heartbug is not an emergency service, if you are feeling unwell or if is is an emergency call 000 immeaditely."
+  },
+  {
+    "id": "kb_company_q_prisup_13",
+    "question": "is my data deleted after monitoring",
+    "answer": "your data is removed from the device once it uploads but remains securely stored on heartbug’s encrypted servers for clinical and medical record purposes even after the monitoring period, as required by law."
+  },
+  {
+    "id": "kb_company_q_prisup_14",
+    "question": "does heartbug comply with privacy laws",
+    "answer": "heartbug complies fully with the Australian Privacy Act 1988 and all medical data protection requirements."
+  }
+]

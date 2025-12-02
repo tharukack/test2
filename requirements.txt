@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+onnxruntime
+numpy
+websockets
+psycopg2-binary
+sentence-transformers
+tqdm
+python-dotenv

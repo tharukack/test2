@@ -1,0 +1,84 @@
+from pydantic import BaseModel, Field
+from typing import Optional, Dict, Any, Union
+import time
+import uuid
+from enum import Enum
+
+class MessageType(str, Enum):
+
+    STATUS = "status",
+    PROCESS_QUERY = "process_query",
+    PROCESS_QUERY_STREAM = "process_query_stream",
+    PROCESS_MANUAL_REC = "process_manual_rec",
+    PROCESS_STICKER_ORDER = "process_sticker_order",
+    PROCESS_SHOW_HEART = "process_show_heart",
+
+class TranscriptionData(BaseModel):
+    transcription: str
+
+class WelcomeData(BaseModel):
+    message: str
+
+class StreamData(BaseModel):
+    chunk:str
+    isFinal:bool
+
+class ManualRecordingData(BaseModel):
+    message: str
+    symptoms:list[str]
+
+class WSMessage(BaseModel):
+    """Base message structure for all WebSocket communication"""
+    type: MessageType = Field(..., description="process_query")
+    request_id: Optional[str] = Field(...,description="uuid")
+    device_id: Optional[str] = None
+    timestamp: int = Field(default_factory=lambda: int(time.time() * 1000))
+    data: Optional[
+        Union[
+            TranscriptionData,
+            Dict[str, Any],   # fallback for untyped payloads
+        ]
+    ] = None
+
+class WSResponse(BaseModel):
+    """Base message structure for all WebSocket responses"""
+    type: MessageType = Field(..., description="process_query")
+    requestId: Optional[str] = Field(...,description="uuid")
+    timestamp: int = Field(default_factory=lambda: int(time.time() * 1000))
+    data: Optional[
+        Union[
+            WelcomeData,
+            ManualRecordingData,
+            Dict[str, Any],   # fallback for untyped payloads
+        ]
+    ] = None
+
+class WSResponseStream(BaseModel):
+    """Sreaming Response"""
+    type: MessageType = MessageType.PROCESS_QUERY_STREAM
+    requestId: Optional[str] = Field(...,description="uuid")
+    timestamp: int = int(time.time() * 1000)
+    data: StreamData
+
+class WSResponseStreamFinal(BaseModel):
+    """Sreaming Response End"""
+    type: MessageType = MessageType.PROCESS_QUERY_STREAM
+    requestId: Optional[str] = Field(...,description="uuid")
+    timestamp: int = int(time.time() * 1000)
+    data: StreamData = StreamData(
+        chunk="",
+        isFinal=True
+    )
+
+
+# === Example Usage ===
+# from app.models.message import WSMessage
+#
+# msg = WSMessage(
+#     type="response",
+#     action="PROCESS_QUERY",
+#     device_id="DVC123",
+#     data={"intent": "START_RECORDING", "response": "Starting..."},
+#     meta={"processing_time_ms": 15}
+# )
+# print(msg.model_dump_json(indent=2))

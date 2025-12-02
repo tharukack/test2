@@ -1,0 +1,17 @@
+[
+  
+  {
+    "id": "kb_company_q_general_1",
+    "question": "what happens if i use a new phone",
+    "answer": "if you change phones, first unpair heartbug device or turn off bluetooth of the previous phone, install the heartbug app on the new phone and log in with your mobile number. once set up, keep bluetooth and internet on and heartbug will connect automatically. if you need help, contact patient care."
+  },
+  
+  {
+    "id": "kb_company_q_general_2",
+    "question": "can i record in background",
+    "answer": "you do not need to keep the screen on while manual recording. the manual recording will continues normally even if your phone screen is off. manual recordings work normally in airplane mode, when the phone is charging, silent mode, without wifi, sleep mode, without internet or phone is on speaker mode."
+  }
+ 
+  
+
+]

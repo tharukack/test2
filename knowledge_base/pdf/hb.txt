@@ -1,0 +1,297 @@
+HeartBug was created for you – the patients. It is your friendly personal ecg monitor. 
+
+Our mission is to provide you with the best cardiac monitoring on the planet in the most friendly and caring way possible. 
+
+So we invented a tiny personal ECG monitor which you can wear for up to 4 weeks (28 days) and assembled a team of cardiologists to analyse the results (not just normal cardiologists, but specialist electrophysiologist cardiologists.) 
+
+We think we’re doing great, but you don’t have to believe me – check out the latest reviews below. 
+
+1.Here are the top 7 things to remember 
+
+HeartBug – keep it on the whole time. Even in the shower. Even in bed. Don’t take it off (except swimming or bath). 
+
+Phone – keep the app running in the background – don’t quit it. Keep your phone charged. 
+
+Spare stickers and return envelope – keep them in a safe place as you will be needing them both. 
+
+If you feel your symptoms, open the app and tap “Make a Recording”. Or say bugsy to do a recording. 
+
+If you want to check that everything is working properly, you can tap “See My Heart” to check the signal quality. It’s also good for impressing your friends.  
+
+If one of your stickers falls off, replace it with a new one. If your stickers are itchy or annoying, call or text us the patient care team. 
+
+At the end, post your HeartBug back to us in the return envelope. Make sure your name is on the back of the envelope so we can check it in. 
+
+ 
+
+Safety note: Please remember this is not an emergency service. If you feel really unwell, call an ambulance. 
+
+ 
+
+2.How long do I need to wear HeartBug? 
+
+Your doctor will have enrolled you for 1 week to 4 weeks, depending on what is required. We will let you know when it’s finished. You can also check how many days you have left from the app. 
+
+3.Can I have a shower? 
+
+Yes, of course!  You were going to go for a month without a shower? Here’s how to do it: 
+
+Keep everything on – it’s all waterproof 
+
+Have your shower and be careful not to scrub your stickers!  
+
+Pat your stickers and HeartBug gently with a towel to dry them. 
+
+If you’re having a bath or going swimming, take it off (but leave your stickers on). 
+
+4.Is HeartBug waterproof? 
+
+Yes. And so are the stickers. They will survive the shower as long as you don’t scrub them. 
+
+And no need to worry about sweat or splashes or rain – HeartBug can handle those. 
+
+The only thing HeartBug won’t like is swimming – it just won’t work in the water (the water stops HeartBug hearing the electrical signals from your heart), so it’s best to take it off for swimming sessions. Just disconnect gently from the stickers and leave the stickers on. 
+
+5.When should I make recordings? 
+
+3 ways to make a recording. 
+
+Tap “make a recording” button 
+
+Ask bugsy to do a manual reording 
+
+Say your symptom to bygsy (I’m feeling dizzy) 
+
+whenever you feel the symptoms which are bothering you. This is different for everyone; it could be dizziness, palpitations, fainting, tightness, chest pain etc. Most people have “big ones” and “little ones” (symptoms, that is.) All this will show on the report, so your doctor can easily match what you were feeling to the recording. 
+
+You are in charge here – if you want to show the doctor what you are feeling, then you have to tap the button. All the recordings have a time/date stamp as well. 
+
+6.It happened really quickly and I didn’t record in time 
+
+HeartBug is actually monitoring all the time. When you press the record button, it will save the last 20 seconds before you pressed the button and then start recording for the next 60 seconds. So there’s no rush. You have up to 20 seconds to press the button and we will still see the start of your symptoms. 
+
+Also It will have recorded irregularties automatically as soon as it saw the problem. 
+
+ 
+
+7.Do I have to wear HeartBug all the time? 
+
+Yes, you do. 
+
+In fact, the only real instruction here is “don’t take it off”! 
+
+You need to have it on and ready to record whenever your symptoms happen. 
+
+The second reason is that HeartBug is actually watching all the time and will record things which are abnormal, yet you may not actually feel or be aware of. This often turns up important information and is very useful for catching things before they can cause problems later. 
+
+Also, wear it when you are sleeping. Sometimes things are happening while you are asleep and we would like to know what they are. You don’t have to wake up and tap the button – HeartBug will do all this automatically while you sleep. 
+
+8.When should I change the stickers? 
+
+No need. Leave them alone. Only replace one if it falls off. The reason we don’t change them regularly is that pulling them off irritates your skin. And in fact, the stickers usually work really well right up until they fall off. 
+
+9.My skin is getting irritated 
+
+If you get red marks from the stickers, here’s a way to give your skin a rest: when changing stickers, put the new sticker slightly to the side of the sore position, and put some cream on the sore part to heal it. 
+
+There’s also a fabulous hydrocortisone spray called DermAid 1% which you can buy without prescription at pharmacies. It works wonders on the sore part, and also spray it under the new sticker before you put it on, to prevent soreness. 
+
+ 10.I accidentally knocked the HeartBug/flylead/sticker off 
+
+No worries. Just connect it back up again. Check that it’s working properly by tapping the “See My Heart” button in the app. 
+
+11.How do I get more stickers? 
+
+You can ask bugsy to order more stickers or call patient care team any time. We have same day express delivery and standard delivery that take 3 days. It is completely free. 
+
+12.Do the eyes on the HeartBug always have to be on the top, looking up? 
+
+YES – if the eyes are on the bottom looking down, your ECG will appear upside down! 
+
+13.What do the led light flashes mean? 
+
+Green = “leads on” or wake up 
+
+Red = “leads off” or firmware updating (app will also alert you to leads off) 
+
+Blue = Bluetooth pairing 
+
+14.Why would you tap “See my heart”? 
+
+Check that everything is working 
+
+See if the signal quality is good and the stickers are still OK 
+
+15.I want to know what my recordings show 
+
+At the end of the monitoring period we will send a full report to your referring doctor. They will discuss it with you. Unfortunately, we cannot discuss results with you because we are not your physician and do not know your entire clinical situation. So you can’t see any kind of report or recording while engagement perriod ongoing. But at the end you will receive a fully completed report with all of the important recording and important details of your conditions. 
+
+16.I’m feeling really unwell, what do I do? 
+
+ dial 000. all heartbug does is record your heart; it can’t save your life. You need to call an ambulance and get some urgent care. And please – DON’T WAIT FOR IT TO PASS. If something is seriously wrong, you have to call immediately. Waiting could just make it worse.  
+
+17.I’m feeling a heart symptom. 
+Always try to do a manual recording if you are able to. Always seek medical help. Do not wait. 
+
+ 
+
+18.How to Put on Your HeartBug 
+
+Open your stickers and put them on. Skin prep really important for a good connection! Have a nice warm shower and wash the area well with soap and water. Ensure your skin is free of any hair, moisturiser, creams, oils or perfume. Peel the plastic from the back of the stickers and place the stickers on your skin while it is still warm after the shower. Make sure the press stud tabs on the stickers are pointing downwards to the floor. 
+
+ 
+
+19.Terms and Conditions 
+
+ 
+
+LOOK AFTER THE HEARTBUG 
+
+ This HeartBug is being loaned to you with a supply of electrode stickers  
+
+ We ask you to look after the HeartBug carefully, as it is quite expensive  
+
+ Your role is to wear it all the time and tap “Make a Recording” in the app when you feel unwell  
+
+ Please return the HeartBug back to us in the Reply Paid envelope when you are finished. 
+
+ 
+
+ACCIDENTAL DAMAGE  
+
+ If your HeartBug gets damaged by accident we will be upset, but we won’t blame you. 
+
+ IF YOU DON’T RETURN THE HEARTBUG  
+
+If you don’t return the HeartBug after the monitoring period, we may charge you $950 to replace it. You will also be permanently banned from ever using HeartBug again.  
+
+NOT AN EMERGENCY SERVICE 
+
+This is not a 24/7 emergency service, or intended for life threatening situations  If you feel seriously unwell, you should call 000 immediately.  
+
+ If we see something clinically significant, then we may try to call you as well  
+
+DO YOUR BEST EFFORT  
+
+ Please wear the HeartBug all the time – we are relying on you to do this  
+
+SKIN IRRITATION  
+
+ A small percentage of people may have an allergic reaction to our stickers. If this happens, remove the stickers immediately and please let us know.  
+
+WE’RE MAKING HEALTHCARE FRIENDLY  
+
+ If we find that we are not working nicely together then we may withdraw the HeartBug  
+
+ We do our best to be friendly at all times, so any abusive/rude conversations, emails or texts will earn you a permanent ban  
+
+If you need help or have any questions, please call us on 1800 529 275. We love to help. 
+
+20. OUR PRIVACY POLICY 
+
+We are committed to safeguarding your personal privacy and providing you with the best possible customer service experience within the requirements of the Privacy Act 1988. 
+
+ 
+
+Collection and use of your personal information 
+
+In order to use the HeartBug monitoring service, you have to submit personally identifiable information. For patients, this includes your name, date of birth, Medicare number, referring doctor, contact number, symptoms and heartbug serial number. For referring physicians and their clinic staff, this includes your name, contact details and Medicare provider number. 
+
+The monitoring service will then collect your ECG recordings and any clinical symptoms you tell us about. Our cardiac technicians and cardiologists will interpret and report on your ECG recordings and then share the ECG Report with your referring physician and their clinic staff. 
+
+All personal information is stored on secured and encrypted cloud servers and is only accessible via password protected secure-socket layer access. 
+
+We may contact you 
+
+We may contact patients, referring physicians and clinic staff regarding use of the HeartBug monitoring service or for any clinically relevant issues. We will occasionally seek your feedback regarding our customer service performance and any suggested improvements. 
+
+Sharing of your personal information 
+
+We will only share your ECG report and personal information with your referring physician. If you request, we can share your ECG results with another physician who is involved in your care. 
+
+Changes to this Privacy Policy 
+
+We may make amendments to this Privacy Policy from time to time. If you have objections to the Privacy Policy, you should not use our monitoring service. 
+
+Accessing Your Personal Information 
+
+You are able to access your personal information and ECG Report. If you would like to do so, please contact us on the details below. We may ask you to put your request in writing for security reasons or prove your identity to us first. 
+
+Contacting us 
+
+If you have any questions about this Privacy Policy or would like further information, please contact us on Telephone: 1800 529 275	Email: clinicalcare@heartbug.com.au 
+
+ 
+
+We’re making healthcare friendlier! 
+
+It’s stressful enough having health problems, seeing a specialist and undergoing tests.We didn’t want to add to that by making you wear dozens of stickers, wires and an ugly bulky box.That’s why HeartBug was designed to be the smallest and friendliest personal ECG monitor in the world.We believe that technology should be invisible and be used to make life easier.So we created HeartBug to make your experience as easy and comfortable as possible.HeartBug is so small, cute and easy to use that it’s easy to forget you’re wearing it.And we filled our office with the friendliest people we could find to look after you.Welcome to the revolution – we’re making healthcare friendlier. Join us! 
+
+ 
+
+Contact Us 
+
+HeartBug Pty Ltd 
+Shop 1 
+264 Bunnerong Rd 
+Hillsdale NSW 2036 
+
+Call us: 1800 529 275 
+
+Patient Enquiries 
+
+If you’re a HeartBug patient and would like some help, please call 1800 529 275 or email patientcare@heartbug.com.au. 
+
+Our office hours are 9am to 5pm, Sydney time. 
+
+ 
+
+
+How the bug works 
+
+It is connected to the mobile via bluetooth, and it will sync episodes/recordings from the heartbug to the mobile. 
+Whenever you are connected to the internet, those will uploaded to the heartbug servers. 
+The device does not vibrates or make sounds. only light flashes.
+
+How device powers up 
+
+It is a battery powered device. No need to charge. Cannot charge. The wires connected are leads. They connect sticker to the bug and carrry electrical signals from heart to the bug. That’s how it monitors.  
+
+
+Can patients see recording in app?
+
+No patients cannot recordings or any history report in app. But you can see live trace in the app.
+There is no additional see my heart screen. patients can tap "See my heart" button and watch live trace on screen.
+We are not showing any kind of result or report in app.
+
+
+How to login/ cahnge details
+We use mobile authentication. Users can enter their phone number and verify otp. we don't use passwords.
+If they need to change anything or any detail, they have to contact patient care team.
+
+Connecttion
+Heartbug device is conneted by leads. So both stickers has a detachable lead that connected to the heartbug device. people may
+refer this as wires.
+
+Can patients turn on device?
+There is no funtionality to turn on, turn off or check status of the device physically. only way to see it from "see my heart" by tapping the button or asking bugsy to do it.
+
+Stiker orders
+ can place by asking the bugsy to place sticker order
+ Or call patient care team any time
+ tracking details will send to the app as a notification
+ no section in the app to see tracking details.
+
+
+ Bugsy is a voice agent listening to user after press start button. always can stop by pressing stop button. It is not recording voice.it is just listening and trying to respond.
+
+
+ 
+
+ 
+
+ 
+
+ 
+
+ 

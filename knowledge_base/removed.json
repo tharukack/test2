@@ -1,0 +1,7 @@
+[
+    {
+        "id": "kb_company_q_about_15",
+        "question": "how does heartbug check my heart",
+        "answer": "heartbug device checks your heart by reading your ecg—the electrical signals your heart produces. it monitors continuously and creates recordings automatically or when you start manual recording. the patches have metal press-stud connectors that transfer the electrical activity from your skin to the heartbug device. the device then converts these signals into ecg data and sends it to your phone via bluetooth."
+      }
+]

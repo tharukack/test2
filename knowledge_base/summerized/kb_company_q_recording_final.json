@@ -1,0 +1,637 @@
+[
+  {
+    "id": "kb_company_q_recording_1",
+    "question": "do you monitor my heart all the time",
+    "answer": "yes. heartbug continuously monitors your heart’s electrical activity throughout your entire monitoring period."
+  },
+  {
+    "id": "kb_company_q_recording_2",
+    "question": "do you record my heart all the time",
+    "answer": "no. heartbug continuously monitors your heart, but recordings only occur when you press the record button, report symptoms, or when the device detects an abnormal heart rhythm."
+  },
+  {
+    "id": "kb_company_q_recording_3",
+    "question": "do you record automatically",
+    "answer": "yes. heartbug can automatically start a recording if it detects an abnormal or irregular heart rhythm."
+  },
+  {
+    "id": "kb_company_q_recording_4",
+    "question": "do you record when i press the record button",
+    "answer": "yes. pressing the record button starts a recording immediately so we can capture your heart activity at that moment."
+  },
+  {
+    "id": "kb_company_q_recording_5",
+    "question": "do you record when i report symptoms",
+    "answer": "yes. when you report symptoms in the app, heartbug creates a recording so your doctor can review your heart activity during that time."
+  },
+  {
+    "id": "kb_company_q_recording_6",
+    "question": "what triggers a recording",
+    "answer": "recordings begin when you press the record button, report symptoms, or when the device detects an abnormal heart rhythm automatically."
+  },
+  {
+    "id": "kb_company_q_recording_7",
+    "question": "how long does a recording last",
+    "answer": "most recordings last around one minute, but they can be longer if the device detects ongoing irregular heart activity."
+  },
+  {
+    "id": "kb_company_q_recording_8",
+    "question": "do you monitor my heart while i sleep",
+    "answer": "yes. heartbug monitors your heart continuously, including while you sleep, rest, or nap."
+  },
+  {
+    "id": "kb_company_q_recording_9",
+    "question": "do you record my symptoms automatically",
+    "answer": "heartbug monitors continuously, but symptoms themselves do not trigger recordings unless you press the record button or log symptoms in the app."
+  },
+  {
+    "id": "kb_company_q_recording_10",
+    "question": "do you record while i walk, run, or exercise",
+    "answer": "yes. if a recording is triggered, heartbug will capture your heart activity during walking, running, or exercise. monitoring always continues regardless of movement."
+  },
+  {
+    "id": "kb_company_q_recording_11",
+    "question": "do you record my voice",
+    "answer": "no. heartbug does not record your voice. it only captures your heart’s electrical activity."
+  },
+  {
+    "id": "kb_company_q_recording_12",
+    "question": "do you record my conversations",
+    "answer": "no. heartbug never records conversations. but listen to you when you requested."
+  },
+  {
+    "id": "kb_company_q_recording_13",
+    "question": "do you record my surroundings or environment",
+    "answer": "no. heartbug does not record sounds, surroundings, or anything happening around you. it only monitors your heart and listen to you when you requested."
+  },
+  {
+    "id": "kb_company_q_recording_14",
+    "question": "do you record my camera or take photos",
+    "answer": "no. heartbug does not use the camera and cannot take photos or videos."
+  },
+  {
+    "id": "kb_company_q_recording_15",
+    "question": "do you record my body",
+    "answer": "no. heartbug does not record your body. it only collects your heart’s electrical signals through the patch."
+  },
+  {
+    "id": "kb_company_q_recording_16",
+    "question": "do you record my location",
+    "answer": "no. heartbug does not track or record your gps location, but we need location permission for app funtionality."
+  },
+  {
+    "id": "kb_company_q_recording_17",
+    "question": "do you record everything i do",
+    "answer": "no. heartbug does not record your activities, sounds, movements, or surroundings—only your heart’s electrical activity."
+  },
+  {
+    "id": "kb_company_q_recording_18",
+    "question": "do you record my phone or apps",
+    "answer": "no. heartbug does not monitor your phone usage, apps, messages, photos, or any personal data."
+  },
+  {
+    "id": "kb_company_q_recording_19",
+    "question": "do you record video or use the camera",
+    "answer": "no. heartbug cannot access your camera and does not record video at any time."
+  },
+  {
+    "id": "kb_company_q_recording_20",
+    "question": "do you record background noise or anything near me",
+    "answer": "the heartbug device does not record any background noise, voices, or sounds around you. when you're talking to me inside the app, your phone’s microphone may pick up some background noise while it listens to your voice—but this is only during that interaction. nothing is stored or recorded outside of that moment."
+  },
+  {
+    "id": "kb_company_q_recording_21",
+    "question": "do you record my breathing",
+    "answer": "no. heartbug does not record audio or breathing sounds. it only monitors the electrical activity of your heart."
+  },
+  {
+    "id": "kb_company_q_recording_22",
+    "question": "do you record all my movements",
+    "answer": "no. heartbug does not track your movements. it only monitors your heart, although movement may affect heart rhythm."
+  },
+  {
+    "id": "kb_company_q_recording_23",
+    "question": "do you record my daily activities",
+    "answer": "no. heartbug does not record or track your activities, lifestyle, or routines. it only measures your heart’s rhythm."
+  },
+  {
+    "id": "kb_company_q_recording_24",
+    "question": "do you record when my phone is locked",
+    "answer": "heartbug continues monitoring at all times, even when your phone is locked. recordings still start normally if triggered."
+  },
+  {
+    "id": "kb_company_q_recording_25",
+    "question": "do you record while i’m in the shower",
+    "answer": "heartbug monitors continuously, including in the shower. if a recording is triggered, it will capture your heart activity, but it does not record audio or water sounds."
+  },
+  {
+    "id": "kb_company_q_recording_26",
+    "question": "do you record when i’m sleeping",
+    "answer": "yes. heartbug monitors continuously while you sleep, and recordings occur if triggered by symptoms, button press, or abnormal rhythms."
+  },
+  {
+    "id": "kb_company_q_recording_27",
+    "question": "do you record when i am driving",
+    "answer": "if a recording is triggered, it will capture your heart activity while driving. heartbug does not record anything else about your driving."
+  },
+  {
+    "id": "kb_company_q_recording_28",
+    "question": "do you record while i’m swimming",
+    "answer": "you shouldn’t wear the heartbug device while swimming. the device isn’t waterproof for full immersion, and swimming can damage it or loosen the patch. heartbug only records when it’s worn correctly on dry skin, so please avoid wearing it if you are swimming."
+  },
+  {
+    "id": "kb_company_q_recording_29",
+    "question": "do you record me without my permission",
+    "answer": "heartbug only records your heart when triggered by a button press, symptom log, or automatic rhythm detection."
+  },
+  {
+    "id": "kb_company_q_recording_30",
+    "question": "do you record when i don’t press anything",
+    "answer": "yes, if the device detects an abnormal heart rhythm. otherwise, recordings only happen when you actively start one."
+  },
+  {
+    "id": "kb_company_q_recording_31",
+    "question": "do you record if my phone loses internet connection",
+    "answer": "yes. heartbug can still record during internet outages. the data will upload automatically once your phone reconnects."
+  },
+  {
+    "id": "kb_company_q_recording_32",
+    "question": "do you record if my phone battery dies",
+    "answer": "yes. the device continues monitoring and can still trigger automatic recordings. these recordings will transfer to your phone once it is charged and reconnected. please open the heartbug app after you turn on device."
+  },
+  {
+    "id": "kb_company_q_recording_33",
+    "question": "do you record if bluetooth disconnects",
+    "answer": "yes. heartbug continues monitoring even without bluetooth. any recordings made during that time will sync once bluetooth reconnects."
+  },
+  {
+    "id": "kb_company_q_recording_34",
+    "question": "do you record if i close the app",
+    "answer": "yes. monitoring and automatic recordings continue even if the app is closed. the app is only needed for uploading data and logging symptoms. so try to keep the app run in the background."
+  },
+  {
+    "id": "kb_company_q_recording_35",
+    "question": "do you record if my phone is far away from me",
+    "answer": "yes. the device will still monitor and store recordings while out of range. they will transfer to your phone once you are nearby again."
+  },
+  {
+    "id": "kb_company_q_recording_36",
+    "question": "do you record in airplane mode",
+    "answer": "yes. heartbug still monitors your heart and can record events in airplane mode. the data will upload once connectivity returns."
+  },
+  {
+    "id": "kb_company_q_recording_37",
+    "question": "do you record if my phone is on silent or do-not-disturb",
+    "answer": "yes. phone sound settings do not affect heart monitoring or recordings."
+  },
+  {
+    "id": "kb_company_q_recording_38",
+    "question": "do you record if the app is not open on the screen",
+    "answer": "yes. you do not need to keep the app open on the screen. monitoring and recordings continue in the background."
+  },
+  {
+    "id": "kb_company_q_recording_39",
+    "question": "do you record when i feel dizzy, short of breath, or unwell",
+    "answer": "heartbug monitors continuously, but a recording only starts if you press the record button, log symptoms, or if the device detects an abnormal rhythm."
+  },
+  {
+    "id": "kb_company_q_recording_40",
+    "question": "do you record if i feel chest pain or palpitations",
+    "answer": "a recording will begin if you press the record button or report symptoms. automatic recordings also happen if heartbug detects an irregular rhythm."
+  },
+  {
+    "id": "kb_company_q_recording_41",
+    "question": "do you record if symptoms come and go quickly",
+    "answer": "yes. if you press the record button soon after symptoms occur, heartbug can capture important information before and after the event."
+  },
+  {
+    "id": "kb_company_q_recording_42",
+    "question": "do you record if i feel something while lying down",
+    "answer": "yes. if you trigger a recording or an irregular rhythm is detected, heartbug will capture your heart activity while lying down."
+  },
+  {
+    "id": "kb_company_q_recording_43",
+    "question": "do you record if i feel something while exercising",
+    "answer": "yes. triggered or automatic recordings will capture your heart rhythm during exercise."
+  },
+  {
+    "id": "kb_company_q_recording_44",
+    "question": "do you record immediately after i press record",
+    "answer": "yes. pressing the record button starts a recording immediately and captures your heart rhythm at that moment with 20 seconds before you trigger record."
+  },
+  {
+    "id": "kb_company_q_recording_45",
+    "question": "do you record after i press record even if the symptom stops",
+    "answer": "yes. heartbug records your heart rhythm both during and immediately after the symptom, which helps your doctor identify changes."
+  },
+  {
+    "id": "kb_company_q_recording_46",
+    "question": "does the recording stop automatically",
+    "answer": "yes. heartbug automatically ends the recording once enough information is captured, usually after about one minute."
+  },
+  {
+    "id": "kb_company_q_recording_47",
+    "question": "can i stop a recording manually",
+    "answer": "no. recordings stop automatically once the required heart rhythm data is captured."
+  },
+  {
+    "id": "kb_company_q_recording_48",
+    "question": "what if a recording does not start when i press the button",
+    "answer": "if the button press does not start a recording, ensure the device is securely attached and connected. if the issue continues, contact heartbug for assistance."
+  },
+  {
+    "id": "kb_company_q_recording_49",
+    "question": "do you record older heart activity or only what is currently happening",
+    "answer": "heartbug always captures the 20 seconds of heart activity before you press the button. so even if your symptoms happen quickly, the device has already recorded the important part just before the event. it also continues recording during and after the button press to give your doctor a complete picture."
+  },
+  {
+    "id": "kb_company_q_recording_50",
+    "question": "do you record without needing my phone nearby",
+    "answer": "yes. heartbug stores recordings internally and transfers them to your phone when it reconnects."
+  },
+  {
+    "id": "kb_company_q_recording_51",
+    "question": "do you continue recording once i begin an event",
+    "answer": "recordings continue long enough to capture a complete heart rhythm sample. additional recordings may occur if an ongoing irregularity is detected."
+  },
+  {
+    "id": "kb_company_q_recording_52",
+    "question": "do you record if the device battery is low",
+    "answer": "yes, as long as the device has power. heartbug will notify you when its battery needs recharging."
+  },
+  {
+    "id": "kb_company_q_recording_53",
+    "question": "do you record if the bluetooth reconnects after being disconnected",
+    "answer": "recordings made during disconnection will transfer once bluetooth reconnects. monitoring never stops."
+  },
+  {
+    "id": "kb_company_q_recording_54",
+    "question": "do you record if the symptom appears for only a second",
+    "answer": "if you press the record button shortly after, heartbug may still capture useful information before and after the moment the symptom occurred."
+  },
+  {
+    "id": "kb_company_q_recording_55",
+    "question": "do you record if i feel stressed or anxious",
+    "answer": "heartbug monitors continuously, but it will only record if you press the record button, log symptoms, or if an irregular rhythm is detected."
+  },
+  {
+    "id": "kb_company_q_recording_56",
+    "question": "can i record background sounds",
+    "answer": "i can’t record background sounds. i only listen to your voice while the start button is active, and nothing is saved."
+  },
+  {
+    "id": "kb_company_q_recording_57",
+    "question": "can i record my study session",
+    "answer": "i can’t record study sessions. if you want to save audio, you can use your phone’s recorder while i listen to help you."
+  },
+  {
+    "id": "kb_company_q_recording_58",
+    "question": "can i record the interview",
+    "answer": "i’m not able to record interviews or save any audio. i only listen and respond in real time."
+  },
+  {
+    "id": "kb_company_q_recording_59",
+    "question": "can i record my dream notes",
+    "answer": "i can’t record audio notes, but you can talk to me anytime and i'll help while i'm listening."
+  },
+  {
+    "id": "kb_company_q_recording_60",
+    "question": "can you record what i’m reading",
+    "answer": "i can’t record or save anything you read out loud. you can still read to me, and i’ll respond while i’m listening."
+  },
+  {
+    "id": "kb_company_q_recording_61",
+    "question": "can you record this talk for later",
+    "answer": "i can’t record or save conversations. once you press stop, nothing is stored."
+  },
+  {
+    "id": "kb_company_q_recording_62",
+    "question": "can you record our conversation",
+    "answer": "i don’t record any conversations. i listen only in real time to help you, and i stop as soon as you press stop."
+  },
+  {
+    "id": "kb_company_q_recording_63",
+    "question": "can you record my favourite sound",
+    "answer": "i can’t record sounds or audio around you. i only listen to what you say, not to your environment."
+  },
+  {
+    "id": "kb_company_q_recording_64",
+    "question": "should i record this sound",
+    "answer": "i can’t record audio, but if you want to save the sound, you can use your phone’s recording app."
+  },
+  {
+    "id": "kb_company_q_recording_65",
+    "question": "can you record me for practice",
+    "answer": "i can’t record anything, but you can practice talking to me and I’ll help you in the moment."
+  },
+  {
+    "id": "kb_company_q_recording_66",
+    "question": "can you record my english pronunciation",
+    "answer": "i can’t record your pronunciation, but you can speak to me and i’ll help you practice in real time."
+  },
+  {
+    "id": "kb_company_q_recording_67",
+    "question": "can you record what i said earlier",
+    "answer": "i don’t save anything you say. i only listen while i’m active, so i can’t play back earlier conversations."
+  },
+  {
+    "id": "kb_company_q_recording_68",
+    "question": "can you record online meetings",
+    "answer": "i’m not able to record online meetings. you’ll need to use your device’s built-in tools for that."
+  },
+  {
+    "id": "kb_company_q_recording_69",
+    "question": "can you record the webinar session",
+    "answer": "i can’t record webinars or any audio. i only listen to your voice while you talk to me."
+  },
+  {
+    "id": "kb_company_q_recording_70",
+    "question": "should i record this voice memo",
+    "answer": "i can’t record voice memos, but you can use your phone’s recorder if you want to save something."
+  },
+  {
+    "id": "kb_company_q_recording_71",
+    "question": "should i record this story idea",
+    "answer": "i can’t save voice notes, but you can use your phone’s recording apps if you want to remember the idea later."
+  },
+  {
+    "id": "kb_company_q_recording_72",
+    "question": "should i record for memory",
+    "answer": "i can’t record memories or audio. but you can talk to me about anything and i’ll respond in real time."
+  },
+  {
+    "id": "kb_company_q_recording_73",
+    "question": "should i record while calling",
+    "answer": "manual recordings on your heartbug device work normally during phone calls. if you’re having symptoms, recording right away helps your doctor."
+  },
+  {
+    "id": "kb_company_q_recording_74",
+    "question": "should i record voice instead of typing",
+    "answer": "i can’t save your voice as a note, but you can talk to me instead of typing and i’ll help you while i’m listening."
+  },
+  {
+    "id": "kb_company_q_recording_75",
+    "question": "should i record the podcast intro",
+    "answer": "i can’t record audio for podcasts. but you can practice speaking with me, and i’ll respond in the moment."
+  },
+  {
+    "id": "kb_company_q_recording_76",
+    "question": "should i record my class",
+    "answer": "i can’t record classes, but you can use your phone or another recording app if you need to capture audio."
+  },
+  {
+    "id": "kb_company_q_recording_77",
+    "question": "should i record the presentation",
+    "answer": "i can’t save presentations. if you want to record it, your phone’s camera or recorder can help."
+  },
+  {
+    "id": "kb_company_q_recording_78",
+    "question": "can i record my thoughts",
+    "answer": "i can’t record or save thoughts, but you can talk them out with me anytime while i’m listening."
+  },
+  {
+    "id": "kb_company_q_recording_79",
+    "question": "can i record the interview session",
+    "answer": "i can’t record interview sessions. you’ll need to use your phone or laptop’s recording tools for that."
+  },
+  {
+    "id": "kb_company_q_recording_80",
+    "question": "can i record voice notes here",
+    "answer": "i can’t record voice notes. i only listen to help you while the start button is active, and nothing is saved after you press stop."
+  },
+  {
+    "id": "kb_company_q_recording_81",
+    "question": "can i record what i’m saying aloud",
+    "answer": "i can’t record or save any audio. if you speak to me, i’ll listen in real time, but nothing is stored."
+  },
+  {
+    "id": "kb_company_q_recording_82",
+    "question": "can i record reminders here",
+    "answer": "i can’t save voice reminders. you can still talk to me about what you need, and i’ll help you in the moment."
+  },
+  {
+    "id": "kb_company_q_recording_83",
+    "question": "can you record my practice session",
+    "answer": "i’m not able to record practice sessions. i only listen to your voice briefly so i can respond."
+  },
+  {
+    "id": "kb_company_q_recording_84",
+    "question": "can you record my pronunciation practice",
+    "answer": "i can’t record audio, but you can practice speaking to me and i’ll help while i’m listening."
+  },
+  {
+    "id": "kb_company_q_recording_85",
+    "question": "can you record what i said previously",
+    "answer": "i don’t store any audio or text from earlier. once you press stop, everything resets and nothing is saved."
+  },
+  {
+    "id": "kb_company_q_recording_86",
+    "question": "can i record the session for revision",
+    "answer": "i can’t record or save sessions. you can use your phone’s recorder if you want to keep something for later."
+  },
+  {
+    "id": "kb_company_q_recording_87",
+    "question": "can i record the audio while i study",
+    "answer": "i can’t record any audio. you can still talk to me while studying, and i’ll help you in real time."
+  },
+  {
+    "id": "kb_company_q_recording_88",
+    "question": "should i record my conversation for memory",
+    "answer": "i can’t record conversations or save memories. if you need to keep something, using your phone’s recorder is the best option."
+  },
+  {
+    "id": "kb_company_q_recording_89",
+    "question": "can you record me speaking for practice",
+    "answer": "i can’t record your speech, but you can practice with me and i’ll respond while i’m listening."
+  },
+  {
+    "id": "kb_company_q_recording_90",
+    "question": "can you record podcast audio",
+    "answer": "i’m not able to record any audio, including podcast content. i only listen to help you in the moment."
+  },
+  {
+    "id": "kb_company_q_recording_91",
+    "question": "can you record my voice for later",
+    "answer": "i don’t save or store any voice recordings. once you press stop, everything is cleared."
+  },
+  {
+    "id": "kb_company_q_recording_92",
+    "question": "can i record the background while talking",
+    "answer": "i can’t record background audio. i only listen to your voice while i’m active, and nothing is stored."
+  },
+  {
+    "id": "kb_company_q_recording_93",
+    "question": "can i record audio through you",
+    "answer": "i can’t record any audio. i only listen temporarily so i can respond to you."
+  },
+  {
+    "id": "kb_company_q_recording_94",
+    "question": "can i record screen sounds here",
+    "answer": "no, i don’t record screen sounds or device audio. i only listen to what you say."
+  },
+  {
+    "id": "kb_company_q_recording_95",
+    "question": "should i record my voice idea",
+    "answer": "i can’t save voice recordings, but your phone’s recorder can help if you want to keep your idea."
+  },
+  {
+    "id": "kb_company_q_recording_96",
+    "question": "can you record the meeting audio",
+    "answer": "i’m not able to record any meeting audio. your device’s built-in recorder is the best option."
+  },
+  {
+    "id": "kb_company_q_recording_97",
+    "question": "should i record my lessons",
+    "answer": "i can’t record lessons, but you can use your phone or laptop if you need to keep audio for later."
+  },
+  {
+    "id": "kb_company_q_recording_98",
+    "question": "is it okay to record voice notes offline",
+    "answer": "i can’t record voice notes at all, whether offline or online. but your phone can record normally even without internet."
+  },
+  {
+    "id": "kb_company_q_recording_99",
+    "question": "should i record when symptoms start",
+    "answer": "yes, if you feel symptoms, it’s best to start a manual recording on your heartbug device right away. just press the button to capture the moment for your doctor."
+  },
+  {
+    "id": "kb_company_q_recording_100",
+    "question": "should i record whenever i feel unsure",
+    "answer": "if something feels unusual, it’s always okay to make a manual recording. your heartbug device can capture important information for your doctor."
+  },
+  {
+    "id": "kb_company_q_recording_101",
+    "question": "is it okay to record during exercise",
+    "answer": "yes, you can make a manual recording during exercise. just press the button on your heartbug device when you need to."
+  },
+  {
+    "id": "kb_company_q_recording_102",
+    "question": "can i record when my phone is locked",
+    "answer": "yes, your heartbug device records independently. you can start a manual recording anytime, even if your phone is locked."
+  },
+  {
+    "id": "kb_company_q_recording_103",
+    "question": "can i record if my phone is far away",
+    "answer": "yes, the recording happens on your heartbug device. your phone only uploads it later when they reconnect."
+  },
+  {
+    "id": "kb_company_q_recording_104",
+    "question": "can i record if my phone battery is low",
+    "answer": "yes, your heartbug device can still make a manual recording even if your phone battery is low. the device stores it and uploads when your phone is back on."
+  },
+  {
+    "id": "kb_company_q_recording_105",
+    "question": "is it okay to record when phone is off",
+    "answer": "yes, the heartbug device can still start a manual recording while your phone is off. it syncs later once your phone turns back on."
+  },
+  {
+    "id": "kb_company_q_recording_106",
+    "question": "can i record symptoms if i’m moving",
+    "answer": "yes, you can make a manual recording anytime, even if you’re walking or moving around."
+  },
+  {
+    "id": "kb_company_q_recording_107",
+    "question": "should i record every time i feel something unusual",
+    "answer": "yes, if you feel anything unusual, it’s always helpful to make a manual recording. just press the button on your heartbug device."
+  },
+  {
+    "id": "kb_company_q_recording_108",
+    "question": "can i record when i am talking",
+    "answer": "yes, talking doesn’t affect a manual recording on your heartbug device. it records your heart, not your voice."
+  },
+  {
+    "id": "kb_company_q_recording_109",
+    "question": "is it fine to record when i’m eating",
+    "answer": "yes, you can make a manual recording while eating. your heartbug device can record anytime you press the button."
+  },
+  {
+    "id": "kb_company_q_recording_110",
+    "question": "is it okay to record while resting",
+    "answer": "yes, recording while resting is completely fine. just press the button on your heartbug device whenever you need to capture symptoms."
+  },
+  {
+    "id": "kb_company_q_recording_111",
+    "question": "can i record while in the dark",
+    "answer": "yes, the heartbug device can record anytime. light conditions don’t affect manual recordings at all."
+  },
+  {
+    "id": "kb_company_q_recording_112",
+    "question": "can i record with low signal",
+    "answer": "yes, manual recordings don’t depend on phone signal. the heartbug device saves the recording and uploads when your phone reconnects later."
+  },
+  {
+    "id": "kb_company_q_recording_113",
+    "question": "should i record if symptoms stop quickly",
+    "answer": "yes, even if your symptoms stop, making a manual recording right after can still give helpful information for your doctor."
+  },
+  {
+    "id": "kb_company_q_recording_114",
+    "question": "should i record if i’m unsure what i felt",
+    "answer": "yes, if something felt unusual, it’s better to make a manual recording. it helps your doctor understand what happened."
+  },
+  {
+    "id": "kb_company_q_recording_115",
+    "question": "can i record without opening the app",
+    "answer": "yes, just press the button on your heartbug device to make a manual recording. you don’t need the app open at that moment."
+  },
+  {
+    "id": "kb_company_q_recording_116",
+    "question": "can i record if it’s raining lightly",
+    "answer": "yes, a quick press of the manual recording button is fine in light rain. just keep the device as dry as possible."
+  },
+  {
+    "id": "kb_company_q_recording_117",
+    "question": "can i record when i feel stressed",
+    "answer": "yes, if stress makes your chest feel unusual, it’s good to make a manual recording so your doctor can see what your heart was doing."
+  },
+  {
+    "id": "kb_company_q_recording_118",
+    "question": "is it fine to record at night",
+    "answer": "yes, you can make a manual recording anytime, day or night. your heartbug device works the same at all hours."
+  },
+  {
+    "id": "kb_company_q_recording_119",
+    "question": "can i record lying on my side",
+    "answer": "yes, you can record in any comfortable position. lying on your side doesn’t affect the manual recording."
+  },
+  {
+    "id": "kb_company_q_recording_120",
+    "question": "can i record if i wake up suddenly",
+    "answer": "yes, if something wakes you suddenly and feels unusual, you can make a manual recording right away."
+  },
+  {
+    "id": "kb_company_q_recording_121",
+    "question": "should i record if my heart feels different",
+    "answer": "yes, if your heart feels different or unusual, starting a manual recording helps your doctor understand what happened."
+  },
+  {
+    "id": "kb_company_q_recording_122",
+    "question": "should i record if i feel breathless for a moment",
+    "answer": "yes, if you feel any short breath or discomfort, it’s helpful to make a manual recording. if you feel unwell, call 000 immediately."
+  },
+  {
+    "id": "kb_company_q_recording_123",
+    "question": "can i record when i’m walking upstairs",
+    "answer": "yes, you can record anytime. climbing stairs, walking or moving around doesn’t interrupt the manual recording."
+  },
+  {
+    "id": "kb_company_q_recording_124",
+    "question": "can i record on a bus",
+    "answer": "yes, you can start a manual recording anywhere, including on public transport."
+  },
+  {
+    "id": "kb_company_q_recording_125",
+    "question": "can i record when i feel dizzy",
+    "answer": "yes, if you feel dizzy and can safely press the button, make a manual recording. if the dizziness is strong or makes you unwell, call 000 immediately."
+  },
+  {
+    "id": "kb_company_q_recording_126",
+    "question": "should i record before sleeping",
+    "answer": "if you feel anything unusual before sleep, it’s okay to make a manual recording. otherwise, you don’t need to record routinely."
+  },
+  {
+    "id": "kb_company_q_recording_127",
+    "question": "can i record during meditation",
+    "answer": "yes, you can make a manual recording anytime you need to, even during calm activities like meditation."
+  }
+]
