@@ -228,7 +228,7 @@ async def handleGeneralIntent(msg: WSMessage, ws: WebSocket, raw_text:str, llmOu
             results = kb_service.search_best_answer(normalizedText.lower())
             logger.debug("====== KB RESULTS =====")
             for result in results:
-                logger.info(result["question"][:30]+ " | answer: "+ result["short_answer"][:80]+" | score: "+ str(result["score"]))
+                logger.info(result["id"][:30]+ " | question: " + result["question"][:30]+ " | answer: "+ result["short_answer"][:50]+" | score: "+ str(result["score"]))
                 answers.append(result["short_answer"])
             logger.debug("====== KB RESULTS END =====")
 
