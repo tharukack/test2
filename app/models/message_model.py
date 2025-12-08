@@ -6,12 +6,18 @@ from enum import Enum
 
 class MessageType(str, Enum):
 
-    STATUS = "status",
+    #Requests
     PROCESS_QUERY = "process_query",
+    ACK_SPEAKING = "ack_state_speaking",
+    ACK_LISTENING = "ack_state_listening",
+    #Response
+    STATUS = "status",
     PROCESS_QUERY_STREAM = "process_query_stream",
     PROCESS_MANUAL_REC = "process_manual_rec",
     PROCESS_STICKER_ORDER = "process_sticker_order",
     PROCESS_SHOW_HEART = "process_show_heart",
+    PROCESS_WEB_FILLER = "process_web_filler",
+    PROCESS_END_TALK = "process_end_talk",
 
 class TranscriptionData(BaseModel):
     transcription: str
@@ -22,10 +28,12 @@ class WelcomeData(BaseModel):
 class StreamData(BaseModel):
     chunk:str
     isFinal:bool
-
 class ManualRecordingData(BaseModel):
     message: str
     symptoms:list[str]
+
+class WebSearchFiller(BaseModel):
+    message:str
 
 class WSMessage(BaseModel):
     """Base message structure for all WebSocket communication"""
@@ -49,6 +57,7 @@ class WSResponse(BaseModel):
         Union[
             WelcomeData,
             ManualRecordingData,
+            WebSearchFiller,
             Dict[str, Any],   # fallback for untyped payloads
         ]
     ] = None

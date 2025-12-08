@@ -7,7 +7,7 @@ from typing import AsyncGenerator
 import re
 from app.prompts.llm_prompts_open_ai import CLEAN_PROMPT, RESPONSE_PROMPT, RESPONSE_PROMPT_WEB_SEARCH, RESPONSE_PROMPT_WEB_RESULTS
 from app.types.output_llm_type import *
-from openai import OpenAI
+from openai import OpenAI, AsyncOpenAI
 from app.core.config import Config
 from app.types.output_llm_type import OpenAICleanResponse, OpenAIWebSearchResponse
 from app.utils.text_utils import ends_with_urlish, parse_llm_json
@@ -51,7 +51,7 @@ class LLMService:
     def __init__(
         self,
         model: str = config.OPEN_AI_MODEL,
-        client: OpenAI = OpenAI(api_key=config.OPEN_AI_KEY),
+        client: AsyncOpenAI = AsyncOpenAI(api_key=config.OPEN_AI_KEY),
         timeout: float = 60.0,
     ):
         self.model = model
@@ -73,7 +73,7 @@ class LLMService:
         logger.warning( f" CHAT HISTORY: {chat_history} LATEST: {raw_text}")
 
         try:
-            response = self.client.chat.completions.create(
+            response = await self.client.chat.completions.create(
                 model=self.model,
                 response_format=BUGSY_RESPONSE_FORMAT,
                 messages= messages
@@ -103,16 +103,17 @@ class LLMService:
             *chat_history
             ]
 
-        with self.client.chat.completions.create(
+        stream = await self.client.chat.completions.create(
             model=self.model,
-            temperature= temperature,
+            temperature=temperature,
             messages=messages,
-            stream= True
-        ) as response:
-            for event in response:
-                if event.choices[0].delta.content:
-                    chunk = event.choices[0].delta.content
-                    yield chunk
+            stream=True,
+        )
+
+        async for event in stream:
+            delta = event.choices[0].delta
+            if delta and delta.content:
+                yield delta.content
 
 
     async def stream_response_phrases(self, context: list,chat_history: list =[], temperature: float = 0.4, min_words: int = 10) -> AsyncGenerator[str, None]:
@@ -151,7 +152,7 @@ class LLMService:
 
         messages = chat_history_manager.get_history_for_responses_api(RESPONSE_PROMPT_WEB_SEARCH,chat_history)
         
-        response = self.client.responses.create(
+        response = await self.client.responses.create(
             model=self.model,
             temperature= temperature,
             input=messages,
