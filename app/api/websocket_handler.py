@@ -14,6 +14,7 @@ from app.services.chat_history_manager import ChatHistoryManager
 from app.utils.intent_utils import get_priority_intent, extract_symptoms, check_need_to_search_kb, check_need_to_search_web, check_stop_conversation
 from app.services.query_logger_service import QueryLoggerService
 from app.utils.text_templates import WEB_SEARCH_FILLER, WEB_SEARCH_FILLER_LONG
+from app.services.query_manager import QueryManager
 import random
 import time
 import uuid
@@ -30,14 +31,17 @@ llm = LLMService()
 kb_service = KnowledgeBaseService()
 chat_history = ChatHistoryManager()
 logger_db = QueryLoggerService()
+query_manager = QueryManager()
 
 patientId = "1" ##temp
+
 
 
 @router.websocket("/ws")
 async def websocket_endpoint(ws: WebSocket):
     await ws.accept()
     device_id = None
+    isPreviousRespSpoken = False
 
     welcome_message = WSResponse(
         type=MessageType.STATUS,
@@ -59,15 +63,30 @@ async def websocket_endpoint(ws: WebSocket):
 
             match msg.type: 
                 case MessageType.PROCESS_QUERY:
-                    chat_history.clear_temp_history(patientId)
-                    await handleProcessQuery(msg=msg, ws=ws)
+                    if isPreviousRespSpoken:
+                        chat_history.add_to_history_from_temp(patientId)
 
-                case MessageType.ACK_LISTENING:
+                    isPreviousRespSpoken = False
+                    chat_history.clear_temp_history(patientId)
+
+                    transcription = msg.data.transcription
+                    
+                    async def process_current_query():
+                        await handleProcessQuery(msg=msg, ws=ws)
+
+                    await query_manager.submit(
+                        device_id=device_id,
+                        query_text=transcription,
+                        process_fn=process_current_query,
+                    )
+
+                case MessageType.ACK_USER_SPEAKING:
                     logger.info("Bugsy Lisening")
 
-                case MessageType.ACK_SPEAKING:
+                case MessageType.ACK_BUGSY_SPEAKING:
                     logger.info("Bugsy Speaking")
-                    chat_history.add_to_history_from_temp(patientId)
+                    isPreviousRespSpoken = True
+                    
 
                 case _:
                     # Handle unknown or error message types

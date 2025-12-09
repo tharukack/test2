@@ -32,10 +32,11 @@ class ChatHistoryManager:
         })
 
     def add_to_history_from_temp(self, device_id: str):
-        self.histories[device_id].extend(
-            self.tempHistory[device_id]
-        )
-        self.tempHistory[device_id].clear()
+        if self.tempHistory[device_id]:
+            self.histories[device_id].extend(
+                self.tempHistory[device_id]
+            )
+            self.tempHistory[device_id].clear()
     
 
     def get_history(self, device_id: str) -> List[Dict[str, str]]:

@@ -21,8 +21,13 @@ async def lifespan(app: FastAPI):
     yield  # app runs here
 
     # ---- shutdown ----
-    if await get_pool():
-        await get_pool().close()
+    try:
+        p = await get_pool()
+    except RuntimeError:
+        p = None
+
+    if p is not None:
+        await p.close()
 
 
 app = FastAPI(title="Voice Agent Server", lifespan=lifespan)

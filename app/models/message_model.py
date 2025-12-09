@@ -8,8 +8,8 @@ class MessageType(str, Enum):
 
     #Requests
     PROCESS_QUERY = "process_query",
-    ACK_SPEAKING = "ack_state_speaking",
-    ACK_LISTENING = "ack_state_listening",
+    ACK_BUGSY_SPEAKING = "ack_state_bugsy_speaking_response",
+    ACK_USER_SPEAKING = "ack_state_user_speaking",
     #Response
     STATUS = "status",
     PROCESS_QUERY_STREAM = "process_query_stream",
