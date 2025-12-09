@@ -38,8 +38,8 @@ class WebSearchFiller(BaseModel):
 class WSMessage(BaseModel):
     """Base message structure for all WebSocket communication"""
     type: MessageType = Field(..., description="process_query")
-    request_id: Optional[str] = Field(...,description="uuid")
-    device_id: Optional[str] = None
+    requestId: Optional[str] = Field(...,description="uuid")
+    patientId: Optional[str] = None
     timestamp: int = Field(default_factory=lambda: int(time.time() * 1000))
     data: Optional[
         Union[

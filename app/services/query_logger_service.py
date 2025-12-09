@@ -27,8 +27,6 @@ class QueryLoggerService:
         self,
         request_id: str,
         patient_id: str,
-        device_id: Optional[str],
-        session_id: Optional[str],
         raw_query: str,
     ) -> uuid.UUID:
         turn_id = uuid.uuid4()
@@ -36,10 +34,10 @@ class QueryLoggerService:
         async with pool.acquire() as conn:
             await conn.execute("""
                 INSERT INTO conversation_turns(
-                    turn_id, request_id, patient_id, device_id, session_id, raw_query
+                    turn_id, request_id, patient_id, raw_query
                 )
-                VALUES ($1,$2,$3,$4,$5,$6)
-            """, turn_id, request_id, patient_id, device_id, session_id, raw_query)
+                VALUES ($1,$2,$3,$4)
+            """, turn_id, request_id, patient_id, raw_query)
         return turn_id
 
     # STEP 2: after LLM clean step
