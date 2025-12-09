@@ -12,7 +12,6 @@ class Config:
     DB_HOST = os.getenv("DB_HOST", "localhost")
     DB_PORT = os.getenv("DB_PORT", "5432")
     DB_ADMIN = os.getenv("DB_USER", "postgres")
-    DATABASE_ADMIN_URL= os.getenv("DATABASE_ADMIN_URL", "postgres")
 
     # Embedding model
     EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "BAAI/bge-large-en-v1.5")
@@ -30,7 +29,7 @@ class Config:
         pwd = quote_plus(self.DB_PASSWORD)
         return f"postgresql://{self.DB_USER}:{pwd}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
 
-    @property
-    def db_admin_url(self):
-        pwd = quote_plus(self.DB_PASSWORD)
-        return f"postgresql://{self.DB_USER}:{pwd}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_ADMIN_NAME}"
+    # @property
+    # def db_admin_url(self):
+    #     pwd = quote_plus(self.DB_PASSWORD)
+    #     return f"postgresql://{self.DB_USER}:{pwd}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_ADMIN_NAME}"

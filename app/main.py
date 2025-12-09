@@ -14,7 +14,7 @@ setup_logging(logging.DEBUG)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # ---- startup ----
-    # await create_database_if_missing()
+    await create_database_if_missing()
     await init_pool()
     await init_tables()
 

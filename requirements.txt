@@ -17,3 +17,5 @@ joblib
 tqdm
 openai
 requests
+joblib
+rank-bm25

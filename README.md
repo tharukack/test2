@@ -29,19 +29,36 @@ pip install fastapi uvicorn httpx pydantic python-dotenv colorlog asyncpg psycop
 
 System prerequisite: PostgreSQL (server + client tools) for the DB features.
 
-## Run the Server
+## Run the Server (local)
 
 ```bash
-uvicorn app.main:app --reload --port 8080
+uvicorn app.main:app --reload --port 8091
 ```
 
 ## WebSocket Endpoint
 Connect your client to:
 ```
-ws://localhost:8080/ws
+ws://localhost:8091/ws
 ```
 
 Send JSON messages like:
 ```json
 { "device_id": "abc123", "text": "start recording" }
 ```
+
+# Docker Compose (Latest Intergration)
+
+Build and run all services:
+
+```bash
+docker-compose up --build
+```
+
+- App URL: http://localhost:8091
+- API docs: http://localhost:8091/docs
+- WebSocket: ws://localhost:8091/ws
+- pgAdmin: http://localhost:5051
+
+
+## PG admin settings
+- PG admin host: db

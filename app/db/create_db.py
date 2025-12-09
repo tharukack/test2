@@ -9,11 +9,11 @@ async def create_database_if_missing():
     Safe to call on startup.
     If no admin url provided, does nothing.
     """
-    if not config.DATABASE_ADMIN_URL or not config.DB_NAME:
+    if not config.db_url:
         print("ℹ️ DB_ADMIN_URL or DB_NAME not set — skipping DB create")
         return
 
-    admin_conn = await asyncpg.connect(dsn=config.DATABASE_ADMIN_URL)
+    admin_conn = await asyncpg.connect(dsn=config.db_url)
     try:
         exists = await admin_conn.fetchval(
             "SELECT 1 FROM pg_database WHERE datname=$1",

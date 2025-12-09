@@ -1,0 +1,69 @@
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: bugsy_postgres
+    environment:
+      POSTGRES_DB: ${DB_NAME:-heartbug}
+      POSTGRES_USER: ${DB_USER:-heartbug_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-1234}
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-heartbug_user} -d ${DB_NAME:-heartbug}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: bugsy_app
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env                # reuse your existing env vars
+    environment:
+      # Override host/port so it works *inside* the compose network
+      DB_HOST: db
+      DB_PORT: 5432
+
+      # If you use a single DATABASE_URL or DATABASE_ADMIN_URL, you can also override them like:
+      # DATABASE_URL: postgresql://${DB_USER:-heartbug_user}:${DB_PASSWORD:-1234}@db:5432/${DB_NAME:-heartbug}
+      # DATABASE_ADMIN_URL: postgresql://postgres:1234@db:5432/postgres
+    ports:
+      - "${APP_PORT_LOCAL:-8091}:8091"
+    volumes:
+      # If you have a local KB directory used at runtime:
+      - ./knowledge_base:/app/knowledge_base:rw
+
+      # HuggingFace cache for embeddings / models
+      - hf_cache:/root/.cache/huggingface
+
+      - ./app:/app/app
+
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8091", "--reload"]
+
+  pgadmin:
+    image: dpage/pgadmin4:8
+    container_name: bugsy_pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PG_ADMIN_NAME:-admin@heartbug.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PG_ADMIN_PASS:-admin123}
+    ports:
+      - "${PG_ADMIN_PORT_LOCAL:-5051}:80"
+    depends_on:
+      - db
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    restart: always
+
+volumes:
+  pgdata:
+  hf_cache:
+  pgadmin_data:
+  
