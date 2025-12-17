@@ -1,0 +1,40 @@
+import os
+from dotenv import load_dotenv
+from urllib.parse import quote_plus
+
+load_dotenv()
+
+class Config:
+    # Database
+    DB_NAME = os.getenv("DB_NAME", "heartbug")
+    DB_USER = os.getenv("DB_USER", "postgres")
+    DB_PASSWORD = os.getenv("DB_PASSWORD", "1234")
+    DB_HOST = os.getenv("DB_HOST", "localhost")
+    DB_PORT = os.getenv("DB_PORT", "5432")
+    DB_ADMIN = os.getenv("DB_USER", "postgres")
+
+    # Embedding model
+    EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "BAAI/bge-large-en-v1.5")
+
+    OPEN_AI_KEY = os.getenv("OPEN_AI_KEY", "")
+    OPEN_AI_MODEL = os.getenv("OPEN_AI_MODEL", "")
+
+    #KB_DIRS
+    KB_DIR=os.getenv("KB_DIR", "")
+    INDEX_DIR=os.getenv("INDEX_DIR", "")
+
+
+    @property
+    def db_url(self):
+        pwd = quote_plus(self.DB_PASSWORD)
+        return f"postgresql://{self.DB_USER}:{pwd}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
+
+    #Transcription Worker
+
+    REDIS_HOST=os.getenv("REDIS_HOST", "redis")
+    REDIS_PORT=int(os.getenv("REDIS_PORT", "6379"))
+    ASR_INPUT_STREAM_KEY=os.getenv("ASR_INPUT_STREAM_KEY", "asr:input")
+    ASR_OUTPUT_STREAM_KEY=os.getenv("ASR_OUTPUT_STREAM_KEY", "asr:output")
+
+    ASR_READ_BLOCK_MS=int(os.getenv("ASR_READ_BLOCK_MS", "2000"))
+    ASR_TIMEOUT_S=float(os.getenv("ASR_TIMEOUT_S", "30.0"))

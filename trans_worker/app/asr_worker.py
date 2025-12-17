@@ -1,0 +1,146 @@
+import base64
+import time
+import json
+import redis
+import torch
+import nemo.collections.asr as nemo_asr
+import soundfile as sf
+import io
+from collections import defaultdict
+import os
+from config import *
+import numpy as np
+
+# =========================
+# Redis
+# =========================
+r = redis.Redis(host=REDIS_HOST, decode_responses=True)
+
+# Create consumer group
+try:
+    r.xgroup_create(ASR_INPUT_STREAM_KEY, GROUP, id="0", mkstream=True)
+except redis.exceptions.ResponseError:
+    pass
+
+# =========================
+# Load ASR model
+# =========================
+
+if ASR_DEVICE == "cuda":
+    os.environ["CUDA_VISIBLE_DEVICES"] = CUDA_VISIBLE_DEVICES
+    if not torch.cuda.is_available():
+        raise RuntimeError("ASR_DEVICE=cuda but CUDA is not available")
+    device = "cuda"
+else:
+    device = "cpu"
+
+print(f"🧠 Loading ASR model on {device}")
+
+asr_model = nemo_asr.models.ASRModel.from_pretrained(ASR_MODEL)
+asr_model.to(device).eval()
+
+print("✅ ASR model loaded on", device)
+
+# =========================
+# Helpers
+# =========================
+def decode_audio(data: dict):
+    raw = base64.b64decode(data["audio_b64"])
+    fmt = (data.get("audio_format") or "wav").lower()
+    sr = int(data.get("sample_rate") or 16000)
+    ch = int(data.get("channels") or 1)
+
+    if fmt == "wav":
+        audio, file_sr = sf.read(io.BytesIO(raw), dtype="float32", always_2d=False)
+        if file_sr != sr:
+            # optionally resample here (but ideally send correct sr)
+            sr = file_sr
+        if audio.ndim > 1:
+            audio = audio[:, 0]
+        return audio.astype(np.float32), sr
+
+    if fmt == "pcm16":
+        # raw little-endian signed int16
+        pcm = np.frombuffer(raw, dtype=np.int16)
+
+        if ch > 1:
+            pcm = pcm.reshape(-1, ch)[:, 0]  # take mono
+
+        audio = (pcm.astype(np.float32) / 32768.0)
+        return audio, sr
+
+    raise ValueError(f"Unsupported audio_format={fmt}")
+
+def now():
+    return int(time.time())
+
+def nemo_to_text(x):
+    # NeMo can return Hypothesis objects
+    if isinstance(x, str):
+        return x
+    if hasattr(x, "text"):
+        return x.text
+    if isinstance(x, (list, tuple)) and len(x) > 0:
+        y = x[0]
+        return y.text if hasattr(y, "text") else str(y)
+    return str(x)
+
+# =========================
+# Main loop
+# =========================
+while True:
+    batch = []
+    meta = []
+
+    start = time.time()
+
+    while len(batch) < MAX_BATCH and (time.time() - start) * 1000 < MAX_WAIT_MS:
+        msgs = r.xreadgroup(
+            GROUP,
+            CONSUMER,
+            {ASR_INPUT_STREAM_KEY: ">"},
+            count=MAX_BATCH,
+            block=5
+        )
+
+        if not msgs:
+            continue
+
+        for _, entries in msgs:
+            for msg_id, data in entries:
+                try:
+                    audio, sr = decode_audio(data)
+                    batch.append(audio)
+                    meta.append((msg_id, data))
+                except Exception as e:
+                    # bad payload -> ack so it doesn't poison the queue
+                    r.xack(ASR_INPUT_STREAM_KEY, GROUP, msg_id)
+                    print(f"⚠️ Bad message {msg_id}: {e}")
+
+    if not batch:
+        continue
+
+    # =========================
+    # Run ASR
+    # =========================
+    raw_texts = asr_model.transcribe(batch, batch_size=len(batch))
+    texts = [nemo_to_text(t) for t in raw_texts]
+
+    # -------- Publish results --------
+    for text, (msg_id, data) in zip(texts, meta):
+        out_event = {
+            "session_id": data["session_id"],
+            "utterance_id": data["utterance_id"],
+            "chunk_index": data["chunk_index"],
+            "is_final": data["is_final"],
+            "text": text,
+            "ts": str(now()),
+        }
+
+        # 🔥 Push event instead of SET
+        r.xadd(ASR_OUTPUT_STREAM_KEY, out_event)
+
+        # Ack input message
+        r.xack(ASR_INPUT_STREAM_KEY, GROUP, msg_id)
+
+    print(f"✅ Processed batch of {len(batch)}")

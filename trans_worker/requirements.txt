@@ -1,0 +1,21 @@
+# Core
+numpy
+soundfile
+redis
+pydantic
+
+# Audio utils
+librosa
+ffmpeg-python
+
+# PyTorch (installed separately for CUDA/CPU)
+# torch is NOT listed here on purpose
+
+# NeMo ASR
+nemo_toolkit[asr]
+
+# Performance / utils
+tqdm
+requests
+omegaconf
+hydra-core

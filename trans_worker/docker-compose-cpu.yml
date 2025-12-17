@@ -1,0 +1,26 @@
+
+services:
+  redis:
+    image: redis:7
+    ports:
+      - "6380:6379"
+
+  # asr_worker:
+  #   build:
+  #     context: .
+  #     dockerfile: Dockerfile.gpu
+  #   depends_on:
+  #     - redis
+  #   deploy:
+  #     resources:
+  #       reservations:
+  #         devices:
+  #           - capabilities: [gpu]
+
+  asr_worker:
+    build: 
+      context: .
+      dockerfile: Dockerfile.cpu
+    env_file: .env
+    depends_on:
+      - redis

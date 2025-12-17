@@ -4,7 +4,7 @@
 !.env.example
 
 # Ignore this folder
-ml_model/
+main_server/ml_model/
 
 # Python cache
 __pycache__/
