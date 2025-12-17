@@ -2,6 +2,7 @@
 services:
   redis:
     image: redis:7
+    networks: [bugsy_net]
     ports:
       - "6380:6379"
 
@@ -9,7 +10,12 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.gpu
+    networks: [bugsy_net]
     env_file: .env
     depends_on:
       - redis
     gpus: all
+
+networks:
+  bugsy_net:
+    external: true

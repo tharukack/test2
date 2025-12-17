@@ -2,6 +2,7 @@
 services:
   db:
     image: postgres:16-alpine
+    networks: [bugsy_net]
     container_name: bugsy_postgres
     environment:
       POSTGRES_DB: ${DB_NAME:-heartbug}
@@ -21,6 +22,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    networks: [bugsy_net]
     container_name: bugsy_app
     depends_on:
       db:
@@ -50,6 +52,7 @@ services:
 
   pgadmin:
     image: dpage/pgadmin4:8
+    networks: [bugsy_net]
     container_name: bugsy_pgadmin
     environment:
       PGADMIN_DEFAULT_EMAIL: ${PG_ADMIN_NAME:-admin@heartbug.com}
@@ -66,4 +69,8 @@ volumes:
   pgdata:
   hf_cache:
   pgadmin_data:
+
+networks:
+  bugsy_net:
+    external: true
   

@@ -13,6 +13,10 @@ GPU/CPU Dockerized speech-to-text worker using Redis for queueing and batching.
 
 ## GPU Setup (Ubuntu quick refs)
 
+- check
+```bash
+nvidia-smi
+```
 Install Docker + Compose and add your user:
 ```bash
 sudo apt update
@@ -41,6 +45,10 @@ sudo apt update
 sudo apt install -y nvidia-container-toolkit
 sudo nvidia-ctk runtime configure --runtime=docker
 sudo systemctl restart docker
+```
+
+```bash
+sudo reboot
 ```
 
 ## Notes
@@ -101,3 +109,42 @@ Optionally test Redis locally:
 ```bash
 redis-cli -p 6380 ping   # should return PONG
 ```
+
+
+# SSH KEYS
+
+```bash
+ls ~/.ssh
+
+cat ~/.ssh/id_ed25519.pub
+
+cat ~/.ssh/id_rsa.pub
+
+
+ssh-keygen -t ed25519 -C "your_email@example.com"
+ssh-keygen -t rsa -b 4096 -C "your_email@example.com"
+
+```
+
+# Clear docker
+
+```bash
+
+docker system prune -a --volumes -f
+
+```
+
+
+# create env
+
+	•	CTRL + O → Enter
+	•	CTRL + X
+
+```bash
+nano .env
+
+cat .env
+
+```
+
+
