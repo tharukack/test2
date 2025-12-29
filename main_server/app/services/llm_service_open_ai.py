@@ -5,11 +5,11 @@ import logging
 from typing import Optional
 from typing import AsyncGenerator
 import re
-from app.prompts.llm_prompts_open_ai import CLEAN_PROMPT, RESPONSE_PROMPT, RESPONSE_PROMPT_WEB_SEARCH, RESPONSE_PROMPT_WEB_RESULTS
+from app.prompts.llm_prompts_open_ai import CLEAN_PROMPT, RESPONSE_PROMPT, RESPONSE_PROMPT_WEB_SEARCH, RESPONSE_PROMPT_WEB_RESULTS, AGREEMENT_PROMPT
 from app.types.output_llm_type import *
 from openai import OpenAI, AsyncOpenAI
 from app.core.config import Config
-from app.types.output_llm_type import OpenAICleanResponse, OpenAIWebSearchResponse
+from app.types.output_llm_type import OpenAICleanResponse, OpenAIWebSearchResponse, OpenAIAgreementDecision
 from app.utils.text_utils import ends_with_urlish, parse_llm_json
 from app.services.chat_history_manager import ChatHistoryManager
 
@@ -37,6 +37,24 @@ BUGSY_RESPONSE_FORMAT_WEB = {
                 }
             },
             "required": ["speakable_text"],
+            "additionalProperties": False
+        }
+    }
+}
+
+AGREEMENT_RESPONSE_FORMAT = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "agreement_decision",
+        "schema": {
+            "type": "object",
+            "properties": {
+                "decision": {
+                    "type": "string",
+                    "enum": ["AGREE", "DISAGREE", "UNCERTAIN"]
+                }
+            },
+            "required": ["decision"],
             "additionalProperties": False
         }
     }
@@ -70,7 +88,16 @@ class LLMService:
             {"role": "user", "content": raw_text}
             ]
         
-        logger.warning( f" CHAT HISTORY: {chat_history} LATEST: {raw_text}")
+        history_str = "\n".join(
+            f"[{i}] {m['role'].upper()}: {m['content'].strip()[:150]}"
+            for i, m in enumerate(chat_history)
+        )
+
+        logger.warning(
+            "\n===CHAT HISTORY===\n%s\nLATEST USER INPUT: %s\n===END===",
+            history_str,
+            raw_text.strip()
+        )
 
         try:
             response = await self.client.chat.completions.create(
@@ -181,6 +208,30 @@ class LLMService:
         async for token in self.stream_tokens(chat_history=chat_history, prompt= prompt, temperature=temperature):
             yield token
 
+
+    async def classify_agreement(self,user_reply: str,assistant_question: str = "") -> Optional[OpenAIAgreementDecision]:
+
+        prompt = AGREEMENT_PROMPT.format(
+            assistant_question=assistant_question.strip(),
+            user_reply=user_reply.strip(),
+        )
+
+        messages = [
+            {"role": "system", "content": prompt},
+        ]
+
+        try:
+            resp = await self.client.chat.completions.create(
+                model=self.model,
+                response_format=AGREEMENT_RESPONSE_FORMAT,
+                messages=messages,
+            )
+
+            return OpenAIAgreementDecision(**json.loads(resp.choices[0].message.content))
+
+        except Exception as e:
+            logger.exception(f"Agreement classification failed: {e}")
+            return None
 
 
 

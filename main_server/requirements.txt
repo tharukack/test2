@@ -20,3 +20,5 @@ requests
 joblib
 rank-bm25
 redis
+metaphone
+rapidfuzz

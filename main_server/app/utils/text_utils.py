@@ -153,3 +153,32 @@ def safe_parse_speakable_text(output: str):
         print("JSON parse error:", e)
 
     return output 
+
+
+_FILLERS = {
+    "uh", "um", "erm", "hmm", "mm", "ah", "eh", "oh","aha",
+    "uhh", "umm", "huh", "mhm", "uh-huh", "uh-uh","mm-hmm", "uhhuh"
+}
+
+_WORD_RE = re.compile(r"[A-Za-z']+")
+
+
+def normalize_fillers(text: str, max_run: int = 1) -> str:
+    """
+    - If text contains ONLY filler words -> return empty string
+    - Otherwise collapse repeated filler runs:
+        "uh uh uh hello uh uh" -> "uh hello uh"
+    """
+    if not text or not text.strip():
+        return ""
+
+    # Extract words only
+    words = [w.lower() for w in _WORD_RE.findall(text)]
+
+    if not words:
+        return ""
+
+    if all(w in _FILLERS for w in words):
+        return ""
+    else:
+        return text

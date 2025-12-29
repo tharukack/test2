@@ -5,24 +5,26 @@ from app.services.router_service import IntentRouter
 from app.services.session.session_service import SessionManager
 from app.services.session.bugsy_session import BugsySession
 from app.services.llm_service_open_ai import LLMService
-from app.utils.text_utils import clean_and_split_text
+from app.utils.text_utils import clean_and_split_text, normalize_fillers
 from app.utils.text_utils import parse_llm_json
 from app.utils.text_utils import canonicalize_tokens
 from app.services.kb_service_hybrid import KnowledgeBaseService
 from app.types.enum_types import MainIntentGroup, QuestionIntent, SmallTalkQSub, InformIntent, CommandIntent, BugsyControlCmdSub, SocialIntent, BugsyControlQSub
-from app.types.output_llm_type import OpenAICleanResponse, OpenAIWebSearchResponse
+from app.types.output_llm_type import OpenAICleanResponse, OpenAIWebSearchResponse, OpenAIAgreementDecision
 from app.services.chat_history_manager import ChatHistoryManager
 from app.utils.intent_utils import get_priority_intent, extract_symptoms, check_need_to_search_kb, check_need_to_search_web, check_stop_conversation
 from app.services.query_logger_service import QueryLoggerService
 from app.utils.text_templates import WEB_SEARCH_FILLER, WEB_SEARCH_FILLER_LONG
 from app.services.query_manager import QueryManager
 from app.core.config import Config
+from app.utils.keyword_corrector import KeywordCorrector
 import random
 import time
 import uuid
 import logging
 from typing import List, Dict, Tuple, Optional
 import uuid, json, time
+import asyncio
 
 
 logger = logging.getLogger(__name__)
@@ -35,12 +37,15 @@ chat_history = ChatHistoryManager()
 logger_db = QueryLoggerService()
 query_manager = QueryManager()
 config = Config()
+keywordCorrector = KeywordCorrector( max_k_safe=1, max_k_agg=2)
 
 
 
 @router.websocket("/ws")
 async def websocket_endpoint(ws: WebSocket):
     await ws.accept()
+
+    pending_audio_meta = None
 
     welcome_message = WSResponse(
         type=MessageType.STATUS,
@@ -90,50 +95,16 @@ async def websocket_endpoint(ws: WebSocket):
                         )
                     
                     case MessageType.PROCESS_AUDIO:
-                        
-                        logger.error("Receiving audio bytes")
+                        logger.info("Receiving audio bytes")
 
-                        audio_bytes = await ws.receive_bytes()
-                        await ws.app.state.asr_client.push_chunk(
-                            session_id=session.patientId,
-                            utterance_id=msg.requestId,
-                            chunk_index= msg.data.chunkIndex,
-                            is_final=msg.data.isFinal,
-                            audio_bytes_wav_or_pcm=audio_bytes
-                        )
+                        pending_audio_meta = msg
+                        continue
 
-                        # if this was final, wait for full transcript and trigger your existing flow
-                        if bool(msg.data.isFinal):
-                            full_text = await ws.app.state.asr_registry.await_final(
-                                session.patientId,
-                                msg.requestId,
-                                timeout_s=config.ASR_TIMEOUT_S
-                            )
-                            logger.error(f"Need to process query {full_text}")
+                    case MessageType.PROCESS_AUDIO_AGREEMENT:
+                        logger.info("Receiving audio bytes")
 
-                            
-                            # ASR DONE Start process query
-                            if session.isPreviousRespSpoken:
-                                chat_history.add_to_history_from_temp(session.patientId)
-
-                            session.isPreviousRespSpoken = False
-                            chat_history.clear_temp_history(session.patientId)
-
-                            transcription = full_text
-                            
-                            async def process_current_query():
-                                await handleProcessQuery(msg=msg, ws=ws, session= session, transcription=transcription)
-
-                            logger.error("BBBB")
-
-                            await query_manager.submit(
-                                device_id=session.patientId,
-                                query_text=transcription,
-                                process_fn=process_current_query,
-                            )
-
-                            logger.error("AAAA")
-
+                        pending_audio_meta = msg
+                        continue
 
                     case MessageType.ACK_USER_SPEAKING:
                         logger.info("Bugsy Lisening")
@@ -141,6 +112,11 @@ async def websocket_endpoint(ws: WebSocket):
                     case MessageType.ACK_BUGSY_SPEAKING:
                         logger.info("Bugsy Speaking")
                         session.isPreviousRespSpoken = True
+                        session.currentTranscription = ""
+
+                    case MessageType.ACK_BUGSY_STOPPED:
+                        logger.info("Bugsy Stopped")
+                        session.currentTranscription = ""
 
                     case _:
                         # Handle unknown or error message types
@@ -152,6 +128,35 @@ async def websocket_endpoint(ws: WebSocket):
                         )
                         await ws.send_json(response_msg.model_dump())
 
+            ## raw audio bytes
+            elif "bytes" in message and message["bytes"] is not None:
+                audio_bytes = message["bytes"]
+
+                if pending_audio_meta is None:
+                    logger.warning("⚠️ Got audio bytes but no PROCESS_AUDIO meta yet. Dropping.")
+                    continue
+
+                msg = pending_audio_meta
+                pending_audio_meta = None  # consume it
+
+                session = session_manager.register(patient_id=msg.patientId, ws=ws)
+
+                await ws.app.state.asr_client.push_chunk(
+                    session_id=session.patientId,
+                    utterance_id=msg.requestId,
+                    chunk_index=msg.data.chunkIndex,
+                    is_final=msg.data.isFinal,
+                    audio_bytes_wav_or_pcm=audio_bytes
+                )
+
+                # ✅ If final: don't block the receive loop; spawn a task
+                if bool(msg.data.isFinal):
+                    asyncio.create_task(
+                        await_final_and_process(ws, session, msg)
+                    )
+
+                continue
+
             else:
                 logger.warning(f"⚠️ Unknown websocket payload: {message}")
 
@@ -159,6 +164,73 @@ async def websocket_endpoint(ws: WebSocket):
         session_manager.unregister(session.patientId)
         print(f"Device disconnected: {session.patientId}")
 
+
+async def await_final_and_process(ws: WebSocket, session: BugsySession, msg: WSMessage):
+    try:
+        full_text = await ws.app.state.asr_registry.await_final(
+            session.patientId,
+            msg.requestId,
+            timeout_s=config.ASR_TIMEOUT_S
+        )
+        logger.info(f"✅ ASR: {full_text}")
+
+        full_text = normalize_fillers(full_text)
+
+        if msg.type == MessageType.PROCESS_AUDIO_AGREEMENT:
+            llmAgreementResp: OpenAIAgreementDecision = await llm.classify_agreement(user_reply= full_text, assistant_question= msg.data.questionAsked)
+
+            logger.debug(f"Agreement resp: {llmAgreementResp.decision}")
+
+            response_msg = WSResponse(
+                type= MessageType.PROCESS_AGREEMENT,
+                requestId=msg.requestId,
+                data= AgreementData(
+                    message= llmAgreementResp.decision
+                )
+            )
+
+            await ws.send_json(response_msg.model_dump())
+            return
+
+        
+        #If transcrption is empty return
+        elif not full_text or not full_text.strip():
+            response_msg = WSResponse(
+                type= MessageType.PROCESS_FALSE_SPEECH,
+                requestId=msg.requestId,
+            )
+
+            await ws.send_json(response_msg.model_dump())
+            return
+
+        full_text = keywordCorrector.correct(full_text)
+        logger.info(f"✅ Corrected ASR: {full_text}")
+
+        session.currentTranscription += full_text + " "
+
+        # now run the same pipeline as PROCESS_QUERY
+        await handle_process_query_submit(msg, ws, session, transcription=session.currentTranscription)
+
+    except Exception as e:
+        logger.exception(f"❌ await_final/process failed: {e}")
+
+async def handle_process_query_submit(msg, ws, session, transcription: str = None):
+    if session.isPreviousRespSpoken:
+        chat_history.add_to_history_from_temp(session.patientId)
+
+    session.isPreviousRespSpoken = False
+    chat_history.clear_temp_history(session.patientId)
+
+    # transcription = transcription or msg.data.transcription
+
+    async def process_current_query():
+        await handleProcessQuery(msg=msg, ws=ws, session=session, transcription=transcription)
+
+    await query_manager.submit(
+        device_id=session.patientId,
+        query_text=transcription,
+        process_fn=process_current_query,
+    )
 
 async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession, transcription:str):
 

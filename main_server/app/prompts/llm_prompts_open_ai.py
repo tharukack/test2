@@ -812,3 +812,21 @@ STRICT SUMMARY RULES:
 
 Never add information not found in the search results.
 """
+
+
+AGREEMENT_PROMPT = """
+Task: agreement_classification
+
+Decide if the user's reply expresses AGREE, DISAGREE, or UNCERTAIN
+about the assistant question.
+
+Rules:
+- Default to UNCERTAIN if not clearly yes or clearly no.
+- Do not explain.
+
+Assistant question:
+{assistant_question}
+
+User reply:
+{user_reply}
+"""

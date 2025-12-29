@@ -1,4 +1,5 @@
 from pydantic import BaseModel
+from typing import Literal
 
 class CleanOutput(BaseModel):
   clean_text: list[str]
@@ -26,3 +27,6 @@ class OpenAICleanResponse(BaseModel):
 
 class OpenAIWebSearchResponse(BaseModel):
     speakable_text:str
+
+class OpenAIAgreementDecision(BaseModel):
+    decision: Literal["AGREE", "DISAGREE", "UNCERTAIN"]

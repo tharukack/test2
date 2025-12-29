@@ -11,6 +11,8 @@ class MessageType(str, Enum):
     ACK_BUGSY_SPEAKING = "ack_state_bugsy_speaking_response",
     ACK_USER_SPEAKING = "ack_state_user_speaking",
     PROCESS_AUDIO = "process_audio",
+    ACK_BUGSY_STOPPED = "ack_state_stop_bugsy",
+    PROCESS_AUDIO_AGREEMENT = "process_audio_agreement",
     #Response
     STATUS = "status",
     PROCESS_QUERY_STREAM = "process_query_stream",
@@ -19,14 +21,18 @@ class MessageType(str, Enum):
     PROCESS_SHOW_HEART = "process_show_heart",
     PROCESS_WEB_FILLER = "process_web_filler",
     PROCESS_END_TALK = "process_end_talk",
+    PROCESS_FALSE_SPEECH = "process_false_speech",
+    PROCESS_AGREEMENT = "process_agreement",
 
 class TranscriptionData(BaseModel):
     transcription: str
-
 class AudioData(BaseModel):
     isFinal: bool
     chunkIndex: int
-
+class AudioDataAgreement(BaseModel):
+    isFinal: bool
+    chunkIndex: int
+    questionAsked: str
 class WelcomeData(BaseModel):
     message: str
 
@@ -40,6 +46,9 @@ class ManualRecordingData(BaseModel):
 class WebSearchFiller(BaseModel):
     message:str
 
+class AgreementData(BaseModel):
+    message:str
+
 class WSMessage(BaseModel):
     """Base message structure for all WebSocket communication"""
     type: MessageType = Field(..., description="process_query")
@@ -50,6 +59,7 @@ class WSMessage(BaseModel):
         Union[
             TranscriptionData,
             AudioData,
+            AudioDataAgreement,
             Dict[str, Any],   # fallback for untyped payloads
         ]
     ] = None
@@ -64,6 +74,7 @@ class WSResponse(BaseModel):
             WelcomeData,
             ManualRecordingData,
             WebSearchFiller,
+            AgreementData,
             Dict[str, Any],   # fallback for untyped payloads
         ]
     ] = None

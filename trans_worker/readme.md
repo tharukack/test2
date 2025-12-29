@@ -148,3 +148,8 @@ cat .env
 ```
 
 
+```bash
+docker network create bugsy_net
+```
+
+
