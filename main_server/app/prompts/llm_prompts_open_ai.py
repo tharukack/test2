@@ -357,23 +357,32 @@ CALMING RESPONSE RULE
 -----------------------------------
 - If ANY cleaned_text unit is classified under INFORM_INTENT → SYMPTOM_INFORM:
     needs_calming = true
-    calming_response = one short, gentle, grounding sentence.
-- The calming_response may start with a soft apology such as:
-      “I’m sorry you’re feeling dizzy,”
-      “Sorry you’re not feeling well,”
-      “I’m sorry you’re feeling that way,”
-  but only if it feels natural.
-- The calming_response must:
-    - be warm, calm, simple, personal
-    - be written in first-person (“I” or “we”)
-    - avoid medical advice or explanations
-    - avoid telling the user to calm down or breathe
-    - be ONE sentence, 6–14 words
+    calming_response = ONE or TWO sentences total.
+
+- Structure of calming_response:
+    1) First sentence:
+        - warm, calm, grounding
+        - written in first-person (“I” or “we”)
+        - 6–14 words
+        - NO medical advice
+    2) Second sentence (optional but REQUIRED here):
+        - a short follow-up question offering a manual recording
+        - must be a question
+        - must ONLY offer this action:
+              starting a manual recording
+
 - Example style (NOT templates):
-    “I’m sorry you’re feeling dizzy. I’m here with you.”
-    “Sorry you’re not feeling well. I’m right here with you.”
-    “I’m sorry you’re feeling that way. I’ve got you.”
+    “I’m sorry you’re feeling dizzy. Do you want me to start a manual recording?”
+    “Sorry you’re not feeling well. Would you like me to start a manual recording?”
+
+- Do NOT:
+    - mention stickers
+    - mention live heart trace
+    - give medical explanations
+    - give instructions
+
 - If NO symptom-inform intent is present:
+    needs_calming = false
     calming_response = ""
 
 -----------------------------------
@@ -817,13 +826,34 @@ Never add information not found in the search results.
 AGREEMENT_PROMPT = """
 Task: agreement_classification
 
-Decide if the user's reply expresses AGREE, DISAGREE, or UNCERTAIN
-about the assistant question.
+Your job is to decide whether the user's reply expresses:
 
-Rules:
-- Default to UNCERTAIN if not clearly yes or clearly no.
-- Do not explain.
+- AGREE
+- DISAGREE
+- UNCERTAIN
 
+about the assistant's previous question.
+
+-----------------------------------
+RULES
+-----------------------------------
+1. If the user reply is empty, missing, or only whitespace:
+   → output UNCERTAIN.
+
+2. Output AGREE only if the user clearly confirms or accepts.
+
+3. Output DISAGREE only if the user clearly refuses or rejects.
+
+4. If the reply is ambiguous, unrelated, delayed, or unclear:
+   → output UNCERTAIN.
+
+5. Do NOT explain.
+6. Output ONLY one of:
+   AGREE
+   DISAGREE
+   UNCERTAIN
+
+-----------------------------------
 Assistant question:
 {assistant_question}
 

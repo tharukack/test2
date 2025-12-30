@@ -114,6 +114,13 @@ async def websocket_endpoint(ws: WebSocket):
                         session.isPreviousRespSpoken = True
                         session.currentTranscription = ""
 
+                        if session.isCalmingRespSopken:
+                            session.isCalmingRespSopken = False
+                            session.symptomList = []
+
+                        if session.symptomList:
+                            session.isCalmingRespSopken = True
+
                     case MessageType.ACK_BUGSY_STOPPED:
                         logger.info("Bugsy Stopped")
                         session.currentTranscription = ""
@@ -236,13 +243,13 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
 
     ### Command set #####
     async def startManualRecording():
-        symptomList = extract_symptoms(llmCleanResponse.classification)
+        # symptomList = extract_symptoms(llmCleanResponse.classification)
         response_msg = WSResponse(
             type= MessageType.PROCESS_MANUAL_REC,
             requestId=msg.requestId,
             data= ManualRecordingData(
                 message= "",
-                symptoms= symptomList
+                symptoms= session.symptomList
             )
         )
 
@@ -313,29 +320,41 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
         needs_web_search = llmCleanResponse.needs_web_search
     )
 
-    
 
-    mainClassification = get_priority_intent(llmCleanResponse.classification)
+    mainClassification = get_priority_intent(llmCleanResponse.classification, session=session)
 
     if mainClassification:
         match mainClassification.intent:
             case MainIntentGroup.INFORM_INTENT:
                 if(mainClassification.category == InformIntent.SYMPTOM_INFORM):
-                    symptomList = extract_symptoms(llmCleanResponse.classification)
+                    session.symptomList = extract_symptoms(llmCleanResponse.classification)
 
-                    response_msg = WSResponse(
-                        type= MessageType.PROCESS_MANUAL_REC,
+                    # response_msg = WSResponse(
+                    #     type= MessageType.PROCESS_MANUAL_REC,
+                    #     requestId=msg.requestId,
+                    #     data= ManualRecordingData(
+                    #         message= llmCleanResponse.calming_response,
+                    #         symptoms= symptomList
+                    #     )
+                    # )
+                    
+                    # await ws.send_json(response_msg.model_dump())
+
+                    # ### History update 2:
+                    # chat_history.add_assistant_message_temp(session.patientId,f"{llmCleanResponse.calming_response} I started manual recording for you.")
+
+                    response_msg = WSResponseStream(
                         requestId=msg.requestId,
-                        data= ManualRecordingData(
-                            message= llmCleanResponse.calming_response,
-                            symptoms= symptomList
+                        data=StreamData(
+                            chunk= llmCleanResponse.calming_response ,
+                            isFinal=False
                         )
                     )
-                    
                     await ws.send_json(response_msg.model_dump())
+                    await ws.send_json(WSResponseStreamFinal(requestId= msg.requestId).model_dump())
 
                     ### History update 2:
-                    chat_history.add_assistant_message_temp(session.patientId,f"{llmCleanResponse.calming_response} I started manual recording for you.")
+                    chat_history.add_assistant_message_temp(session.patientId,llmCleanResponse.calming_response)
                     return
                 
             case MainIntentGroup.COMMAND_INTENT:

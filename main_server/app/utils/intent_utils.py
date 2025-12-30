@@ -1,6 +1,11 @@
 from app.types.output_llm_type import OpenAICleanResponse, ClassificationItem
 from typing import List
 from app.types.enum_types import MainIntentGroup, QuestionIntent, SmallTalkQSub, InformIntent, CommandIntent, BugsyControlCmdSub, SocialIntent
+from app.services.session.bugsy_session import BugsySession
+import logging
+
+
+logger = logging.getLogger(__name__)
 
 INTENT_PRIORITIES = [
     ("INFORM_INTENT", "SYMPTOM_INFORM"),      
@@ -26,10 +31,17 @@ KB_SEARCH_INTENTS = [
     
 ]
 
-def get_priority_intent(classification_list):
+def get_priority_intent(classification_list, session:BugsySession):
     # classification_list = list of ClassificationItem
-    
-    for intent_rule, category_rule in INTENT_PRIORITIES:
+
+    priority_list = INTENT_PRIORITIES.copy()
+
+    ##if calming response already spoken, remove the inform intent from it
+    if session.isCalmingRespSopken:
+        logger.info("⚠️ Calming response already spoken. Removing inform from priority")
+        priority_list = priority_list[1:]
+
+    for intent_rule, category_rule in priority_list:
         for item in classification_list:
             if item.intent == intent_rule:
                 # If category_rule is None → accept any category

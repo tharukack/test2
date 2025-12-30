@@ -37,8 +37,8 @@ class KeywordCorrector:
         self.max_k_agg = max_k_agg
 
         # phonetic indexes
-        self.code_to_canon_safe: Dict[str, str] = {}
-        self.code_to_canon_agg: Dict[str, str] = {}
+        # self.code_to_canon_safe: Dict[str, str] = {}
+        # self.code_to_canon_agg: Dict[str, str] = {}
 
         # alias maps
         self.safe_alias_to_canon: Dict[str, str] = {}
@@ -55,21 +55,21 @@ class KeywordCorrector:
         for kw in keywords:
             canonicals.append(kw.canonical)
 
-        def add_codes(phrase: str, canonical: str, safe: bool):
-            p = phrase.lower()
-            a, b = doublemetaphone(p)
-            idx = self.code_to_canon_safe if safe else self.code_to_canon_agg
-            if a:
-                idx.setdefault(a, canonical)
-            if b:
-                idx.setdefault(b, canonical)
+        # def add_codes(phrase: str, canonical: str, safe: bool):
+        #     p = phrase.lower()
+        #     a, b = doublemetaphone(p)
+        #     idx = self.code_to_canon_safe if safe else self.code_to_canon_agg
+        #     if a:
+        #         idx.setdefault(a, canonical)
+        #     if b:
+        #         idx.setdefault(b, canonical)
 
         for kw in keywords:
             canonical = kw.canonical
             canonical_l = canonical.lower()
 
             # canonical counts as "safe" (same as your Kotlin)
-            add_codes(canonical, canonical, safe=True)
+            # add_codes(canonical, canonical, safe=True)
 
             # edit candidates: canonical itself is a candidate for both tiers (optional)
             canon_candidate = (canonical_l, canonical)
@@ -79,13 +79,13 @@ class KeywordCorrector:
             for a in kw.safe_aliases:
                 al = a.lower()
                 self.safe_alias_to_canon[al] = canonical
-                add_codes(a, canonical, safe=True)
+                # add_codes(a, canonical, safe=True)
                 self.safe_candidates.append((al, canonical))
 
             for a in kw.aggressive_aliases:
                 al = a.lower()
                 self.agg_alias_to_canon[al] = canonical
-                add_codes(a, canonical, safe=False)
+                # add_codes(a, canonical, safe=False)
                 self.agg_candidates.append((al, canonical))
 
         # de-dup edit candidates to reduce work
@@ -113,19 +113,19 @@ class KeywordCorrector:
         parts = re.split(r"\s+", s)
         return [p for p in parts if p]
 
-    @staticmethod
-    def _dm_codes(s: str) -> Tuple[Optional[str], Optional[str]]:
-        a, b = doublemetaphone(s.lower())
-        return (a or None, b or None)
+    # @staticmethod
+    # def _dm_codes(s: str) -> Tuple[Optional[str], Optional[str]]:
+    #     a, b = doublemetaphone(s.lower())
+    #     return (a or None, b or None)
 
-    def _phonetic_lookup(self, phrase: str, safe: bool) -> Optional[str]:
-        a, b = self._dm_codes(phrase)
-        idx = self.code_to_canon_safe if safe else self.code_to_canon_agg
-        if a and a in idx:
-            return idx[a]
-        if b and b in idx:
-            return idx[b]
-        return None
+    # def _phonetic_lookup(self, phrase: str, safe: bool) -> Optional[str]:
+    #     a, b = self._dm_codes(phrase)
+    #     idx = self.code_to_canon_safe if safe else self.code_to_canon_agg
+    #     if a and a in idx:
+    #         return idx[a]
+    #     if b and b in idx:
+    #         return idx[b]
+    #     return None
 
     def _best_by_edit_distance(self, token: str, safe: bool) -> Optional[str]:
         max_k = self.max_k_safe if safe else self.max_k_agg
@@ -187,15 +187,15 @@ class KeywordCorrector:
                 bigram = f"{t1} {t2}"
                 bigram_n = self._norm_token(bigram)
 
-                canon = self._phonetic_lookup(bigram_n, safe=True)
-                if canon is None:
-                    canon = self._phonetic_lookup(bigram_n, safe=False)
+                # canon = self._phonetic_lookup(bigram_n, safe=True)
+                # if canon is None:
+                #     canon = self._phonetic_lookup(bigram_n, safe=False)
 
-                if canon is not None:
-                    # Replace from start of token1 to end of token2 (keeps punctuation outside)
-                    replacements.append((s1, e2, canon))
-                    i += 2
-                    handled = True
+                # if canon is not None:
+                #     # Replace from start of token1 to end of token2 (keeps punctuation outside)
+                #     replacements.append((s1, e2, canon))
+                #     i += 2
+                #     handled = True
 
             if handled:
                 continue
@@ -204,7 +204,14 @@ class KeywordCorrector:
             t, s, e = toks[i]
             t_n = self._norm_token(t)
 
-            canon = self._phonetic_lookup(t_n, safe=True)
+            # canon = self._phonetic_lookup(t_n, safe=True)
+            # if canon is not None:
+            #     replacements.append((s, e, canon))
+            #     i += 1
+            #     continue
+
+            # ---- UNIGRAM exact alias match (SAFE then AGG) ----
+            canon = self.safe_alias_to_canon.get(t_n) or self.agg_alias_to_canon.get(t_n)
             if canon is not None:
                 replacements.append((s, e, canon))
                 i += 1
@@ -218,11 +225,11 @@ class KeywordCorrector:
                 continue
 
             # ---- UNIGRAM AGG phonetic ----
-            canon = self._phonetic_lookup(t_n, safe=False)
-            if canon is not None:
-                replacements.append((s, e, canon))
-                i += 1
-                continue
+            # canon = self._phonetic_lookup(t_n, safe=False)
+            # if canon is not None:
+            #     replacements.append((s, e, canon))
+            #     i += 1
+            #     continue
 
             # ---- UNIGRAM AGG edit distance ----
             canon = self._best_by_edit_distance(t_n, safe=False)
@@ -247,7 +254,7 @@ class KeywordCorrector:
 HEARTBUG_SAFE = [
     "heartbug", "heart bug", "heart-bug", "hart-bug",
     "heart_bug", "hartbug", "hearbug", "hartburg",
-    "hart bug", "heartbur", "heartber",
+    "hart bug", "heartbur", "heartber"
 ]
 
 HEARTBUG_AGGRESSIVE = [
@@ -256,7 +263,7 @@ HEARTBUG_AGGRESSIVE = [
     "hard book", "hard work", "hot book", "hot back", "hot bag", "heart bun", "hard bun",
     "hot dog", "harartwork", "heart bag", "hot bug", "hotbug", "hotbag", "hot park",
     "hard back", "hardbugsy", "hadba", "hamburg", "hard hard", "part book", "pot book", "handag",
-    "hard bucker", "hunt bug", "art bug"
+    "hard bucker", "hunt bug", "art bug", "hubbuck", "hubbard"
 ]
 
 TERMS = [
