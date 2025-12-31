@@ -13,8 +13,10 @@ class MessageType(str, Enum):
     PROCESS_AUDIO = "process_audio",
     ACK_BUGSY_STOPPED = "ack_state_stop_bugsy",
     PROCESS_AUDIO_AGREEMENT = "process_audio_agreement",
+    PROCESS_PATIENT_INFO = "process_patient_info"
     #Response
     STATUS = "status",
+    REQUEST_PATIENT_INFO = "request_patient_info",
     PROCESS_QUERY_STREAM = "process_query_stream",
     PROCESS_MANUAL_REC = "process_manual_rec",
     PROCESS_STICKER_ORDER = "process_sticker_order",
@@ -49,6 +51,15 @@ class WebSearchFiller(BaseModel):
 class AgreementData(BaseModel):
     message:str
 
+class PatientInfo(BaseModel):
+    firstName:str = ""
+    lastName:str = ""
+    preferredName:str = ""
+    dob:str = ""
+    enrollmentEndDate:str = ""
+    todaysDate:str = ""
+    remainingMonitoringPeriod:int = ""
+
 class WSMessage(BaseModel):
     """Base message structure for all WebSocket communication"""
     type: MessageType = Field(..., description="process_query")
@@ -60,6 +71,7 @@ class WSMessage(BaseModel):
             TranscriptionData,
             AudioData,
             AudioDataAgreement,
+            PatientInfo,
             Dict[str, Any],   # fallback for untyped payloads
         ]
     ] = None

@@ -12,6 +12,8 @@ from app.core.config import Config
 from app.types.output_llm_type import OpenAICleanResponse, OpenAIWebSearchResponse, OpenAIAgreementDecision
 from app.utils.text_utils import ends_with_urlish, parse_llm_json
 from app.services.chat_history_manager import ChatHistoryManager
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 logger = logging.getLogger(__name__)
 config = Config()
@@ -60,6 +62,11 @@ AGREEMENT_RESPONSE_FORMAT = {
     }
 }
 
+current_datetime_msg = {
+  "role": "system",
+  "content": f'Current datetime (Australia/Sydney): {datetime.now(ZoneInfo("Australia/Sydney"))}. Treat this as factual ground truth.'
+}
+
 
 class LLMService:
     """
@@ -84,6 +91,7 @@ class LLMService:
         """
         messages=[
             {"role": "system", "content": CLEAN_PROMPT},
+            current_datetime_msg,
             *chat_history,
             {"role": "user", "content": raw_text}
             ]
@@ -127,6 +135,7 @@ class LLMService:
 
         messages=[
             {"role": "system", "content": prompt},
+            current_datetime_msg,
             *chat_history
             ]
 

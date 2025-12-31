@@ -11,13 +11,9 @@ INTENT_PRIORITIES = [
     ("INFORM_INTENT", "SYMPTOM_INFORM"),      
     ("COMMAND_INTENT", "MANUAL_RECORDING_CMD"),
     ("COMMAND_INTENT", "STICKER_ORDER_CMD"),         
-    ("COMMAND_INTENT", "SHOW_HEART_TRACE_CMD"),
-    ("COMMAND_INTENT", "CANCEL_MANUAL_RECORDING_CMD"),
-    ("COMMAND_INTENT", "CANCEL_STICKER_ORDER_CMD"),         
-    ("COMMAND_INTENT", "CANCEL_SHOW_HEART_TRACE_CMD"),         
+    ("COMMAND_INTENT", "SHOW_HEART_TRACE_CMD"),      
     ("COMMAND_INTENT", "BUGSY_CONTROL_CMD"),
     ("QUESTION_INTENT", "BUGSY_CONTROL_Q"),
-    ("COMMAND_INTENT", "UNSUPPORTED_CMD"), 
     
 ]
 
@@ -110,3 +106,62 @@ def check_stop_conversation(classifications: List[ClassificationItem]) -> bool:
 
     # Check all items
     return all(is_end_item(item) for item in classifications)
+
+
+def check_only_general_small_talk(classifications: List[ClassificationItem]) -> bool:
+    """
+    Returns True if all classification items indicate the general small talk.
+    Otherwise returns False.
+    """
+
+    def is_general_small_talk(item: ClassificationItem) -> bool:
+
+        if item.intent == MainIntentGroup.QUESTION_INTENT and item.category == QuestionIntent.SMALL_TALK_Q and item.subcategory == SmallTalkQSub.GENERAL:
+            return True
+
+        return False
+
+    if not classifications:
+        return False
+
+    # Check all items
+    return all(is_general_small_talk(item) for item in classifications)
+
+def check_only_cancel_command(classifications: List[ClassificationItem]) -> bool:
+    """
+    Returns True if all classification items indicate CANCEL_STICKER_ORDER_CMD, CANCEL_SHOW_HEART_TRACE_CMD, CANCEL_MANUAL_RECORDING_CMD.
+    Otherwise returns False.
+    """
+
+    def is_cancel_command(item: ClassificationItem) -> bool:
+
+        if item.intent == MainIntentGroup.COMMAND_INTENT and (item.category == CommandIntent.CANCEL_MANUAL_RECORDING_CMD 
+                                                              or item.category == CommandIntent.CANCEL_STICKER_ORDER_CMD 
+                                                              or item.category == CommandIntent.CANCEL_SHOW_HEART_TRACE_CMD):
+            return True
+
+        return False
+
+    if not classifications:
+        return False
+
+    # Check all items
+    return all(is_cancel_command(item) for item in classifications)
+
+def build_additional_context(classifications: List[ClassificationItem], session:BugsySession) -> list:
+    """
+    Returns list of relevent context like patient details
+    """
+
+    context = []
+
+    for item in classifications:
+        if((item.intent == MainIntentGroup.COMMAND_INTENT and item.category == CommandIntent.PATIENT_ACCOUNT_CMD)
+           or (item.intent == MainIntentGroup.QUESTION_INTENT and item.category == QuestionIntent.PATIENT_ACCOUNT_Q)
+           or (item.intent == MainIntentGroup.QUESTION_INTENT and item.category == QuestionIntent.SMALL_TALK_Q and item.subcategory == SmallTalkQSub.PATIENT_PROFILE)):
+            context.append(session.patientInfo.model_dump_json())
+
+        elif(item.intent == MainIntentGroup.COMMAND_INTENT and item.category == CommandIntent.UNSUPPORTED_CMD):
+            context.append("User requested an unsupported command")
+
+    return context
