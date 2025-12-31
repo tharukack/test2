@@ -12,12 +12,13 @@ from app.services.kb_service_hybrid import KnowledgeBaseService
 from app.types.enum_types import MainIntentGroup, QuestionIntent, SmallTalkQSub, InformIntent, CommandIntent, BugsyControlCmdSub, SocialIntent, BugsyControlQSub
 from app.types.output_llm_type import OpenAICleanResponse, OpenAIWebSearchResponse, OpenAIAgreementDecision
 from app.services.chat_history_manager import ChatHistoryManager
-from app.utils.intent_utils import get_priority_intent, extract_symptoms, check_need_to_search_kb, check_need_to_search_web, check_stop_conversation
+from app.utils.intent_utils import *
 from app.services.query_logger_service import QueryLoggerService
 from app.utils.text_templates import WEB_SEARCH_FILLER, WEB_SEARCH_FILLER_LONG
 from app.services.query_manager import QueryManager
 from app.core.config import Config
 from app.utils.keyword_corrector import KeywordCorrector
+from datetime import date
 import random
 import time
 import uuid
@@ -25,6 +26,8 @@ import logging
 from typing import List, Dict, Tuple, Optional
 import uuid, json, time
 import asyncio
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 
 logger = logging.getLogger(__name__)
@@ -54,6 +57,12 @@ async def websocket_endpoint(ws: WebSocket):
     )
 
     await ws.send_json(welcome_message.model_dump())
+
+    request_data_message = WSResponse(
+        type=MessageType.REQUEST_PATIENT_INFO,
+        requestId="request_patient_info_msg",
+    )
+    await ws.send_json(request_data_message.model_dump())
 
     try:
         while True:
@@ -124,6 +133,15 @@ async def websocket_endpoint(ws: WebSocket):
                     case MessageType.ACK_BUGSY_STOPPED:
                         logger.info("Bugsy Stopped")
                         session.currentTranscription = ""
+
+                    case MessageType.PROCESS_PATIENT_INFO:
+                        today_date = date.today()
+
+                        msg.data.remainingMonitoringPeriod = (date.fromisoformat(msg.data.enrollmentEndDate) - today_date).days
+                        msg.data.todaysDate = today_date.isoformat()
+
+                        session.patientInfo = msg.data
+                        
 
                     case _:
                         # Handle unknown or error message types
@@ -329,20 +347,6 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
                 if(mainClassification.category == InformIntent.SYMPTOM_INFORM):
                     session.symptomList = extract_symptoms(llmCleanResponse.classification)
 
-                    # response_msg = WSResponse(
-                    #     type= MessageType.PROCESS_MANUAL_REC,
-                    #     requestId=msg.requestId,
-                    #     data= ManualRecordingData(
-                    #         message= llmCleanResponse.calming_response,
-                    #         symptoms= symptomList
-                    #     )
-                    # )
-                    
-                    # await ws.send_json(response_msg.model_dump())
-
-                    # ### History update 2:
-                    # chat_history.add_assistant_message_temp(session.patientId,f"{llmCleanResponse.calming_response} I started manual recording for you.")
-
                     response_msg = WSResponseStream(
                         requestId=msg.requestId,
                         data=StreamData(
@@ -371,22 +375,6 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
                     
                     case CommandIntent.SHOW_HEART_TRACE_CMD:
                         await startShowHeart()
-                        return
-                    
-                    case CommandIntent.CANCEL_MANUAL_RECORDING_CMD | CommandIntent.CANCEL_SHOW_HEART_TRACE_CMD | CommandIntent.CANCEL_STICKER_ORDER_CMD:
-                        resp = "All good mate, I won't go ahead. I'm here if you need anything else."
-                        response_msg = WSResponseStream(
-                            requestId=msg.requestId,
-                            data=StreamData(
-                                chunk= resp ,
-                                isFinal=False
-                            )
-                        )
-                        await ws.send_json(response_msg.model_dump())
-                        await ws.send_json(WSResponseStreamFinal(requestId= msg.requestId).model_dump())
-
-                        ### History update 2:
-                        chat_history.add_assistant_message_temp(session.patientId,resp)
                         return
 
                     case CommandIntent.BUGSY_CONTROL_CMD:
@@ -419,23 +407,6 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
                                 await startStickerOrder()
                                 return
                             
-
-                    case CommandIntent.UNSUPPORTED_CMD:
-                      
-                        textResp = "Ah, It is not quite in my toolbox yet!. Is there something else I can help you with?"
-                        response_msg = WSResponseStream(
-                            requestId=msg.requestId,
-                            data=StreamData(
-                                chunk= textResp,
-                                isFinal=False
-                            )
-                        )
-                        await ws.send_json(response_msg.model_dump())
-                        await ws.send_json(WSResponseStreamFinal(requestId= msg.requestId).model_dump())
-
-                        ### History update 2:
-                        chat_history.add_assistant_message_temp(session.patientId,textResp)
-                        return
                     
             case MainIntentGroup.QUESTION_INTENT:
                 if(mainClassification.category == QuestionIntent.BUGSY_CONTROL_Q):
@@ -464,15 +435,38 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
                         ### History update 2:
                         chat_history.add_assistant_message_temp(session.patientId,questionCommandResp)
                         return
+
+                # elif(mainClassification.category == QuestionIntent.PATIENT_ACCOUNT_Q):
+                #     await processPatientInfo()
+                #     return
+
+    # checking classification only on cancel a commamd
+    if(check_only_cancel_command(llmCleanResponse.classification)):
+        resp = "All good mate, I won't go ahead. I'm here if you need anything else."
+        response_msg = WSResponseStream(
+            requestId=msg.requestId,
+            data=StreamData(
+                chunk= resp ,
+                isFinal=False
+            )
+        )
+        await ws.send_json(response_msg.model_dump())
+        await ws.send_json(WSResponseStreamFinal(requestId= msg.requestId).model_dump())
+
+        ### History update 2:
+        chat_history.add_assistant_message_temp(session.patientId,resp)
+        return
                         
     
     ### Check user don't need to talk anymore                
     if(check_stop_conversation(llmCleanResponse.classification)):
         await processEndTalk()
         return
-                                
 
-    if(llmCleanResponse.is_small_talk):
+    # checl of only general small talk
+    isGeneralSmallTalk = check_only_general_small_talk(llmCleanResponse.classification)               
+
+    if(isGeneralSmallTalk and llmCleanResponse.is_small_talk):
         response_msg = WSResponseStream(
             requestId=msg.requestId,
             data=StreamData(
@@ -496,16 +490,21 @@ async def handleGeneralIntent(msg: WSMessage, ws: WebSocket, raw_text:str, llmOu
     ##cannot risk the prompt with another clssification for normlized text
     ##so searching all queries in faiss
 
+    ##Build KB Context if needed
+    kbContext = []
     if(check_need_to_search_kb(llmOutput.classification)):
 
         answers = []
+        seenId = set()
 
         for norm_id, normalizedText in norm_pairs:
             results = kb_service.search_best_answer(normalizedText.lower())
             logger.debug("====== KB RESULTS =====")
             for result in results:
                 logger.info(result["id"][:30]+ " | question: " + result["question"][:30]+ " | answer: "+ result["short_answer"][:50]+" | score: "+ str(result["score"]))
-                answers.append(result["short_answer"])
+                if result["id"] not in seenId:
+                    seenId.add(result["id"])
+                    answers.append(result["short_answer"])
             logger.debug("====== KB RESULTS END =====")
 
             result_ids =[]
@@ -529,11 +528,49 @@ async def handleGeneralIntent(msg: WSMessage, ws: WebSocket, raw_text:str, llmOu
                 results_scores= result_scores
             )
 
-        llmResponse = ""
+        kbContext.extend(answers)
+        
+    
+    llmResponse = ""
+
+    if(check_need_to_search_web(llmOutput)):
+        logger.info("🌏 General Web Search Path")
+        webFiller = random.choice(WEB_SEARCH_FILLER_LONG)
+        chat_history.add_assistant_message_temp(device_id=session.patientId, message=webFiller)
 
         previousChat = chat_history.get_history(session.patientId)+ chat_history.get_history_temp(session.patientId)
 
-        async for phrase in llm.stream_response_phrases(context=answers, chat_history= previousChat):
+        #send filler until search
+        response_msg = WSResponse(
+            type= MessageType.PROCESS_WEB_FILLER,
+            requestId=msg.requestId,
+            data= WebSearchFiller(
+                message= webFiller
+            )
+        )
+        await ws.send_json(response_msg.model_dump())
+
+        logger.error("STARTED WEB SEARCH")
+        
+        async for phrase in llm.web_search_response(chat_history= previousChat):
+            llmResponse += phrase
+            response_msg = WSResponseStream(
+                requestId=msg.requestId,
+                data=StreamData(
+                    chunk= phrase,
+                    isFinal=False,
+                )
+            )
+            await ws.send_json(response_msg.model_dump())
+        return
+    else:
+        logger.info("📂 General NON-Web Search Path")
+        previousChat = chat_history.get_history(session.patientId)+ chat_history.get_history_temp(session.patientId)
+        context = build_additional_context(classifications= llmOutput.classification, session=session)
+
+        context.extend(kbContext)
+
+        async for phrase in llm.stream_response_phrases(chat_history= previousChat, context=context):
             llmResponse += phrase
             response_msg = WSResponseStream(
                 requestId=msg.requestId,
@@ -544,76 +581,17 @@ async def handleGeneralIntent(msg: WSMessage, ws: WebSocket, raw_text:str, llmOu
             )
             await ws.send_json(response_msg.model_dump())
 
-        await ws.send_json(WSResponseStreamFinal(
-            requestId= msg.requestId).model_dump())
-        ### History update 2:
-        chat_history.add_assistant_message_temp(session.patientId, llmResponse)
 
-        ## DB update 4
-        await logger_db.finish_turn(
-            turn_id=turn_id,
-            llm_response=llmResponse,
-        )
-        return
-        
-    else:
-        llmResponse = ""
+    await ws.send_json(WSResponseStreamFinal(
+        requestId= msg.requestId).model_dump())
 
-        if(check_need_to_search_web(llmOutput)):
-            logger.info("General Web Search Path")
-            webFiller = random.choice(WEB_SEARCH_FILLER_LONG)
-            chat_history.add_assistant_message_temp(device_id=session.patientId, message=webFiller)
+    ### History update 2:
+    chat_history.add_assistant_message_temp(session.patientId, llmResponse)
 
-            previousChat = chat_history.get_history(session.patientId)+ chat_history.get_history_temp(session.patientId)
-
-            #send filler until search
-            response_msg = WSResponse(
-                type= MessageType.PROCESS_WEB_FILLER,
-                requestId=msg.requestId,
-                data= WebSearchFiller(
-                    message= webFiller
-                )
-            )
-            await ws.send_json(response_msg.model_dump())
-
-            logger.error("STARTED WEB SEARCH")
-            
-            async for phrase in llm.web_search_response(chat_history= previousChat):
-                llmResponse += phrase
-                response_msg = WSResponseStream(
-                    requestId=msg.requestId,
-                    data=StreamData(
-                        chunk= phrase,
-                        isFinal=False,
-                    )
-                )
-                await ws.send_json(response_msg.model_dump())
-        else:
-            logger.info("General NON-Web Search Path")
-            previousChat = chat_history.get_history(session.patientId)+ chat_history.get_history_temp(session.patientId)
-
-            async for phrase in llm.stream_response_phrases(chat_history= previousChat, context=[]):
-                llmResponse += phrase
-                response_msg = WSResponseStream(
-                    requestId=msg.requestId,
-                    data=StreamData(
-                        chunk= phrase,
-                        isFinal=False
-                    )
-                )
-                await ws.send_json(response_msg.model_dump())
-
-
-        await ws.send_json(WSResponseStreamFinal(
-            requestId= msg.requestId).model_dump())
-
-        ### History update 2:
-        chat_history.add_assistant_message_temp(session.patientId, llmResponse)
-
-        ## DB update 3
-        await logger_db.finish_turn(
-            turn_id=turn_id,
-            llm_response=llmResponse,
-        )
-        return
+    ## DB update 3
+    await logger_db.finish_turn(
+        turn_id=turn_id,
+        llm_response=llmResponse,
+    )
+    return
 
