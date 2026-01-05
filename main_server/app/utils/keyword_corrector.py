@@ -127,6 +127,10 @@ class KeywordCorrector:
     #         return idx[b]
     #     return None
 
+    def _is_weak_phrase(self, s: str) -> bool:
+        parts = s.split()
+        return all(p in WEAK_TOKENS for p in parts)
+
     def _best_by_edit_distance(self, token: str, safe: bool) -> Optional[str]:
         max_k = self.max_k_safe if safe else self.max_k_agg
         candidates = self.safe_candidates if safe else self.agg_candidates
@@ -137,6 +141,8 @@ class KeywordCorrector:
         # rapidfuzz distance with cutoff is fast; we still scan candidates,
         # but cutoff prunes internally.
         for cand, canon in candidates:
+            if " " in cand:      # ✅ skip multi-word aliases for unigram matching
+                continue
             d = Levenshtein.distance(token, cand, score_cutoff=max_k)
             if d is None:
                 continue  # > max_k
@@ -184,18 +190,19 @@ class KeywordCorrector:
             if i + 1 < len(toks):
                 t1, s1, e1 = toks[i]
                 t2, s2, e2 = toks[i + 1]
+
                 bigram = f"{t1} {t2}"
-                bigram_n = self._norm_token(bigram)
+                bigram_n = self._norm_token(bigram)  # -> "hard bug"
 
-                # canon = self._phonetic_lookup(bigram_n, safe=True)
-                # if canon is None:
-                #     canon = self._phonetic_lookup(bigram_n, safe=False)
-
-                # if canon is not None:
-                #     # Replace from start of token1 to end of token2 (keeps punctuation outside)
-                #     replacements.append((s1, e2, canon))
-                #     i += 2
-                #     handled = True
+                if not self._is_weak_phrase(bigram_n):
+                    canon = (
+                        self.safe_alias_to_canon.get(bigram_n)
+                        or self.agg_alias_to_canon.get(bigram_n)
+                    )
+                    if canon:
+                        replacements.append((s1, e2, canon))
+                        i += 2
+                        continue
 
             if handled:
                 continue
@@ -210,31 +217,29 @@ class KeywordCorrector:
             #     i += 1
             #     continue
 
-            # ---- UNIGRAM exact alias match (SAFE then AGG) ----
-            canon = self.safe_alias_to_canon.get(t_n) or self.agg_alias_to_canon.get(t_n)
+            # ---- UNIGRAM exact alias match ----
+            canon = self.safe_alias_to_canon.get(t_n)
+            if canon is None and t_n not in WEAK_TOKENS:
+                canon = self.agg_alias_to_canon.get(t_n)
+
             if canon is not None:
                 replacements.append((s, e, canon))
                 i += 1
                 continue
 
-            # ---- UNIGRAM SAFE edit distance ----
+            # ---- UNIGRAM SAFE edit distance (k<=max_k_safe) ----
             canon = self._best_by_edit_distance(t_n, safe=True)
             if canon is not None:
                 replacements.append((s, e, canon))
                 i += 1
                 continue
 
-            # ---- UNIGRAM AGG phonetic ----
-            # canon = self._phonetic_lookup(t_n, safe=False)
-            # if canon is not None:
-            #     replacements.append((s, e, canon))
-            #     i += 1
-            #     continue
-
-            # ---- UNIGRAM AGG edit distance ----
-            canon = self._best_by_edit_distance(t_n, safe=False)
-            if canon is not None:
-                replacements.append((s, e, canon))
+            # ---- UNIGRAM AGG edit distance (k<=max_k_agg), guarded ----
+            # Guard against common short words like "had", "it", "is"
+            if t_n not in WEAK_TOKENS and len(t_n) >= 4:
+                canon = self._best_by_edit_distance(t_n, safe=False)
+                if canon is not None:
+                    replacements.append((s, e, canon))
 
             i += 1
 
@@ -263,8 +268,14 @@ HEARTBUG_AGGRESSIVE = [
     "hard book", "hard work", "hot book", "hot back", "hot bag", "heart bun", "hard bun",
     "hot dog", "harartwork", "heart bag", "hot bug", "hotbug", "hotbag", "hot park",
     "hard back", "hardbugsy", "hadba", "hamburg", "hard hard", "part book", "pot book", "handag",
-    "hard bucker", "hunt bug", "art bug", "hubbuck", "hubbard"
+    "hard bucker", "hunt bug", "art bug", "hubbuck", "hubbard", "hard buck"
 ]
+
+WEAK_TOKENS = {
+    "had", "it", "get", "got", "is", "was", "were", "am",
+    "uh", "um", "like", "the", "a", "an", "and", "or",
+    "i", "you", "we", "they", "he", "she", "this", "that"
+}
 
 TERMS = [
     Keyword("HEARTBUG", safe_aliases=HEARTBUG_SAFE, aggressive_aliases=HEARTBUG_AGGRESSIVE),
