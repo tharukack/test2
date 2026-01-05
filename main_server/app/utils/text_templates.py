@@ -1,4 +1,4 @@
-WEB_SEARCH_FILLER = [
+SHORT_FILLER = [
     "Alright, give me a moment.",
     "Okay, let me check that real quick.",
     "Just a sec, I'll sort that out.",

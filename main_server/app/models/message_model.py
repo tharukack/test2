@@ -13,7 +13,8 @@ class MessageType(str, Enum):
     PROCESS_AUDIO = "process_audio",
     ACK_BUGSY_STOPPED = "ack_state_stop_bugsy",
     PROCESS_AUDIO_AGREEMENT = "process_audio_agreement",
-    PROCESS_PATIENT_INFO = "process_patient_info"
+    PROCESS_PATIENT_INFO = "process_patient_info",
+    PROCESS_CONNECTIVITY_DATA = "process_connectivity_data"
     #Response
     STATUS = "status",
     REQUEST_PATIENT_INFO = "request_patient_info",
@@ -25,6 +26,7 @@ class MessageType(str, Enum):
     PROCESS_END_TALK = "process_end_talk",
     PROCESS_FALSE_SPEECH = "process_false_speech",
     PROCESS_AGREEMENT = "process_agreement",
+    PROCESS_CONNECTIVITY_FILLER = "process_connectivity_filler",
 
 class TranscriptionData(BaseModel):
     transcription: str
@@ -51,6 +53,9 @@ class WebSearchFiller(BaseModel):
 class AgreementData(BaseModel):
     message:str
 
+class ConnectivityFiller(BaseModel):
+    message:str
+
 class PatientInfo(BaseModel):
     firstName:str = ""
     lastName:str = ""
@@ -59,6 +64,12 @@ class PatientInfo(BaseModel):
     enrollmentEndDate:str = ""
     todaysDate:str = ""
     remainingMonitoringPeriod:int = ""
+
+class ConnectivityData(BaseModel):
+    isBluetoothConnected:bool = False
+    isInternetConnected: bool = False
+    isLeadsConnected: bool = False 
+    isBugDeviceConnected: bool = False
 
 class WSMessage(BaseModel):
     """Base message structure for all WebSocket communication"""
@@ -72,6 +83,7 @@ class WSMessage(BaseModel):
             AudioData,
             AudioDataAgreement,
             PatientInfo,
+            ConnectivityData,
             Dict[str, Any],   # fallback for untyped payloads
         ]
     ] = None
@@ -87,6 +99,7 @@ class WSResponse(BaseModel):
             ManualRecordingData,
             WebSearchFiller,
             AgreementData,
+            ConnectivityFiller,
             Dict[str, Any],   # fallback for untyped payloads
         ]
     ] = None

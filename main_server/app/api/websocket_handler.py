@@ -14,7 +14,7 @@ from app.types.output_llm_type import OpenAICleanResponse, OpenAIWebSearchRespon
 from app.services.chat_history_manager import ChatHistoryManager
 from app.utils.intent_utils import *
 from app.services.query_logger_service import QueryLoggerService
-from app.utils.text_templates import WEB_SEARCH_FILLER, WEB_SEARCH_FILLER_LONG
+from app.utils.text_templates import SHORT_FILLER, WEB_SEARCH_FILLER_LONG
 from app.services.query_manager import QueryManager
 from app.core.config import Config
 from app.utils.keyword_corrector import KeywordCorrector
@@ -51,6 +51,7 @@ async def websocket_endpoint(ws: WebSocket):
     await ws.accept()
 
     pending_audio_meta = None
+
 
     welcome_message = WSResponse(
         type=MessageType.STATUS,
@@ -149,6 +150,20 @@ async def websocket_endpoint(ws: WebSocket):
                         msg.data.todaysDate = today_date.isoformat()
 
                         session.patientInfo = msg.data
+
+                    case MessageType.PROCESS_CONNECTIVITY_DATA:
+                        session.connectivityData = msg.data
+
+                        await handleGeneralIntent(
+                            requestId= msg.requestId, ws=ws, 
+                            raw_text=session.lastTranscription, 
+                            llmOutput=session.lastLlmOutput, 
+                            norm_pairs=session.lastNormPairs, 
+                            turn_id=session.lastTurnId, 
+                            session=session
+                            )
+
+                        continue
                         
 
                     case _:
@@ -444,9 +459,32 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
                         chat_history.add_assistant_message_temp(session.patientId,questionCommandResp)
                         return
 
-                # elif(mainClassification.category == QuestionIntent.PATIENT_ACCOUNT_Q):
-                #     await processPatientInfo()
-                #     return
+    # checking the connectivity data
+    if(check_connectivity_data_needed(llmCleanResponse.classification)):
+        
+        filler = random.choice(SHORT_FILLER)
+        chat_history.add_assistant_message_temp(device_id=session.patientId, message=filler)
+
+        previousChat = chat_history.get_history(session.patientId)+ chat_history.get_history_temp(session.patientId)
+
+        #send filler until search
+        response_msg = WSResponse(
+            type= MessageType.PROCESS_CONNECTIVITY_FILLER,
+            requestId=msg.requestId,
+            data= ConnectivityFiller(
+                message= ""
+            )
+        )
+        await ws.send_json(response_msg.model_dump())
+
+        #Only set in this path because we are expecting another message from device
+        session.lastRequestId = msg.requestId
+        session.lastLlmOutput = llmCleanResponse
+        session.lastTranscription = transcription
+        session.lastNormPairs = norm_pairs
+        session.lastTurnId = turn_id
+
+        return
 
     # checking classification only on cancel a commamd
     if(check_only_cancel_command(llmCleanResponse.classification)):
@@ -490,10 +528,13 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
         return
 
     ### Anythig not under priority list or small talk
-    await handleGeneralIntent(msg= msg, ws=ws, raw_text=transcription, llmOutput=llmCleanResponse, norm_pairs=norm_pairs, turn_id=turn_id, session=session)
+    await handleGeneralIntent(requestId= msg.requestId, ws=ws, raw_text=transcription, llmOutput=llmCleanResponse, norm_pairs=norm_pairs, turn_id=turn_id, session=session)
             
     
-async def handleGeneralIntent(msg: WSMessage, ws: WebSocket, raw_text:str, llmOutput: OpenAICleanResponse, norm_pairs: List[Tuple[Any, str]], turn_id:Any, session: BugsySession):
+async def handleGeneralIntent(
+        requestId: str, ws: WebSocket, raw_text:str, 
+        llmOutput: OpenAICleanResponse, norm_pairs: List[Tuple[Any, str]], 
+        turn_id:Any, session: BugsySession, connectivityData: ConnectivityData = None):
     ##classification and normalization most of the time correlated. but not all the time.
     ##cannot risk the prompt with another clssification for normlized text
     ##so searching all queries in faiss
@@ -551,7 +592,7 @@ async def handleGeneralIntent(msg: WSMessage, ws: WebSocket, raw_text:str, llmOu
         #send filler until search
         response_msg = WSResponse(
             type= MessageType.PROCESS_WEB_FILLER,
-            requestId=msg.requestId,
+            requestId=requestId,
             data= WebSearchFiller(
                 message= webFiller
             )
@@ -563,7 +604,7 @@ async def handleGeneralIntent(msg: WSMessage, ws: WebSocket, raw_text:str, llmOu
         async for phrase in llm.web_search_response(chat_history= previousChat):
             llmResponse += phrase
             response_msg = WSResponseStream(
-                requestId=msg.requestId,
+                requestId=requestId,
                 data=StreamData(
                     chunk= phrase,
                     isFinal=False,
@@ -581,7 +622,7 @@ async def handleGeneralIntent(msg: WSMessage, ws: WebSocket, raw_text:str, llmOu
         async for phrase in llm.stream_response_phrases(chat_history= previousChat, context=context):
             llmResponse += phrase
             response_msg = WSResponseStream(
-                requestId=msg.requestId,
+                requestId=requestId,
                 data=StreamData(
                     chunk= phrase,
                     isFinal=False
@@ -591,7 +632,7 @@ async def handleGeneralIntent(msg: WSMessage, ws: WebSocket, raw_text:str, llmOu
 
 
     await ws.send_json(WSResponseStreamFinal(
-        requestId= msg.requestId).model_dump())
+        requestId= requestId).model_dump())
 
     ### History update 2:
     chat_history.add_assistant_message_temp(session.patientId, llmResponse)

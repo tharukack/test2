@@ -3,6 +3,7 @@ from typing import List
 from app.types.enum_types import MainIntentGroup, QuestionIntent, SmallTalkQSub, InformIntent, CommandIntent, BugsyControlCmdSub, SocialIntent
 from app.services.session.bugsy_session import BugsySession
 import logging
+from app.models.message_model import *
 
 
 logger = logging.getLogger(__name__)
@@ -14,6 +15,9 @@ INTENT_PRIORITIES = [
     ("COMMAND_INTENT", "SHOW_HEART_TRACE_CMD"),      
     ("COMMAND_INTENT", "BUGSY_CONTROL_CMD"),
     ("QUESTION_INTENT", "BUGSY_CONTROL_Q"),
+    ("QUESTION_INTENT", "CONNECTIVITY_Q"),
+    ("COMMAND_INTENT", "CONNECTIVITY_CMD"),
+
     
 ]
 
@@ -21,7 +25,8 @@ KB_SEARCH_INTENTS = [
     ("QUESTION_INTENT", "MANUAL_RECORDING_Q", None),      
     ("QUESTION_INTENT", "COMPANY_KB_Q", None),
     ("QUESTION_INTENT", "STICKER_ORDER_Q", None),         
-    ("QUESTION_INTENT", "SEE_HEART_Q", None),          
+    ("QUESTION_INTENT", "SEE_HEART_Q", None),
+    ("QUESTION_INTENT", "CONNECTIVITY_Q", None),          
     ("INFORM_INTENT", "KB_SEARCH_INFORM", None),
     ("QUESTION_INTENT", "GENERAL_Q","MEDICAL"),
     
@@ -148,20 +153,52 @@ def check_only_cancel_command(classifications: List[ClassificationItem]) -> bool
     # Check all items
     return all(is_cancel_command(item) for item in classifications)
 
+def check_connectivity_data_needed(classifications: List[ClassificationItem]) -> bool:
+    """
+    Returns True if all classification items indicate CONNECTIVITY_Q, CONNECTIVITY_CMD
+    Otherwise returns False.
+    """
+
+    def is_connectivity_command(item: ClassificationItem) -> bool:
+
+        if ((item.intent == MainIntentGroup.QUESTION_INTENT and item.category == QuestionIntent.CONNECTIVITY_Q) 
+            or (item.intent == MainIntentGroup.COMMAND_INTENT and item.category == CommandIntent.CONNECTIVITY_CMD)):
+            return True
+
+        return False
+
+    if not classifications:
+        return False
+
+    # Check all items
+    return all(is_connectivity_command(item) for item in classifications)
+
 def build_additional_context(classifications: List[ClassificationItem], session:BugsySession) -> list:
     """
     Returns list of relevent context like patient details
     """
 
     context = []
+    added: set[str] = set()
 
     for item in classifications:
         if((item.intent == MainIntentGroup.COMMAND_INTENT and item.category == CommandIntent.PATIENT_ACCOUNT_CMD)
            or (item.intent == MainIntentGroup.QUESTION_INTENT and item.category == QuestionIntent.PATIENT_ACCOUNT_Q)
            or (item.intent == MainIntentGroup.QUESTION_INTENT and item.category == QuestionIntent.SMALL_TALK_Q and item.subcategory == SmallTalkQSub.PATIENT_PROFILE)):
-            context.append(session.patientInfo.model_dump_json())
+            if "patientInfo" not in added and session.patientInfo is not None:
+                context.append(session.patientInfo.model_dump_json())
+                added.add("patientInfo")
 
+        elif ((item.intent == MainIntentGroup.QUESTION_INTENT and item.category == QuestionIntent.CONNECTIVITY_Q) 
+            or (item.intent == MainIntentGroup.COMMAND_INTENT and item.category == CommandIntent.CONNECTIVITY_CMD)):
+            if "connectivityData" not in added and session.connectivityData is not None:
+                context.append(session.connectivityData.model_dump_json())
+                added.add("connectivityData")
+        
         elif(item.intent == MainIntentGroup.COMMAND_INTENT and item.category == CommandIntent.UNSUPPORTED_CMD):
-            context.append("User requested an unsupported command")
+            if "unsupportedCmd" not in added:
+                context.append("User requested an unsupported command")
+                added.add("unsupportedCmd")
+
 
     return context
