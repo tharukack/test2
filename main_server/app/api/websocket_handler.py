@@ -42,6 +42,8 @@ query_manager = QueryManager()
 config = Config()
 keywordCorrector = KeywordCorrector( max_k_safe=1, max_k_agg=2)
 
+#session cleanup
+asyncio.create_task(session_manager.cleanup_loop())
 
 
 @router.websocket("/ws")
@@ -67,6 +69,12 @@ async def websocket_endpoint(ws: WebSocket):
     try:
         while True:
             message = await ws.receive()
+
+            if message.get("type") == "websocket.disconnect":
+                code = message.get("code", 1000)
+                reason = message.get("reason", "")
+                logger.info("WebSocket disconnected for a client (code=%s reason=%s)", code, reason)
+                break
 
             if "text" in message and message["text"] is not None:
                 try:
