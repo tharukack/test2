@@ -11,6 +11,14 @@ class BugsySession:
     isPreviousRespSpoken: bool = False
     isCalmingRespSopken:bool = False
     patientInfo:PatientInfo = None
+    connectivityData: ConnectivityData = None
     symptomList: List[str] = field(default_factory=list)
     lastActive: float = field(default_factory=time.time)
+    # Update only if in these paths
+    # -Check connectivity data
+    lastTranscription = None
+    lastRequestId = None
+    lastLlmOutput=None
+    lastNormPairs=None
+    lastTurnId=None
     

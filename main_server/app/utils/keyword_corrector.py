@@ -268,7 +268,7 @@ HEARTBUG_AGGRESSIVE = [
     "hard book", "hard work", "hot book", "hot back", "hot bag", "heart bun", "hard bun",
     "hot dog", "harartwork", "heart bag", "hot bug", "hotbug", "hotbag", "hot park",
     "hard back", "hardbugsy", "hadba", "hamburg", "hard hard", "part book", "pot book", "handag",
-    "hard bucker", "hunt bug", "art bug", "hubbuck", "hubbard", "hard buck"
+    "hard bucker", "hunt bug", "art bug", "hubbuck", "hubbard", "hard buck", "hot buck"
 ]
 
 WEAK_TOKENS = {
