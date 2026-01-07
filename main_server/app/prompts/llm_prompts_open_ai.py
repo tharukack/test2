@@ -277,8 +277,14 @@ QUESTION_INTENT:
             that does not require patient data, actions, or knowledge lookup.
 
         PATIENT_PROFILE:
-            Questions about the user’s own personal or account-related information
+            Questions about the user’s own personal, account, or care-related information
             that can be answered using available patient data.
+
+            This may include:
+                - patient name
+                - date of birth
+                - referring doctor details
+                - clinic or practice details
 
     PATIENT_ACCOUNT_Q:
         ENROLLMENT_REMAINING_DAYS:
@@ -286,13 +292,16 @@ QUESTION_INTENT:
             “how long left”, “when does my monitoring end”, “how many days remaining”.
 
         PROFILE_DETAILS:
-            Questions about the user’s own account details,
-            such as name, date of birth, patient id, email, phone, address (if available).
-            Examples:
-            - “what’s my name”
-            - “what’s my birthday”
-            - “what date of birth do you have for me”
-            - “what’s my address on file”
+            Questions about the user’s own account or care-related details
+            that are available in the patient profile.
+
+            This may include:
+                - patient name
+                - date of birth
+                - email or phone number (if available)
+                - address on file (if available)
+                - referring doctor details
+                - clinic or practice details
 
     GENERAL_Q:
         NON_MEDICAL:
@@ -398,7 +407,16 @@ COMMAND_INTENT:
             Commands requesting remaining monitoring/enrollment information such as how many days are left, remaining days, end date.
 
         PROFILE_DETAILS:
-            Commands requesting profile details such as name, date of birth, patient id, email, phone, address.
+            Commands requesting the user’s own account or care-related details
+            that are available in the patient profile.
+
+            This may include:
+                - patient name
+                - date of birth
+                - email or phone number (if available)
+                - address on file (if available)
+                - referring doctor details
+                - clinic or practice details
 
     CONNECTIVITY_CMD:
         Commands requesting an immediate check or confirmation of connection status,
