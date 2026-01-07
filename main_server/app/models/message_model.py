@@ -57,13 +57,15 @@ class ConnectivityFiller(BaseModel):
     message:str
 
 class PatientInfo(BaseModel):
-    firstName:str = ""
-    lastName:str = ""
-    preferredName:str = ""
-    dob:str = ""
-    enrollmentEndDate:str = ""
-    todaysDate:str = ""
-    remainingMonitoringPeriod:int = ""
+    firstName: Optional[str] = ""
+    lastName: Optional[str] = ""
+    preferredName: Optional[str] = ""
+    dob: Optional[str] = ""
+    enrollmentEndDate: Optional[str] = ""
+    todaysDate: Optional[str] = ""
+    remainingMonitoringPeriod: Optional[int] = 0
+    referringDoctorName: Optional[str] = ""
+    referringDoctorClinicName: Optional[str] = ""
 
 class ConnectivityData(BaseModel):
     isBluetoothConnected:bool = False

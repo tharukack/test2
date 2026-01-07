@@ -146,8 +146,10 @@ async def websocket_endpoint(ws: WebSocket):
                     case MessageType.PROCESS_PATIENT_INFO:
                         today_date = date.today()
 
-                        msg.data.remainingMonitoringPeriod = (date.fromisoformat(msg.data.enrollmentEndDate) - today_date).days
                         msg.data.todaysDate = today_date.isoformat()
+                        if msg.data.enrollmentEndDate:
+                            msg.data.remainingMonitoringPeriod = (date.fromisoformat(msg.data.enrollmentEndDate) - today_date).days
+                            
 
                         session.patientInfo = msg.data
 
@@ -461,11 +463,6 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
 
     # checking the connectivity data
     if(check_connectivity_data_needed(llmCleanResponse.classification)):
-        
-        filler = random.choice(SHORT_FILLER)
-        chat_history.add_assistant_message_temp(device_id=session.patientId, message=filler)
-
-        previousChat = chat_history.get_history(session.patientId)+ chat_history.get_history_temp(session.patientId)
 
         #send filler until search
         response_msg = WSResponse(
