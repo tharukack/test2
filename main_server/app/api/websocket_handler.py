@@ -608,7 +608,6 @@ async def handleGeneralIntent(
                 )
             )
             await ws.send_json(response_msg.model_dump())
-        return
     else:
         logger.info("📂 General NON-Web Search Path")
         previousChat = chat_history.get_history(session.patientId)+ chat_history.get_history_temp(session.patientId)
@@ -628,8 +627,8 @@ async def handleGeneralIntent(
             await ws.send_json(response_msg.model_dump())
 
 
-    await ws.send_json(WSResponseStreamFinal(
-        requestId= requestId).model_dump())
+        await ws.send_json(WSResponseStreamFinal(
+            requestId= requestId).model_dump())
 
     ### History update 2:
     chat_history.add_assistant_message_temp(session.patientId, llmResponse)
