@@ -23,6 +23,9 @@ RUN pip install --upgrade pip && \
 
 # Copy app code
 COPY . .
+COPY entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+ENTRYPOINT ["/entrypoint.sh"]
 
 # Expose FastAPI port
 EXPOSE 8091

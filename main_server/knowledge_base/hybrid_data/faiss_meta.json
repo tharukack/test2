@@ -1460,8 +1460,8 @@
   {
     "id": "kb_company_q_about_88",
     "question": "How does HeartBug pair with the app?",
-    "short_answer": "The app guides you through Bluetooth pairing during setup. After that, it reconnects automatically when your phone is nearby with Bluetooth on.",
-    "long_answer": "During setup, the HeartBug app guides you through connecting your HeartBug device using Bluetooth. Once paired, the connection happens automatically whenever your phone is nearby and Bluetooth is turned on. If it is not working, you can try restarting your phone.",
+    "short_answer": "When the app is installed for the first time, it guides the user to allow the required permissions and complete login using a registered mobile number and OTP. After login, as long as internet and Bluetooth are turned on, the device pairs and connects automatically. No manual Bluetooth pairing is required.",
+    "long_answer": "",
     "aliases": [
       "pairing heartbug bluetooth",
       "connect device to app",
@@ -1471,6 +1471,8 @@
       "bluetooth",
       "app",
       "setup",
+      "login",
+      "permissions",
       "troubleshooting"
     ],
     "updated_at": "2025-12-01"
