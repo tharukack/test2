@@ -1,4 +1,5 @@
 import os
+from typing import Optional
 from dotenv import load_dotenv
 from urllib.parse import quote_plus
 
@@ -18,6 +19,8 @@ class Config:
 
     OPEN_AI_KEY = os.getenv("OPEN_AI_KEY", "")
     OPEN_AI_MODEL = os.getenv("OPEN_AI_MODEL", "")
+    OPEN_AI_MAX_CONCURRENT = int(os.getenv("OPEN_AI_MAX_CONCURRENT", "50"))
+    OPEN_AI_WEB_MAX_CONCURRENT = int(os.getenv("OPEN_AI_WEB_MAX_CONCURRENT", "10"))
 
     #KB_DIRS
     KB_DIR=os.getenv("KB_DIR", "")

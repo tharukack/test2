@@ -1,4 +1,5 @@
 # app/services/llm_service.py
+import asyncio
 import httpx
 import json
 import logging
@@ -82,6 +83,8 @@ class LLMService:
         self.model = model
         self.client = client
         self.timeout = timeout
+        self._chat_semaphore = asyncio.Semaphore(config.OPEN_AI_MAX_CONCURRENT)
+        self._web_search_semaphore = asyncio.Semaphore(config.OPEN_AI_WEB_MAX_CONCURRENT)
 
     # 1. Non-streaming call (cleaning)
 
@@ -108,11 +111,12 @@ class LLMService:
         )
 
         try:
-            response = await self.client.chat.completions.create(
-                model=self.model,
-                response_format=BUGSY_RESPONSE_FORMAT,
-                messages= messages
-            )
+            async with self._chat_semaphore:
+                response = await self.client.chat.completions.create(
+                    model=self.model,
+                    response_format=BUGSY_RESPONSE_FORMAT,
+                    messages= messages
+                )
 
             return OpenAICleanResponse(**json.loads(response.choices[0].message.content))
 
@@ -139,17 +143,18 @@ class LLMService:
             *chat_history
             ]
 
-        stream = await self.client.chat.completions.create(
-            model=self.model,
-            temperature=temperature,
-            messages=messages,
-            stream=True,
-        )
+        async with self._chat_semaphore:
+            stream = await self.client.chat.completions.create(
+                model=self.model,
+                temperature=temperature,
+                messages=messages,
+                stream=True,
+            )
 
-        async for event in stream:
-            delta = event.choices[0].delta
-            if delta and delta.content:
-                yield delta.content
+            async for event in stream:
+                delta = event.choices[0].delta
+                if delta and delta.content:
+                    yield delta.content
 
 
     async def stream_response_phrases(self, context: list,chat_history: list =[], temperature: float = 0.4, min_words: int = 10) -> AsyncGenerator[str, None]:
@@ -188,26 +193,27 @@ class LLMService:
 
         messages = chat_history_manager.get_history_for_responses_api(RESPONSE_PROMPT_WEB_SEARCH,chat_history)
         
-        response = await self.client.responses.create(
-            model=self.model,
-            temperature= temperature,
-            input=messages,
-            include=["web_search_call.action.sources"],
-            max_output_tokens=2048,
-            text= BUGSY_RESPONSE_FORMAT_WEB,
-            tools=[
-                    {
-                        "type": "web_search",
-                        "user_location": {
-                            "type": "approximate",
-                            "country": "AU",
-                            "region": "NSW",
-                            "city": "Sydney"
+        async with self._web_search_semaphore:
+            response = await self.client.responses.create(
+                model=self.model,
+                temperature= temperature,
+                input=messages,
+                include=["web_search_call.action.sources"],
+                max_output_tokens=2048,
+                text= BUGSY_RESPONSE_FORMAT_WEB,
+                tools=[
+                        {
+                            "type": "web_search",
+                            "user_location": {
+                                "type": "approximate",
+                                "country": "AU",
+                                "region": "NSW",
+                                "city": "Sydney"
+                            },
+                            "search_context_size": "medium"
                         },
-                        "search_context_size": "medium"
-                    }
-                ],
-        )
+                    ],
+            )
 
         search_results = parse_llm_json(response.output_text)
         logger.info(f"WEB SEARCH: {search_results}")
@@ -230,17 +236,17 @@ class LLMService:
         ]
 
         try:
-            resp = await self.client.chat.completions.create(
-                model=self.model,
-                response_format=AGREEMENT_RESPONSE_FORMAT,
-                messages=messages,
-            )
+            async with self._chat_semaphore:
+                resp = await self.client.chat.completions.create(
+                    model=self.model,
+                    response_format=AGREEMENT_RESPONSE_FORMAT,
+                    messages=messages,
+                )
 
             return OpenAIAgreementDecision(**json.loads(resp.choices[0].message.content))
 
         except Exception as e:
             logger.exception(f"Agreement classification failed: {e}")
             return None
-
 
 
