@@ -62,3 +62,8 @@ docker-compose up --build
 
 ## PG admin settings
 - PG admin host: db
+
+
+wscat -c wss://bugsy.staging.heartbug.com.au/ws
+
+docker compose -f docker-compose-gpu.yml up

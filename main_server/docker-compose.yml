@@ -18,6 +18,13 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7
+    networks: [bugsy_net]
+    container_name: bugsy_app_redis
+    ports:
+      - "${APP_REDIS_PORT_LOCAL:-6379}:6379"
+
   app:
     build:
       context: .
@@ -27,12 +34,16 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_started
     env_file:
       - .env                # reuse your existing env vars
     environment:
       # Override host/port so it works *inside* the compose network
       DB_HOST: db
       DB_PORT: 5432
+      APP_REDIS_HOST: redis
+      APP_REDIS_PORT: 6379
 
       # If you use a single DATABASE_URL or DATABASE_ADMIN_URL, you can also override them like:
       # DATABASE_URL: postgresql://${DB_USER:-heartbug_user}:${DB_PASSWORD:-1234}@db:5432/${DB_NAME:-heartbug}

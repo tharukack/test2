@@ -1,6 +1,6 @@
 from app.services.session.bugsy_session import BugsySession
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-from typing import Optional
+from typing import Optional, Callable, Awaitable
 import time
 import asyncio
 import time
@@ -16,6 +16,10 @@ class SessionManager:
         # key could be device_id or patient_id depending on your design
         self._sessions: dict[str, BugsySession] = {}
         self._sockets: dict[str, WebSocket] = {}
+        self._drop_hook: Optional[Callable[[str], Awaitable[None]]] = None
+
+    def set_drop_hook(self, hook: Callable[[str], Awaitable[None]]):
+        self._drop_hook = hook
 
     async def cleanup_loop(self):
         while True:
@@ -42,10 +46,13 @@ class SessionManager:
     def get_session(self, patient_id: str) -> Optional[BugsySession]:
         return self._sessions.get(patient_id)
 
-    def unregister(self, patient_id: Optional[str]):
+    async def unregister(self, patient_id: Optional[str]):
         if not patient_id:
             return
         self._sockets.pop(patient_id, None)
+        self._sessions.pop(patient_id, None)
+        if self._drop_hook:
+            await self._drop_hook(patient_id)
         # Optionally: keep the session or delete it
         # self._sessions.pop(device_id, None)
 
@@ -57,6 +64,8 @@ class SessionManager:
     async def force_close(self, patient_id: str):
         ws = self._sockets.pop(patient_id, None)
         self._sessions.pop(patient_id, None)
+        if self._drop_hook:
+            await self._drop_hook(patient_id)
         logger.debug(f"Session timeout for id: {patient_id}")
 
         if ws:

@@ -1,8 +1,9 @@
 from fastapi import FastAPI
-from app.api.websocket_handler import router as ws_router
+from app.api.websocket_handler import router as ws_router, session_manager, chat_history
 import uvicorn
 from app.core.logging_config import setup_logging
 import logging
+import asyncio
 
 from contextlib import asynccontextmanager
 from app.db.create_db import create_database_if_missing
@@ -21,10 +22,14 @@ async def lifespan(app: FastAPI):
     await init_pool()
     await init_tables()
     await initRedis(app)
+    chat_history.set_client(app.state.app_redis)
+    app.state.session_cleanup_task = asyncio.create_task(session_manager.cleanup_loop())
 
     yield  # app runs here
 
     # ---- shutdown ----
+    app.state.session_cleanup_task.cancel()
+
     try:
         p = await get_pool()
     except RuntimeError:

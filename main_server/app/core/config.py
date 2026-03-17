@@ -31,8 +31,10 @@ class Config:
 
     #Transcription Worker
 
-    REDIS_HOST=os.getenv("REDIS_HOST", "redis")
-    REDIS_PORT=int(os.getenv("REDIS_PORT", "6379"))
+    ASR_REDIS_HOST=os.getenv("ASR_REDIS_HOST", os.getenv("REDIS_HOST", "redis"))
+    ASR_REDIS_PORT=int(os.getenv("ASR_REDIS_PORT", os.getenv("REDIS_PORT", "6379")))
+    APP_REDIS_HOST=os.getenv("APP_REDIS_HOST", "redis")
+    APP_REDIS_PORT=int(os.getenv("APP_REDIS_PORT", "6379"))
     ASR_INPUT_STREAM_KEY=os.getenv("ASR_INPUT_STREAM_KEY", "asr:input")
     ASR_OUTPUT_STREAM_KEY=os.getenv("ASR_OUTPUT_STREAM_KEY", "asr:output")
 

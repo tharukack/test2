@@ -41,9 +41,7 @@ logger_db = QueryLoggerService()
 query_manager = QueryManager()
 config = Config()
 keywordCorrector = KeywordCorrector( max_k_safe=1, max_k_agg=2)
-
-#session cleanup
-asyncio.create_task(session_manager.cleanup_loop())
+session_manager.set_drop_hook(chat_history.drop)
 
 
 @router.websocket("/ws")
@@ -51,6 +49,7 @@ async def websocket_endpoint(ws: WebSocket):
     await ws.accept()
 
     pending_audio_meta = None
+    session: BugsySession | None = None
 
 
     welcome_message = WSResponse(
@@ -96,10 +95,10 @@ async def websocket_endpoint(ws: WebSocket):
                 match msg.type:
                     case MessageType.PROCESS_QUERY:
                         if session.isPreviousRespSpoken:
-                            chat_history.add_to_history_from_temp(session.patientId)
+                            await chat_history.add_to_history_from_temp(session.patientId)
 
                         session.isPreviousRespSpoken = False
-                        chat_history.clear_temp_history(session.patientId)
+                        await chat_history.clear_temp_history(session.patientId)
 
                         transcription = msg.data.transcription
                         
@@ -211,8 +210,11 @@ async def websocket_endpoint(ws: WebSocket):
                 logger.warning(f"⚠️ Unknown websocket payload: {message}")
 
     except WebSocketDisconnect:
-        session_manager.unregister(session.patientId)
-        print(f"Device disconnected: {session.patientId}")
+        logger.info("WebSocketDisconnect raised for patient: %s", session.patientId if session else None)
+    finally:
+        if session is not None:
+            await session_manager.unregister(session.patientId)
+            print(f"Device disconnected: {session.patientId}")
 
 
 async def await_final_and_process(ws: WebSocket, session: BugsySession, msg: WSMessage):
@@ -266,10 +268,10 @@ async def await_final_and_process(ws: WebSocket, session: BugsySession, msg: WSM
 
 async def handle_process_query_submit(msg, ws, session, transcription: str = None):
     if session.isPreviousRespSpoken:
-        chat_history.add_to_history_from_temp(session.patientId)
+        await chat_history.add_to_history_from_temp(session.patientId)
 
     session.isPreviousRespSpoken = False
-    chat_history.clear_temp_history(session.patientId)
+    await chat_history.clear_temp_history(session.patientId)
 
     # transcription = transcription or msg.data.transcription
 
@@ -299,7 +301,7 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
         await ws.send_json(response_msg.model_dump())
 
         ### History update 2:
-        chat_history.add_assistant_message_temp(session.patientId,f"I started manual recording for you.")
+        await chat_history.add_assistant_message_temp(session.patientId,f"I started manual recording for you.")
         return
     
     async def startStickerOrder():
@@ -311,7 +313,7 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
         await ws.send_json(response_msg.model_dump())
 
         ### History update 2:
-        chat_history.add_assistant_message_temp(session.patientId,f"I started sticker order flow!")
+        await chat_history.add_assistant_message_temp(session.patientId,f"I started sticker order flow!")
         return
     
     async def startShowHeart():
@@ -323,7 +325,7 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
         await ws.send_json(response_msg.model_dump())
 
         ### History update 2:
-        chat_history.add_assistant_message_temp(session.patientId,f"I started showing heart trace on screen.")
+        await chat_history.add_assistant_message_temp(session.patientId,f"I started showing heart trace on screen.")
         return
     
     async def processEndTalk():
@@ -334,7 +336,7 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
         await ws.send_json(response_msg.model_dump())
 
         ### History update 2:
-        chat_history.add_assistant_message_temp(session.patientId,f"I stopped talking.")
+        await chat_history.add_assistant_message_temp(session.patientId,f"I stopped talking.")
         return
     
 
@@ -345,10 +347,10 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
         raw_query=transcription,
         )
 
-    llmCleanResponse: OpenAICleanResponse = await llm.clean_transcription(raw_text=transcription, chat_history= chat_history.get_history(session.patientId))
+    llmCleanResponse: OpenAICleanResponse = await llm.clean_transcription(raw_text=transcription, chat_history=await chat_history.get_history(session.patientId))
     
     ### History update 1: user query
-    chat_history.add_user_message_temp(session.patientId, transcription)
+    await chat_history.add_user_message_temp(session.patientId, transcription)
     logger.info(llmCleanResponse)
 
     ## DB update 2
@@ -383,7 +385,7 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
                     await ws.send_json(WSResponseStreamFinal(requestId= msg.requestId).model_dump())
 
                     ### History update 2:
-                    chat_history.add_assistant_message_temp(session.patientId,llmCleanResponse.calming_response)
+                    await chat_history.add_assistant_message_temp(session.patientId,llmCleanResponse.calming_response)
                     return
                 
             case MainIntentGroup.COMMAND_INTENT:
@@ -405,7 +407,7 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
                     case CommandIntent.BUGSY_CONTROL_CMD:
                         match mainClassification.subcategory:
                             case BugsyControlCmdSub.REPEAT_TALK:
-                                lastMessage =chat_history.get_last_assistant_message(session.patientId)
+                                lastMessage = await chat_history.get_last_assistant_message(session.patientId)
                                 response_msg = WSResponseStream(
                                     requestId=msg.requestId,
                                     data=StreamData(
@@ -417,7 +419,7 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
                                 await ws.send_json(WSResponseStreamFinal(requestId= msg.requestId).model_dump())
 
                                 ### History update 2:
-                                chat_history.add_assistant_message_temp(session.patientId,lastMessage)
+                                await chat_history.add_assistant_message_temp(session.patientId,lastMessage)
                                 return
 
                             case BugsyControlCmdSub.REPEAT_MANUAL_RECORDING:
@@ -458,7 +460,7 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
                         await ws.send_json(WSResponseStreamFinal(requestId= msg.requestId).model_dump())
 
                         ### History update 2:
-                        chat_history.add_assistant_message_temp(session.patientId,questionCommandResp)
+                        await chat_history.add_assistant_message_temp(session.patientId,questionCommandResp)
                         return
 
     # checking the connectivity data
@@ -497,7 +499,7 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
         await ws.send_json(WSResponseStreamFinal(requestId= msg.requestId).model_dump())
 
         ### History update 2:
-        chat_history.add_assistant_message_temp(session.patientId,resp)
+        await chat_history.add_assistant_message_temp(session.patientId,resp)
         return
                         
     
@@ -521,7 +523,7 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
         await ws.send_json(WSResponseStreamFinal(requestId= msg.requestId).model_dump())
 
         ### History update 2:
-        chat_history.add_assistant_message_temp(session.patientId,llmCleanResponse.small_talk_response)
+        await chat_history.add_assistant_message_temp(session.patientId,llmCleanResponse.small_talk_response)
         return
 
     ### Anythig not under priority list or small talk
@@ -582,9 +584,9 @@ async def handleGeneralIntent(
     if(check_need_to_search_web(llmOutput)):
         logger.info("🌏 General Web Search Path")
         webFiller = random.choice(WEB_SEARCH_FILLER_LONG)
-        chat_history.add_assistant_message_temp(device_id=session.patientId, message=webFiller)
+        await chat_history.add_assistant_message_temp(device_id=session.patientId, message=webFiller)
 
-        previousChat = chat_history.get_history(session.patientId)+ chat_history.get_history_temp(session.patientId)
+        previousChat = await chat_history.get_history(session.patientId) + await chat_history.get_history_temp(session.patientId)
 
         #send filler until search
         response_msg = WSResponse(
@@ -610,7 +612,7 @@ async def handleGeneralIntent(
             await ws.send_json(response_msg.model_dump())
     else:
         logger.info("📂 General NON-Web Search Path")
-        previousChat = chat_history.get_history(session.patientId)+ chat_history.get_history_temp(session.patientId)
+        previousChat = await chat_history.get_history(session.patientId) + await chat_history.get_history_temp(session.patientId)
         context = build_additional_context(classifications= llmOutput.classification, session=session)
 
         context.extend(kbContext)
@@ -631,7 +633,7 @@ async def handleGeneralIntent(
             requestId= requestId).model_dump())
 
     ### History update 2:
-    chat_history.add_assistant_message_temp(session.patientId, llmResponse)
+    await chat_history.add_assistant_message_temp(session.patientId, llmResponse)
 
     ## DB update 3
     await logger_db.finish_turn(
@@ -639,4 +641,3 @@ async def handleGeneralIntent(
         llm_response=llmResponse,
     )
     return
-

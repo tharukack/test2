@@ -11,15 +11,23 @@ from app.services.transcription.asr_redis_client import AsrRedisClient
 config = Config()
 
 async def initRedis(app: FastAPI):
-
-    app.state.redis = redis.Redis(host=config.REDIS_HOST, port=config.REDIS_PORT, decode_responses=True)
+    app.state.asr_redis = redis.Redis(
+        host=config.ASR_REDIS_HOST,
+        port=config.ASR_REDIS_PORT,
+        decode_responses=True,
+    )
+    app.state.app_redis = redis.Redis(
+        host=config.APP_REDIS_HOST,
+        port=config.APP_REDIS_PORT,
+        decode_responses=True,
+    )
 
     ## Set registory
     app.state.asr_registry = UtteranceRegistry(ttl_s=600)
 
     ## Set Output listner
     app.state.asr_listener = AsrOutListener(
-        r=app.state.redis,
+        r=app.state.asr_redis,
         out_stream=config.ASR_OUTPUT_STREAM_KEY,   # e.g. "asr:out"
         registry=app.state.asr_registry,
         block_ms=config.ASR_READ_BLOCK_MS
@@ -29,7 +37,7 @@ async def initRedis(app: FastAPI):
 
     ## Set redis client
     app.state.asr_client = AsrRedisClient(
-        redis_client=app.state.redis,
+        redis_client=app.state.asr_redis,
         in_stream=config.ASR_INPUT_STREAM_KEY,
     )
 
@@ -37,7 +45,7 @@ async def initRedis(app: FastAPI):
 async def closeRedis(app: FastAPI):
     await app.state.asr_listener.stop()
     app.state.cleanup_task.cancel()
-    await app.state.redis.close()
-
+    await app.state.asr_redis.close()
+    await app.state.app_redis.close()
 
 
