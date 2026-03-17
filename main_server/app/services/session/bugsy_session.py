@@ -1,24 +1,61 @@
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Any, Optional, List
 import time
-from typing import List
 from app.models.message_model import *
+from app.types.output_llm_type import OpenAICleanResponse
 
 @dataclass
 class BugsySession:
     patientId: str
-    currentTranscription: str =""
+    currentTranscription: str = ""
     isPreviousRespSpoken: bool = False
-    isCalmingRespSopken:bool = False
-    patientInfo:PatientInfo = None
+    isCalmingRespSopken: bool = False
+    patientInfo: Optional[PatientInfo] = None
     connectivityData: ConnectivityData = None
     symptomList: List[str] = field(default_factory=list)
     lastActive: float = field(default_factory=time.time)
-    # Update only if in these paths
-    # -Check connectivity data
-    lastTranscription = None
-    lastRequestId = None
-    lastLlmOutput=None
-    lastNormPairs=None
-    lastTurnId=None
-    
+    lastTranscription: Optional[str] = None
+    lastRequestId: Optional[str] = None
+    lastLlmOutput: Optional[OpenAICleanResponse] = None
+    lastNormPairs: Optional[List[tuple[Any, str]]] = None
+    lastTurnId: Optional[Any] = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "patientId": self.patientId,
+            "currentTranscription": self.currentTranscription,
+            "isPreviousRespSpoken": self.isPreviousRespSpoken,
+            "isCalmingRespSopken": self.isCalmingRespSopken,
+            "patientInfo": self.patientInfo.model_dump() if self.patientInfo is not None else None,
+            "connectivityData": self.connectivityData.model_dump() if self.connectivityData is not None else None,
+            "symptomList": self.symptomList,
+            "lastActive": self.lastActive,
+            "lastTranscription": self.lastTranscription,
+            "lastRequestId": self.lastRequestId,
+            "lastLlmOutput": self.lastLlmOutput.model_dump() if self.lastLlmOutput is not None else None,
+            "lastNormPairs": [list(pair) for pair in self.lastNormPairs] if self.lastNormPairs is not None else None,
+            "lastTurnId": self.lastTurnId,
+        }
+
+    @classmethod
+    def from_dict(cls, payload: dict[str, Any]) -> "BugsySession":
+        patient_info = payload.get("patientInfo")
+        connectivity_data = payload.get("connectivityData")
+        last_llm_output = payload.get("lastLlmOutput")
+        last_norm_pairs = payload.get("lastNormPairs")
+
+        return cls(
+            patientId=payload["patientId"],
+            currentTranscription=payload.get("currentTranscription", ""),
+            isPreviousRespSpoken=payload.get("isPreviousRespSpoken", False),
+            isCalmingRespSopken=payload.get("isCalmingRespSopken", False),
+            patientInfo=PatientInfo(**patient_info) if patient_info is not None else None,
+            connectivityData=ConnectivityData(**connectivity_data) if connectivity_data is not None else None,
+            symptomList=payload.get("symptomList", []),
+            lastActive=payload.get("lastActive", time.time()),
+            lastTranscription=payload.get("lastTranscription"),
+            lastRequestId=payload.get("lastRequestId"),
+            lastLlmOutput=OpenAICleanResponse(**last_llm_output) if last_llm_output is not None else None,
+            lastNormPairs=[tuple(pair) for pair in last_norm_pairs] if last_norm_pairs is not None else None,
+            lastTurnId=payload.get("lastTurnId"),
+        )

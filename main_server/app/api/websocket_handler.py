@@ -85,7 +85,7 @@ async def websocket_endpoint(ws: WebSocket):
                     logger.exception(e)
                     continue
 
-                session = session_manager.register(
+                session = await session_manager.register(
                     patient_id=msg.patientId,
                     ws=ws,
                 )
@@ -99,6 +99,7 @@ async def websocket_endpoint(ws: WebSocket):
 
                         session.isPreviousRespSpoken = False
                         await chat_history.clear_temp_history(session.patientId)
+                        await session_manager.save_session(session)
 
                         transcription = msg.data.transcription
                         
@@ -137,10 +138,12 @@ async def websocket_endpoint(ws: WebSocket):
 
                         if session.symptomList:
                             session.isCalmingRespSopken = True
+                        await session_manager.save_session(session)
 
                     case MessageType.ACK_BUGSY_STOPPED:
                         logger.info("Bugsy Stopped")
                         session.currentTranscription = ""
+                        await session_manager.save_session(session)
 
                     case MessageType.PROCESS_PATIENT_INFO:
                         today_date = date.today()
@@ -151,9 +154,11 @@ async def websocket_endpoint(ws: WebSocket):
                             
 
                         session.patientInfo = msg.data
+                        await session_manager.save_session(session)
 
                     case MessageType.PROCESS_CONNECTIVITY_DATA:
                         session.connectivityData = msg.data
+                        await session_manager.save_session(session)
 
                         await handleGeneralIntent(
                             requestId= msg.requestId, ws=ws, 
@@ -188,7 +193,7 @@ async def websocket_endpoint(ws: WebSocket):
                 msg = pending_audio_meta
                 pending_audio_meta = None  # consume it
 
-                session = session_manager.register(patient_id=msg.patientId, ws=ws)
+                session = await session_manager.register(patient_id=msg.patientId, ws=ws)
 
                 await ws.app.state.asr_client.push_chunk(
                     session_id=session.patientId,
@@ -259,6 +264,7 @@ async def await_final_and_process(ws: WebSocket, session: BugsySession, msg: WSM
         logger.info(f"✅ Corrected ASR: {full_text}")
 
         session.currentTranscription += full_text + " "
+        await session_manager.save_session(session)
 
         # now run the same pipeline as PROCESS_QUERY
         await handle_process_query_submit(msg, ws, session, transcription=session.currentTranscription)
@@ -272,6 +278,7 @@ async def handle_process_query_submit(msg, ws, session, transcription: str = Non
 
     session.isPreviousRespSpoken = False
     await chat_history.clear_temp_history(session.patientId)
+    await session_manager.save_session(session)
 
     # transcription = transcription or msg.data.transcription
 
@@ -386,6 +393,7 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
 
                     ### History update 2:
                     await chat_history.add_assistant_message_temp(session.patientId,llmCleanResponse.calming_response)
+                    await session_manager.save_session(session)
                     return
                 
             case MainIntentGroup.COMMAND_INTENT:
@@ -482,6 +490,7 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
         session.lastTranscription = transcription
         session.lastNormPairs = norm_pairs
         session.lastTurnId = turn_id
+        await session_manager.save_session(session)
 
         return
 

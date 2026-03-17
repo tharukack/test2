@@ -23,6 +23,7 @@ async def lifespan(app: FastAPI):
     await init_tables()
     await initRedis(app)
     chat_history.set_client(app.state.app_redis)
+    session_manager.set_client(app.state.app_redis)
     app.state.session_cleanup_task = asyncio.create_task(session_manager.cleanup_loop())
 
     yield  # app runs here

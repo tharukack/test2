@@ -3,7 +3,7 @@ from typing import List, Dict, Any, Optional
 
 
 class ChatHistoryManager:
-    def __init__(self, max_history: int = 6, ttl_seconds: int = 1800):
+    def __init__(self, max_history: int = 12, ttl_seconds: int = 1800):
         self.max_history = max_history
         self.ttl_seconds = ttl_seconds
         self._redis = None
