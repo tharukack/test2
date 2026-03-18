@@ -12,7 +12,9 @@ from app.core.config import Config
 config = context.config
 
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # This module is also executed from app startup via alembic.command.upgrade().
+    # Keep Alembic from disabling the application's existing loggers.
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = None
 
