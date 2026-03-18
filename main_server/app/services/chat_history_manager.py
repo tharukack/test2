@@ -1,5 +1,8 @@
 import json
+import uuid
 from typing import List, Dict, Any, Optional
+
+from app.services.session.bugsy_session import BugsySession
 
 
 class ChatHistoryManager:
@@ -7,9 +10,13 @@ class ChatHistoryManager:
         self.max_history = max_history
         self.ttl_seconds = ttl_seconds
         self._redis = None
+        self._logger = None
 
     def set_client(self, redis_client):
         self._redis = redis_client
+
+    def set_message_logger(self, logger):
+        self._logger = logger
 
     def _ensure_client(self):
         if self._redis is None:
@@ -21,34 +28,69 @@ class ChatHistoryManager:
     def _temp_key(self, device_id: str) -> str:
         return f"bugsy:history_temp:{device_id}"
 
-    async def add_user_message_temp(self, device_id: str, message: str):
-        await self._append_message(self._temp_key(device_id), "user", message)
+    async def add_user_message_temp(self, session: BugsySession, message: str, turn_id: Optional[uuid.UUID] = None):
+        await self._append_message(session, "user", message, turn_id=turn_id)
 
-    async def add_assistant_message_temp(self, device_id: str, message: str):
-        await self._append_message(self._temp_key(device_id), "assistant", message)
+    async def add_assistant_message_temp(
+        self,
+        session: BugsySession,
+        message: str,
+        turn_id: Optional[uuid.UUID] = None,
+        synced_with_hb: bool = False,
+    ):
+        await self._append_message(session, "assistant", message, turn_id=turn_id, synced_with_hb=synced_with_hb)
 
-    async def _append_message(self, key: str, role: str, message: str):
+    async def _append_message(
+        self,
+        session: BugsySession,
+        role: str,
+        message: str,
+        turn_id: Optional[uuid.UUID] = None,
+        synced_with_hb: bool = False,
+    ):
         self._ensure_client()
+        key = self._temp_key(session.patientId)
         payload = json.dumps({
+            "session_id": session.sessionId,
+            "turn_id": str(turn_id) if turn_id is not None else None,
             "role": role,
             "content": message,
+            "synced_with_hb": synced_with_hb,
         })
         await self._redis.rpush(key, payload)
         await self._redis.expire(key, self.ttl_seconds)
 
-    async def add_to_history_from_temp(self, device_id: str):
+    async def add_to_history_from_temp(self, session: BugsySession):
         self._ensure_client()
-        temp_key = self._temp_key(device_id)
-        history_key = self._history_key(device_id)
+        temp_key = self._temp_key(session.patientId)
+        history_key = self._history_key(session.patientId)
 
-        messages = await self._redis.lrange(temp_key, 0, -1)
-        if not messages:
+        payloads = await self._redis.lrange(temp_key, 0, -1)
+        if not payloads:
             return
 
-        await self._redis.rpush(history_key, *messages)
+        await self._redis.rpush(history_key, *payloads)
         await self._redis.ltrim(history_key, -self.max_history, -1)
         await self._redis.expire(history_key, self.ttl_seconds)
         await self._redis.delete(temp_key)
+
+        if self._logger is None:
+            return
+
+        messages = [json.loads(item) for item in payloads]
+        for item in messages:
+            session_id = item.get("session_id") or session.sessionId
+            if session_id is None:
+                continue
+            turn_id = item.get("turn_id")
+            await self._logger.add_message(
+                session_id=uuid.UUID(session_id),
+                turn_id=uuid.UUID(turn_id) if turn_id else None,
+                patient_id=session.patientId,
+                role=item["role"],
+                text=item["content"],
+                synced_with_hb=item.get("synced_with_hb", False),
+            )
 
     async def get_history(self, device_id: str) -> List[Dict[str, str]]:
         return await self._load_messages(self._history_key(device_id))

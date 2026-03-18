@@ -8,6 +8,7 @@ from app.types.output_llm_type import OpenAICleanResponse
 @dataclass
 class BugsySession:
     patientId: str
+    sessionId: Optional[str] = None
     currentTranscription: str = ""
     isPreviousRespSpoken: bool = False
     isCalmingRespSopken: bool = False
@@ -24,6 +25,7 @@ class BugsySession:
     def to_dict(self) -> dict[str, Any]:
         return {
             "patientId": self.patientId,
+            "sessionId": self.sessionId,
             "currentTranscription": self.currentTranscription,
             "isPreviousRespSpoken": self.isPreviousRespSpoken,
             "isCalmingRespSopken": self.isCalmingRespSopken,
@@ -55,6 +57,7 @@ class BugsySession:
 
         return cls(
             patientId=payload["patientId"],
+            sessionId=payload.get("sessionId"),
             currentTranscription=payload.get("currentTranscription", ""),
             isPreviousRespSpoken=payload.get("isPreviousRespSpoken", False),
             isCalmingRespSopken=payload.get("isCalmingRespSopken", False),

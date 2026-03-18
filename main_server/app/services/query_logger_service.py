@@ -22,9 +22,60 @@ class QueryLoggerService:
             return {k: self.to_jsonable(v) for k, v in obj.items()}
         return obj
 
-    # STEP 1: insert raw query
+    async def start_session(
+        self,
+        session_id: uuid.UUID,
+        patient_id: str,
+        device_id: Optional[str] = None,
+        status: str = "active",
+    ):
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await conn.execute("""
+                INSERT INTO conversation_sessions(
+                    session_id, patient_id, device_id, status
+                )
+                VALUES ($1,$2,$3,$4)
+                ON CONFLICT (session_id) DO NOTHING
+            """, session_id, patient_id, device_id, status)
+
+    async def finish_session(
+        self,
+        session_id: uuid.UUID,
+        status: str = "ended",
+    ):
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await conn.execute("""
+                UPDATE conversation_sessions
+                SET status=$2,
+                    ended_at=NOW()
+                WHERE session_id=$1
+            """, session_id, status)
+
+    async def add_message(
+        self,
+        session_id: uuid.UUID,
+        patient_id: str,
+        role: str,
+        text: str,
+        turn_id: Optional[uuid.UUID] = None,
+        synced_with_hb: bool = False,
+    ) -> uuid.UUID:
+        message_id = uuid.uuid4()
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await conn.execute("""
+                INSERT INTO conversation_messages(
+                    message_id, session_id, turn_id, patient_id, role, text, synced_with_hb
+                )
+                VALUES ($1,$2,$3,$4,$5,$6,$7)
+            """, message_id, session_id, turn_id, patient_id, role, text, synced_with_hb)
+        return message_id
+
     async def start_turn(
         self,
+        session_id: uuid.UUID,
         request_id: str,
         patient_id: str,
         raw_query: str,
@@ -34,10 +85,10 @@ class QueryLoggerService:
         async with pool.acquire() as conn:
             await conn.execute("""
                 INSERT INTO conversation_turns(
-                    turn_id, request_id, patient_id, raw_query
+                    turn_id, session_id, request_id, patient_id, raw_query
                 )
-                VALUES ($1,$2,$3,$4)
-            """, turn_id, request_id, patient_id, raw_query)
+                VALUES ($1,$2,$3,$4,$5)
+            """, turn_id, session_id, request_id, patient_id, raw_query)
         return turn_id
 
     # STEP 2: after LLM clean step
@@ -53,13 +104,12 @@ class QueryLoggerService:
         classification: Optional[List[Dict]] = None
     ) -> List[Tuple[uuid.UUID, str]]:
         """
-        Updates conversation_turns and inserts normalized_queries rows.
-        Returns list of (norm_id, norm_text)
+        Updates conversation_turn metadata.
+        Returns synthetic list of (norm_id, norm_text) for in-memory correlation.
         """
         pool = await get_pool()
 
         async with pool.acquire() as conn:
-            # update main turn
             await conn.execute("""
                 UPDATE conversation_turns
                 SET cleaned_queries=$2::jsonb,
@@ -82,54 +132,27 @@ class QueryLoggerService:
             needs_web_search
             )
 
-            norm_pairs: List[Tuple[uuid.UUID, str]] = []
-            for norm_text in normalized_list:
-                norm_id = uuid.uuid4()
-                norm_pairs.append((norm_id, norm_text))
-                await conn.execute("""
-                    INSERT INTO normalized_queries(norm_id, turn_id, norm_text)
-                    VALUES ($1,$2,$3)
-                """, norm_id, turn_id, norm_text)
-
+        norm_pairs: List[Tuple[uuid.UUID, str]] = [
+            (uuid.uuid4(), norm_text)
+            for norm_text in normalized_list
+        ]
         return norm_pairs
 
-    # STEP 3: after each hybrid KB search
-    async def save_kb_search_run(
-        self,
-        turn_id: uuid.UUID,
-        norm_id: uuid.UUID,
-        query_text: str,
-        results_ids: List[str],
-        results_questions: List[str],
-        results_scores: List[str],
-    ) -> uuid.UUID:
-        """
-        results should already be top-3 (or whatever you want),
-        and each item like:
-        {"id","question","score","short_answer","tags"}
-        """
-        search_id = uuid.uuid4()
-        pool = await get_pool()
-
-        async with pool.acquire() as conn:
-            await conn.execute("""
-                INSERT INTO kb_search_runs(search_id, turn_id, norm_id, query_text, results_ids, results_questions, results_scores)
-                VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb)
-            """, search_id, turn_id, norm_id, query_text,results_ids, results_questions, results_scores)
-
-        return search_id
-
-    # STEP 4: end of turn
     async def finish_turn(
         self,
         turn_id: uuid.UUID,
         llm_response: str,
+        kb_item_ids: Optional[List[str]] = None,
+        status: str = "completed",
     ):
         pool = await get_pool()
         async with pool.acquire() as conn:
             await conn.execute("""
                 UPDATE conversation_turns
-                SET llm_response=$2,
-                    updated_at=NOW()
+                SET final_response_text=$2,
+                    kb_item_ids=$3::jsonb,
+                    status=$4,
+                    updated_at=NOW(),
+                    completed_at=NOW()
                 WHERE turn_id=$1
-            """, turn_id, llm_response)
+            """, turn_id, llm_response, self.to_jsonable(kb_item_ids), status)

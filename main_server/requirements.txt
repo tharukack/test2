@@ -6,6 +6,7 @@ pydantic
 python-dotenv
 colorlog
 asyncpg
+alembic
 psycopg2-binary
 numpy
 sentence-transformers
