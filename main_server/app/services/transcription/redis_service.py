@@ -4,11 +4,29 @@ from app.services.transcription.asr_runtime import UtteranceRegistry
 from app.services.transcription.asr_out_listener import AsrOutListener
 from fastapi import FastAPI
 import asyncio
-import base64
-import time
+import logging
 from app.services.transcription.asr_redis_client import AsrRedisClient
 
 config = Config()
+logger = logging.getLogger(__name__)
+
+REDIS_RETRY_DELAY_SECONDS = 5
+
+
+async def _wait_for_redis(client: redis.Redis, name: str):
+    while True:
+        try:
+            await client.ping()
+            logger.info("⚡️ %s Redis is ready", name)
+            return
+        except redis.RedisError as exc:
+            logger.warning(
+                "%s Redis is unavailable. Retrying in %s seconds. error=%s",
+                name,
+                REDIS_RETRY_DELAY_SECONDS,
+                exc,
+            )
+            await asyncio.sleep(REDIS_RETRY_DELAY_SECONDS)
 
 async def initRedis(app: FastAPI):
     app.state.asr_redis = redis.Redis(
@@ -21,6 +39,9 @@ async def initRedis(app: FastAPI):
         port=config.APP_REDIS_PORT,
         decode_responses=True,
     )
+
+    await _wait_for_redis(app.state.asr_redis, "ASR")
+    await _wait_for_redis(app.state.app_redis, "APP")
 
     ## Set registory
     app.state.asr_registry = UtteranceRegistry(ttl_s=600)
@@ -47,5 +68,3 @@ async def closeRedis(app: FastAPI):
     app.state.cleanup_task.cancel()
     await app.state.asr_redis.close()
     await app.state.app_redis.close()
-
-

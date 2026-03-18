@@ -1,5 +1,9 @@
 import asyncio
+import logging
 import redis.asyncio as redis
+
+logger = logging.getLogger(__name__)
+
 
 class AsrOutListener:
     """
@@ -27,11 +31,20 @@ class AsrOutListener:
 
     async def _run(self):
         while not self._stop.is_set():
-            resp = await self.r.xread(
-                {self.out_stream: self.last_id},
-                count=200,
-                block=self.block_ms
-            )
+            try:
+                resp = await self.r.xread(
+                    {self.out_stream: self.last_id},
+                    count=200,
+                    block=self.block_ms
+                )
+            except redis.RedisError as exc:
+                logger.warning(
+                    "ASR output listener lost Redis connection. Retrying in 5 seconds. error=%s",
+                    exc,
+                )
+                await asyncio.sleep(5)
+                continue
+
             if not resp:
                 continue
 
