@@ -1,6 +1,6 @@
 from app.services.session.bugsy_session import BugsySession
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-from typing import Optional, Callable, Awaitable
+from typing import Any, Optional, Callable, Awaitable
 import time
 import asyncio
 import time
@@ -51,25 +51,49 @@ class SessionManager:
         session = await self.get_session(patient_id)
         if session is None:
             session = BugsySession(patientId=patient_id)
-        session.lastActive = time.time()
-        await self.save_session(session)
+            await self.save_session(session)
+        else:
+            await self.update_fields(session.patientId, {})
         return session
 
     async def get_session(self, patient_id: str) -> Optional[BugsySession]:
         self._ensure_client()
-        raw = await self._redis.get(self._session_key(patient_id))
-        if raw is None:
+        raw = await self._redis.hgetall(self._session_key(patient_id))
+        if not raw:
             return None
-        return BugsySession.from_dict(json.loads(raw))
+        return BugsySession.from_redis_hash(raw)
 
     async def save_session(self, session: BugsySession):
         self._ensure_client()
         session.lastActive = time.time()
-        await self._redis.set(
-            self._session_key(session.patientId),
-            json.dumps(session.to_dict()),
-            ex=SESSION_TIMEOUT_SECONDS,
-        )
+        key = self._session_key(session.patientId)
+        payload = session.to_redis_hash()
+        if payload:
+            await self._redis.hset(key, mapping=payload)
+        await self._redis.expire(key, SESSION_TIMEOUT_SECONDS)
+
+    async def update_fields(self, patient_id: str, fields: dict[str, Any]):
+        self._ensure_client()
+        if not patient_id:
+            return
+
+        key = self._session_key(patient_id)
+        effective_fields = dict(fields)
+        effective_fields["lastActive"] = time.time()
+        mapping = {
+            field: json.dumps(value)
+            for field, value in effective_fields.items()
+            if value is not None
+        }
+
+        if mapping:
+            await self._redis.hset(key, mapping=mapping)
+
+        delete_fields = [field for field, value in effective_fields.items() if value is None]
+        if delete_fields:
+            await self._redis.hdel(key, *delete_fields)
+
+        await self._redis.expire(key, SESSION_TIMEOUT_SECONDS)
 
     async def delete_session(self, patient_id: str):
         self._ensure_client()

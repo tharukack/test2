@@ -99,7 +99,9 @@ async def websocket_endpoint(ws: WebSocket):
 
                         session.isPreviousRespSpoken = False
                         await chat_history.clear_temp_history(session.patientId)
-                        await session_manager.save_session(session)
+                        await session_manager.update_fields(session.patientId, {
+                            "isPreviousRespSpoken": session.isPreviousRespSpoken,
+                        })
 
                         transcription = msg.data.transcription
                         
@@ -138,12 +140,19 @@ async def websocket_endpoint(ws: WebSocket):
 
                         if session.symptomList:
                             session.isCalmingRespSopken = True
-                        await session_manager.save_session(session)
+                        await session_manager.update_fields(session.patientId, {
+                            "isPreviousRespSpoken": session.isPreviousRespSpoken,
+                            "currentTranscription": session.currentTranscription,
+                            "isCalmingRespSopken": session.isCalmingRespSopken,
+                            "symptomList": session.symptomList,
+                        })
 
                     case MessageType.ACK_BUGSY_STOPPED:
                         logger.info("Bugsy Stopped")
                         session.currentTranscription = ""
-                        await session_manager.save_session(session)
+                        await session_manager.update_fields(session.patientId, {
+                            "currentTranscription": session.currentTranscription,
+                        })
 
                     case MessageType.PROCESS_PATIENT_INFO:
                         today_date = date.today()
@@ -154,11 +163,15 @@ async def websocket_endpoint(ws: WebSocket):
                             
 
                         session.patientInfo = msg.data
-                        await session_manager.save_session(session)
+                        await session_manager.update_fields(session.patientId, {
+                            "patientInfo": session.patientInfo.model_dump(),
+                        })
 
                     case MessageType.PROCESS_CONNECTIVITY_DATA:
                         session.connectivityData = msg.data
-                        await session_manager.save_session(session)
+                        await session_manager.update_fields(session.patientId, {
+                            "connectivityData": session.connectivityData.model_dump(),
+                        })
 
                         await handleGeneralIntent(
                             requestId= msg.requestId, ws=ws, 
@@ -264,7 +277,9 @@ async def await_final_and_process(ws: WebSocket, session: BugsySession, msg: WSM
         logger.info(f"✅ Corrected ASR: {full_text}")
 
         session.currentTranscription += full_text + " "
-        await session_manager.save_session(session)
+        await session_manager.update_fields(session.patientId, {
+            "currentTranscription": session.currentTranscription,
+        })
 
         # now run the same pipeline as PROCESS_QUERY
         await handle_process_query_submit(msg, ws, session, transcription=session.currentTranscription)
@@ -278,7 +293,9 @@ async def handle_process_query_submit(msg, ws, session, transcription: str = Non
 
     session.isPreviousRespSpoken = False
     await chat_history.clear_temp_history(session.patientId)
-    await session_manager.save_session(session)
+    await session_manager.update_fields(session.patientId, {
+        "isPreviousRespSpoken": session.isPreviousRespSpoken,
+    })
 
     # transcription = transcription or msg.data.transcription
 
@@ -393,7 +410,9 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
 
                     ### History update 2:
                     await chat_history.add_assistant_message_temp(session.patientId,llmCleanResponse.calming_response)
-                    await session_manager.save_session(session)
+                    await session_manager.update_fields(session.patientId, {
+                        "symptomList": session.symptomList,
+                    })
                     return
                 
             case MainIntentGroup.COMMAND_INTENT:
@@ -490,7 +509,13 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
         session.lastTranscription = transcription
         session.lastNormPairs = norm_pairs
         session.lastTurnId = turn_id
-        await session_manager.save_session(session)
+        await session_manager.update_fields(session.patientId, {
+            "lastRequestId": session.lastRequestId,
+            "lastLlmOutput": session.lastLlmOutput.model_dump(),
+            "lastTranscription": session.lastTranscription,
+            "lastNormPairs": [list(pair) for pair in session.lastNormPairs],
+            "lastTurnId": session.lastTurnId,
+        })
 
         return
 

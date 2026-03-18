@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 from typing import Any, Optional, List
 import time
+import json
 from app.models.message_model import *
 from app.types.output_llm_type import OpenAICleanResponse
 
@@ -37,6 +38,14 @@ class BugsySession:
             "lastTurnId": self.lastTurnId,
         }
 
+    def to_redis_hash(self) -> dict[str, str]:
+        payload = self.to_dict()
+        return {
+            key: json.dumps(value)
+            for key, value in payload.items()
+            if value is not None
+        }
+
     @classmethod
     def from_dict(cls, payload: dict[str, Any]) -> "BugsySession":
         patient_info = payload.get("patientInfo")
@@ -59,3 +68,10 @@ class BugsySession:
             lastNormPairs=[tuple(pair) for pair in last_norm_pairs] if last_norm_pairs is not None else None,
             lastTurnId=payload.get("lastTurnId"),
         )
+
+    @classmethod
+    def from_redis_hash(cls, payload: dict[str, str]) -> "BugsySession":
+        return cls.from_dict({
+            key: json.loads(value)
+            for key, value in payload.items()
+        })
