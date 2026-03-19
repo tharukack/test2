@@ -98,6 +98,7 @@ async def websocket_endpoint(ws: WebSocket):
                     await logger_db.start_session(
                         session_id=uuid.UUID(session.sessionId),
                         patient_id=session.patientId,
+                        device_id=msg.deviceId,
                     )
 
                 logger.debug("WebSocket JSON message: %s", raw)
@@ -397,7 +398,13 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
         raw_query=transcription,
         )
 
-    llmCleanResponse: OpenAICleanResponse = await llm.clean_transcription(raw_text=transcription, chat_history=await chat_history.get_history(session.patientId))
+    ##trimming it because it is too long
+    transcription = " ".join(transcription.split()[-250:])
+    
+    llmCleanResponse: OpenAICleanResponse = await llm.clean_transcription(
+        raw_text=transcription,
+        chat_history=await chat_history.get_history(session.patientId),
+    )
     
     ### History update 1: user query
     await chat_history.add_user_message_temp(session, transcription, turn_id=turn_id)

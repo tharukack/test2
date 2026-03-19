@@ -11,7 +11,7 @@ async def init_pool():
     pool = await asyncpg.create_pool(
         dsn=config.db_url,
         min_size=1,
-        max_size=10,
+        max_size=20,
         init=init_connection
     )
     print("✅ DB pool initialized")

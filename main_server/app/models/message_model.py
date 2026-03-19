@@ -78,6 +78,7 @@ class WSMessage(BaseModel):
     type: MessageType = Field(..., description="process_query")
     requestId: Optional[str] = Field(...,description="uuid")
     patientId: Optional[str] = None
+    deviceId: Optional[str] = None
     timestamp: int = Field(default_factory=lambda: int(time.time() * 1000))
     data: Optional[
         Union[
