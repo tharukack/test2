@@ -22,6 +22,14 @@ class Config:
     OPEN_AI_MAX_CONCURRENT = int(os.getenv("OPEN_AI_MAX_CONCURRENT", "50"))
     OPEN_AI_WEB_MAX_CONCURRENT = int(os.getenv("OPEN_AI_WEB_MAX_CONCURRENT", "10"))
 
+    # Auth
+    AUTH_REFRESH_TOKEN_URL = os.getenv(
+        "AUTH_REFRESH_TOKEN_URL",
+        "https://api-qa.heartbug.com.au/api/v1/auth/refresh-token",
+    )
+    AUTH_TIMEOUT_S = float(os.getenv("AUTH_TIMEOUT_S", "10.0"))
+    AUTH_TEST_BYPASS_TOKEN = os.getenv("AUTH_TEST_BYPASS_TOKEN","")
+
     #KB_DIRS
     KB_DIR=os.getenv("KB_DIR", "")
     INDEX_DIR=os.getenv("INDEX_DIR", "")

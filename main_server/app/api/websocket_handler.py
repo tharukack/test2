@@ -16,6 +16,7 @@ from app.utils.intent_utils import *
 from app.services.query_logger_service import QueryLoggerService
 from app.utils.text_templates import SHORT_FILLER, WEB_SEARCH_FILLER_LONG
 from app.services.query_manager import QueryManager
+from app.services.auth_service import AuthService
 from app.core.config import Config
 from app.utils.keyword_corrector import KeywordCorrector
 from datetime import date
@@ -39,18 +40,40 @@ kb_service = KnowledgeBaseService()
 chat_history = ChatHistoryManager()
 logger_db = QueryLoggerService()
 query_manager = QueryManager()
+auth_service = AuthService()
 config = Config()
 keywordCorrector = KeywordCorrector( max_k_safe=1, max_k_agg=2)
 session_manager.set_drop_hook(chat_history.drop)
 chat_history.set_message_logger(logger_db)
 
 
+def _extract_bearer_token(authorization_header: str | None) -> str | None:
+    if not authorization_header:
+        return None
+
+    scheme, _, credentials = authorization_header.partition(" ")
+    if scheme.lower() != "bearer" or not credentials.strip():
+        return None
+
+    return credentials.strip()
+
+
 @router.websocket("/ws")
 async def websocket_endpoint(ws: WebSocket):
-    await ws.accept()
-
     pending_audio_meta = None
     session: BugsySession | None = None
+
+    access_token = _extract_bearer_token(ws.headers.get("authorization"))
+    if not access_token:
+        await ws.close(code=4401, reason="Missing or invalid Authorization header")
+        return
+
+    is_authenticated = await auth_service.validate_access_token(access_token)
+    if not is_authenticated:
+        await ws.close(code=4401, reason="Unauthorized")
+        return
+
+    await ws.accept()
 
 
     welcome_message = WSResponse(
@@ -241,10 +264,10 @@ async def websocket_endpoint(ws: WebSocket):
     except WebSocketDisconnect:
         logger.info("WebSocketDisconnect raised for patient: %s", session.patientId if session else None)
     finally:
-        if session is not None:
+        if session is not None and session_manager.is_current_socket(session.patientId, ws):
             if session.sessionId is not None:
                 await logger_db.finish_session(uuid.UUID(session.sessionId))
-            await session_manager.unregister(session.patientId)
+            await session_manager.unregister(session.patientId, ws)
             print(f"Device disconnected: {session.patientId}")
 
 
@@ -400,7 +423,7 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
 
     ##trimming it because it is too long
     transcription = " ".join(transcription.split()[-250:])
-    
+
     llmCleanResponse: OpenAICleanResponse = await llm.clean_transcription(
         raw_text=transcription,
         chat_history=await chat_history.get_history(session.patientId),
@@ -629,7 +652,7 @@ async def handleGeneralIntent(
             logger.debug("====== KB RESULTS END =====")
 
         kbContext.extend(answers)
-        kb_item_ids = seenId
+        kb_item_ids = sorted(seenId)
         
     
     llmResponse = ""

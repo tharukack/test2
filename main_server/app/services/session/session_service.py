@@ -1,9 +1,8 @@
 from app.services.session.bugsy_session import BugsySession
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import WebSocket
 from typing import Any, Optional, Callable, Awaitable
 import time
 import asyncio
-import time
 import logging
 import json
 
@@ -31,6 +30,11 @@ class SessionManager:
     def _session_key(self, patient_id: str) -> str:
         return f"bugsy:session:{patient_id}"
 
+    def is_current_socket(self, patient_id: Optional[str], ws: Optional[WebSocket]) -> bool:
+        if not patient_id or ws is None:
+            return False
+        return self._sockets.get(patient_id) is ws
+
     async def cleanup_loop(self):
         while True:
             now = time.time()
@@ -47,7 +51,15 @@ class SessionManager:
             await asyncio.sleep(60)  # check every minute
 
     async def register(self, patient_id: str, ws: WebSocket) -> BugsySession:
+        existing_ws = self._sockets.get(patient_id)
         self._sockets[patient_id] = ws
+
+        if existing_ws is not None and existing_ws is not ws:
+            try:
+                await existing_ws.close(code=1000, reason=f"Replaced by a newer connection for patient {patient_id}")
+            except Exception:
+                logger.debug("Failed to close replaced websocket for patient_id=%s", patient_id, exc_info=True)
+
         session = await self.get_session(patient_id)
         if session is None:
             session = BugsySession(patientId=patient_id)
@@ -99,8 +111,8 @@ class SessionManager:
         self._ensure_client()
         await self._redis.delete(self._session_key(patient_id))
 
-    async def unregister(self, patient_id: Optional[str]):
-        if not patient_id:
+    async def unregister(self, patient_id: Optional[str], ws: Optional[WebSocket] = None):
+        if not patient_id or not self.is_current_socket(patient_id, ws):
             return
         self._sockets.pop(patient_id, None)
         await self.delete_session(patient_id)
@@ -108,10 +120,7 @@ class SessionManager:
             await self._drop_hook(patient_id)
 
     async def force_close(self, patient_id: str):
-        ws = self._sockets.pop(patient_id, None)
-        await self.delete_session(patient_id)
-        if self._drop_hook:
-            await self._drop_hook(patient_id)
+        ws = self._sockets.get(patient_id)
         logger.debug(f"Session timeout for id: {patient_id}")
 
         if ws:
@@ -119,5 +128,9 @@ class SessionManager:
                 await ws.close(code=1000, reason=f"Timeout for patient {patient_id}")
             except Exception:
                 pass
+        else:
+            await self.delete_session(patient_id)
+            if self._drop_hook:
+                await self._drop_hook(patient_id)
 
     
