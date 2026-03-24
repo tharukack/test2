@@ -31,6 +31,20 @@ class ChatHistoryManager:
     async def add_user_message_temp(self, session: BugsySession, message: str, turn_id: Optional[uuid.UUID] = None):
         await self._append_message(session, "user", message, turn_id=turn_id)
 
+    async def add_user_message(
+        self,
+        session: BugsySession,
+        message: str,
+        turn_id: Optional[uuid.UUID] = None,
+    ):
+        await self._append_message(
+            session,
+            "user",
+            message,
+            turn_id=turn_id,
+            use_temp_history=False,
+        )
+
     async def add_assistant_message_temp(
         self,
         session: BugsySession,

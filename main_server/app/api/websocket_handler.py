@@ -290,6 +290,13 @@ async def await_final_and_process(ws: WebSocket, session: BugsySession, msg: WSM
         if msg.type == MessageType.PROCESS_AUDIO_AGREEMENT:
             llmAgreementResp: OpenAIAgreementDecision = await llm.classify_agreement(user_reply= full_text, assistant_question= msg.data.questionAsked)
 
+            assistant_question = msg.data.questionAsked.strip()
+            user_reply = full_text.strip()
+            if assistant_question:
+                await chat_history.add_assistant_message(session, assistant_question)
+            if user_reply:
+                await chat_history.add_user_message(session, user_reply)
+
             logger.debug(f"Agreement resp: {llmAgreementResp.decision}")
 
             response_msg = WSResponse(
@@ -375,8 +382,8 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
         await ws.send_json(response_msg.model_dump())
 
         ### History update 2:
-        await chat_history.add_assistant_message_temp(session, f"I started manual recording for you.", turn_id=turn_id)
-        await finalize_turn("I started manual recording for you.")
+        # await chat_history.add_assistant_message_temp(session, f"I started manual recording for you.", turn_id=turn_id)
+        await finalize_turn("Going to start manual reocording.")
         return
     
     async def startStickerOrder():
@@ -388,8 +395,8 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
         await ws.send_json(response_msg.model_dump())
 
         ### History update 2:
-        await chat_history.add_assistant_message_temp(session, f"I started sticker order flow!", turn_id=turn_id)
-        await finalize_turn("I started sticker order flow!")
+        # await chat_history.add_assistant_message_temp(session, f"I started sticker order flow!", turn_id=turn_id)
+        await finalize_turn("Going to start sticker order flow.")
         return
     
     async def startShowHeart():
@@ -401,8 +408,8 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
         await ws.send_json(response_msg.model_dump())
 
         ### History update 2:
-        await chat_history.add_assistant_message_temp(session, f"I started showing heart trace on screen.", turn_id=turn_id)
-        await finalize_turn("I started showing heart trace on screen.")
+        # await chat_history.add_assistant_message_temp(session, f"I started showing heart trace on screen.", turn_id=turn_id)
+        await finalize_turn("Going to show heart trace on screen.")
         return
     
     async def processEndTalk():
