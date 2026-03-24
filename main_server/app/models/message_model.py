@@ -14,7 +14,8 @@ class MessageType(str, Enum):
     ACK_BUGSY_STOPPED = "ack_state_stop_bugsy",
     PROCESS_AUDIO_AGREEMENT = "process_audio_agreement",
     PROCESS_PATIENT_INFO = "process_patient_info",
-    PROCESS_CONNECTIVITY_DATA = "process_connectivity_data"
+    PROCESS_CONNECTIVITY_DATA = "process_connectivity_data",
+    ADD_TO_HISTORY = "add_to_history"
     #Response
     STATUS = "status",
     REQUEST_PATIENT_INFO = "request_patient_info",
@@ -56,6 +57,9 @@ class AgreementData(BaseModel):
 class ConnectivityFiller(BaseModel):
     message:str
 
+class HistoryMessageData(BaseModel):
+    message: str
+
 class PatientInfo(BaseModel):
     firstName: Optional[str] = ""
     lastName: Optional[str] = ""
@@ -87,6 +91,7 @@ class WSMessage(BaseModel):
             AudioDataAgreement,
             PatientInfo,
             ConnectivityData,
+            HistoryMessageData,
             Dict[str, Any],   # fallback for untyped payloads
         ]
     ] = None

@@ -40,6 +40,22 @@ class ChatHistoryManager:
     ):
         await self._append_message(session, "assistant", message, turn_id=turn_id, synced_with_hb=synced_with_hb)
 
+    async def add_assistant_message(
+        self,
+        session: BugsySession,
+        message: str,
+        turn_id: Optional[uuid.UUID] = None,
+        synced_with_hb: bool = False,
+    ):
+        await self._append_message(
+            session,
+            "assistant",
+            message,
+            turn_id=turn_id,
+            synced_with_hb=synced_with_hb,
+            use_temp_history=False,
+        )
+
     async def _append_message(
         self,
         session: BugsySession,
@@ -47,9 +63,10 @@ class ChatHistoryManager:
         message: str,
         turn_id: Optional[uuid.UUID] = None,
         synced_with_hb: bool = False,
+        use_temp_history: bool = True,
     ):
         self._ensure_client()
-        key = self._temp_key(session.patientId)
+        key = self._temp_key(session.patientId) if use_temp_history else self._history_key(session.patientId)
         payload = json.dumps({
             "session_id": session.sessionId,
             "turn_id": str(turn_id) if turn_id is not None else None,
@@ -58,7 +75,19 @@ class ChatHistoryManager:
             "synced_with_hb": synced_with_hb,
         })
         await self._redis.rpush(key, payload)
+        if not use_temp_history:
+            await self._redis.ltrim(key, -self.max_history, -1)
         await self._redis.expire(key, self.ttl_seconds)
+
+        if not use_temp_history and self._logger is not None and session.sessionId is not None:
+            await self._logger.add_message(
+                session_id=uuid.UUID(session.sessionId),
+                turn_id=turn_id,
+                patient_id=session.patientId,
+                role=role,
+                text=message,
+                synced_with_hb=synced_with_hb,
+            )
 
     async def add_to_history_from_temp(self, session: BugsySession):
         self._ensure_client()

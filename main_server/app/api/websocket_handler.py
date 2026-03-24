@@ -217,7 +217,12 @@ async def websocket_endpoint(ws: WebSocket):
                             )
 
                         continue
-                        
+
+                    case MessageType.ADD_TO_HISTORY:
+                        assistant_message = msg.data.message
+                        logger.info(f"Received add to history: {assistant_message}")
+                    
+                        await chat_history.add_assistant_message(session, assistant_message, turn_id=uuid.uuid4())
 
                     case _:
                         # Handle unknown or error message types
