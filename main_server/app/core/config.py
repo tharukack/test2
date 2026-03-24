@@ -31,8 +31,8 @@ class Config:
     AUTH_TEST_BYPASS_TOKEN = os.getenv("AUTH_TEST_BYPASS_TOKEN","")
 
     #KB_DIRS
-    KB_DIR=os.getenv("KB_DIR", "")
-    INDEX_DIR=os.getenv("INDEX_DIR", "")
+    KB_DIR=os.getenv("KB_DIR", "knowledge_base/hybrid")
+    INDEX_DIR=os.getenv("INDEX_DIR", "knowledge_base/faiss_data")
 
 
     @property
