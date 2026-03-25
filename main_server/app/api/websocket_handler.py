@@ -286,6 +286,8 @@ async def websocket_endpoint(ws: WebSocket):
         logger.info("WebSocketDisconnect raised for patient: %s", session.patientId if session else None)
     finally:
         if session is not None and session_manager.is_current_socket(session.patientId, ws):
+            await chat_history.add_to_history_from_temp(session)
+            await chat_history.clear_temp_history(session.patientId)
             if session.sessionId is not None:
                 await logger_db.finish_session(uuid.UUID(session.sessionId))
             await session_manager.unregister(session.patientId, ws)
