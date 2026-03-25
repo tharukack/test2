@@ -219,10 +219,26 @@ async def websocket_endpoint(ws: WebSocket):
                         continue
 
                     case MessageType.ADD_TO_HISTORY:
-                        assistant_message = msg.data.message
+                        assistant_message = msg.data.message.strip()
                         logger.info(f"Received add to history: {assistant_message}")
-                    
-                        await chat_history.add_assistant_message(session, assistant_message, turn_id=uuid.uuid4())
+                        if not assistant_message:
+                            continue
+
+                        await chat_history.add_to_history_from_temp(session)
+                        await chat_history.clear_temp_history(session.patientId)
+
+                        turn_id = await logger_db.start_turn(
+                            session_id=uuid.UUID(session.sessionId),
+                            request_id=msg.requestId or str(uuid.uuid4()),
+                            patient_id=session.patientId,
+                            raw_query=assistant_message,
+                        )
+
+                        await chat_history.add_assistant_message(session, assistant_message, turn_id=turn_id)
+                        await logger_db.finish_turn(
+                            turn_id=turn_id,
+                            llm_response=assistant_message,
+                        )
 
                     case _:
                         # Handle unknown or error message types
@@ -292,12 +308,25 @@ async def await_final_and_process(ws: WebSocket, session: BugsySession, msg: WSM
 
             assistant_question = msg.data.questionAsked.strip()
             user_reply = full_text.strip()
+            await chat_history.add_to_history_from_temp(session)
+            await chat_history.clear_temp_history(session.patientId)
+            turn_seed = assistant_question
+            turn_id = await logger_db.start_turn(
+                session_id=uuid.UUID(session.sessionId),
+                request_id=msg.requestId or str(uuid.uuid4()),
+                patient_id=session.patientId,
+                raw_query=turn_seed,
+            )
             if assistant_question:
-                await chat_history.add_assistant_message(session, assistant_question)
+                await chat_history.add_assistant_message(session, assistant_question, turn_id=turn_id)
             if user_reply:
-                await chat_history.add_user_message(session, user_reply)
+                await chat_history.add_user_message(session, user_reply, turn_id=turn_id)
 
             logger.debug(f"Agreement resp: {llmAgreementResp.decision}")
+            await logger_db.finish_turn(
+                turn_id=turn_id,
+                llm_response=llmAgreementResp.decision,
+            )
 
             response_msg = WSResponse(
                 type= MessageType.PROCESS_AGREEMENT,

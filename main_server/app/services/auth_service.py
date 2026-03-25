@@ -53,9 +53,21 @@ class AuthService:
 
             return True
         except httpx.HTTPStatusError as exc:
+            error_messages = None
+            error_message = None
+            try:
+                error_payload = exc.response.json()
+                if isinstance(error_payload, dict):
+                    error_messages = error_payload.get("messages")
+                    error_message = error_payload.get("message")
+            except ValueError:
+                error_payload = None
+
             logger.warning(
-                "Auth validation failed with status=%s",
+                "Auth validation failed with status=%s message=%s messages=%s",
                 exc.response.status_code,
+                error_message,
+                error_messages
             )
             return False
         except httpx.RequestError as exc:

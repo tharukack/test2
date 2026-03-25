@@ -1,8 +1,12 @@
 import json
+import logging
 import uuid
 from typing import List, Dict, Any, Optional
 
 from app.services.session.bugsy_session import BugsySession
+
+
+logger = logging.getLogger(__name__)
 
 
 class ChatHistoryManager:
