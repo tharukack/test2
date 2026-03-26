@@ -2,6 +2,7 @@
 services:
   redis:
     image: redis:7
+    container_name: asr_redis
     networks: [bugsy_net]
     ports:
       - "6380:6379"

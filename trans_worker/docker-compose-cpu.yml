@@ -2,6 +2,8 @@
 services:
   redis:
     image: redis:7
+    container_name: asr_redis
+    networks: [bugsy_net]
     ports:
       - "6380:6379"
 
@@ -22,5 +24,10 @@ services:
       context: .
       dockerfile: Dockerfile.cpu
     env_file: .env
+    networks: [bugsy_net]
     depends_on:
       - redis
+
+networks:
+  bugsy_net:
+    external: true
