@@ -64,6 +64,8 @@ class HistoryMessageData(BaseModel):
 
 class DialerTypeData(BaseModel):
     message: str
+class ConnectToHumanData(BaseModel):
+    isCommand: bool
 
 class PatientInfo(BaseModel):
     firstName: Optional[str] = ""
@@ -115,6 +117,7 @@ class WSResponse(BaseModel):
             AgreementData,
             ConnectivityFiller,
             DialerTypeData,
+            ConnectToHumanData,
             Dict[str, Any],   # fallback for untyped payloads
         ]
     ] = None

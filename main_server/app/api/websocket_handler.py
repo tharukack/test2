@@ -483,6 +483,9 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
         response_msg = WSResponse(
             type= MessageType.PROCESS_CONNECT_HUMAN,
             requestId=msg.requestId,
+            data= ConnectToHumanData(
+                isCommand= finalize
+            )
         )
 
         await ws.send_json(response_msg.model_dump())
