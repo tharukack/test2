@@ -1,6 +1,6 @@
 from app.types.output_llm_type import OpenAICleanResponse, ClassificationItem
 from typing import List
-from app.types.enum_types import MainIntentGroup, QuestionIntent, SmallTalkQSub, InformIntent, CommandIntent, BugsyControlCmdSub, SocialIntent
+from app.types.enum_types import MainIntentGroup, QuestionIntent, SmallTalkQSub, InformIntent, CommandIntent, BugsyControlCmdSub, SocialIntent, ContactMobileQSub
 from app.services.session.bugsy_session import BugsySession
 import logging
 from app.models.message_model import *
@@ -17,8 +17,9 @@ INTENT_PRIORITIES = [
     ("QUESTION_INTENT", "BUGSY_CONTROL_Q"),
     ("QUESTION_INTENT", "CONNECTIVITY_Q"),
     ("COMMAND_INTENT", "CONNECTIVITY_CMD"),
-
-    
+    ("COMMAND_INTENT", "CONTACT_MOBILE_CMD"),
+    ("COMMAND_INTENT", "ASKING_HUMAN_CMD"),
+    ("QUESTION_INTENT", "ASKING_HUMAN_Q"),
 ]
 
 KB_SEARCH_INTENTS = [
@@ -29,7 +30,8 @@ KB_SEARCH_INTENTS = [
     ("QUESTION_INTENT", "CONNECTIVITY_Q", None),          
     ("INFORM_INTENT", "KB_SEARCH_INFORM", None),
     ("QUESTION_INTENT", "GENERAL_Q","MEDICAL"),
-    
+    ("QUESTION_INTENT", "CONTACT_MOBILE_Q","CONTACT_HEARTBUG"),
+    ("QUESTION_INTENT", "CONTACT_MOBILE_Q","CONTACT_EMERGENCY"),
 ]
 
 def get_priority_intent(classification_list, session:BugsySession):
@@ -52,14 +54,12 @@ def get_priority_intent(classification_list, session:BugsySession):
     return None
 
 def check_need_to_search_kb(classification_list):
-    
     for intent_rule, category_rule, subCategory in KB_SEARCH_INTENTS:
         for item in classification_list:
             if item.intent == intent_rule:
                 # If category_rule is None → accept any category
                 if (category_rule is None or item.category == category_rule) and (subCategory is None or item.subcategory == subCategory):
                     return True
-    
     return False
 
 
@@ -184,7 +184,8 @@ def build_additional_context(classifications: List[ClassificationItem], session:
     for item in classifications:
         if((item.intent == MainIntentGroup.COMMAND_INTENT and item.category == CommandIntent.PATIENT_ACCOUNT_CMD)
            or (item.intent == MainIntentGroup.QUESTION_INTENT and item.category == QuestionIntent.PATIENT_ACCOUNT_Q)
-           or (item.intent == MainIntentGroup.QUESTION_INTENT and item.category == QuestionIntent.SMALL_TALK_Q and item.subcategory == SmallTalkQSub.PATIENT_PROFILE)):
+           or (item.intent == MainIntentGroup.QUESTION_INTENT and item.category == QuestionIntent.SMALL_TALK_Q and item.subcategory == SmallTalkQSub.PATIENT_PROFILE)
+           or (item.intent == MainIntentGroup.QUESTION_INTENT and item.category == QuestionIntent.CONTACT_MOBILE_Q and item.subcategory == ContactMobileQSub.CONTACT_CLINIC)):
             if "patientInfo" not in added and session.patientInfo is not None:
                 context.append(session.patientInfo.model_dump_json())
                 added.add("patientInfo")

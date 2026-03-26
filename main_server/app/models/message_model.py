@@ -28,6 +28,8 @@ class MessageType(str, Enum):
     PROCESS_FALSE_SPEECH = "process_false_speech",
     PROCESS_AGREEMENT = "process_agreement",
     PROCESS_CONNECTIVITY_FILLER = "process_connectivity_filler",
+    PROCESS_OPEN_DIALER = "process_open_dialer",
+    PROCESS_CONNECT_HUMAN = "process_connect_human",
 
 class TranscriptionData(BaseModel):
     transcription: str
@@ -60,6 +62,9 @@ class ConnectivityFiller(BaseModel):
 class HistoryMessageData(BaseModel):
     message: str
 
+class DialerTypeData(BaseModel):
+    message: str
+
 class PatientInfo(BaseModel):
     firstName: Optional[str] = ""
     lastName: Optional[str] = ""
@@ -70,6 +75,7 @@ class PatientInfo(BaseModel):
     remainingMonitoringPeriod: Optional[int] = 0
     referringDoctorName: Optional[str] = ""
     referringDoctorClinicName: Optional[str] = ""
+    referringDoctorClinicMobile: Optional[str] = ""
 
 class ConnectivityData(BaseModel):
     isBluetoothConnected:bool = False
@@ -108,6 +114,7 @@ class WSResponse(BaseModel):
             WebSearchFiller,
             AgreementData,
             ConnectivityFiller,
+            DialerTypeData,
             Dict[str, Any],   # fallback for untyped payloads
         ]
     ] = None

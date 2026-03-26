@@ -1,5 +1,6 @@
 from app.services.session.bugsy_session import BugsySession
 from fastapi import WebSocket
+from starlette.websockets import WebSocketState
 from typing import Any, Optional, Callable, Awaitable
 import time
 import asyncio
@@ -35,6 +36,28 @@ class SessionManager:
             return False
         return self._sockets.get(patient_id) is ws
 
+    async def _close_socket_if_open(self, ws: WebSocket, patient_id: str, reason: str):
+        if (
+            ws.client_state == WebSocketState.DISCONNECTED
+            or ws.application_state == WebSocketState.DISCONNECTED
+        ):
+            return
+
+        try:
+            await ws.close(code=1000, reason=reason)
+        except RuntimeError:
+            logger.debug(
+                "Websocket already closed while replacing patient_id=%s",
+                patient_id,
+                exc_info=True,
+            )
+        except Exception:
+            logger.debug(
+                "Failed to close replaced websocket for patient_id=%s",
+                patient_id,
+                exc_info=True,
+            )
+
     async def cleanup_loop(self):
         while True:
             now = time.time()
@@ -55,10 +78,11 @@ class SessionManager:
         self._sockets[patient_id] = ws
 
         if existing_ws is not None and existing_ws is not ws:
-            try:
-                await existing_ws.close(code=1000, reason=f"Replaced by a newer connection for patient {patient_id}")
-            except Exception:
-                logger.debug("Failed to close replaced websocket for patient_id=%s", patient_id, exc_info=True)
+            await self._close_socket_if_open(
+                existing_ws,
+                patient_id,
+                f"Replaced by a newer connection for patient {patient_id}",
+            )
 
         session = await self.get_session(patient_id)
         if session is None:
@@ -70,10 +94,23 @@ class SessionManager:
 
     async def get_session(self, patient_id: str) -> Optional[BugsySession]:
         self._ensure_client()
-        raw = await self._redis.hgetall(self._session_key(patient_id))
+        key = self._session_key(patient_id)
+        raw = await self._redis.hgetall(key)
         if not raw:
             return None
-        return BugsySession.from_redis_hash(raw)
+
+        try:
+            return BugsySession.from_redis_hash(raw)
+        except (KeyError, TypeError, ValueError, json.JSONDecodeError):
+            logger.warning(
+                "Dropping malformed session data for patient_id=%s key=%s raw=%s",
+                patient_id,
+                key,
+                raw,
+                exc_info=True,
+            )
+            await self._redis.delete(key)
+            return None
 
     async def save_session(self, session: BugsySession):
         self._ensure_client()
@@ -124,10 +161,11 @@ class SessionManager:
         logger.debug(f"Session timeout for id: {patient_id}")
 
         if ws:
-            try:
-                await ws.close(code=1000, reason=f"Timeout for patient {patient_id}")
-            except Exception:
-                pass
+            await self._close_socket_if_open(
+                ws,
+                patient_id,
+                f"Timeout for patient {patient_id}",
+            )
         else:
             await self.delete_session(patient_id)
             if self._drop_hook:

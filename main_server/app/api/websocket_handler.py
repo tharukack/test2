@@ -9,7 +9,7 @@ from app.utils.text_utils import clean_and_split_text, normalize_fillers
 from app.utils.text_utils import parse_llm_json
 from app.utils.text_utils import canonicalize_tokens
 from app.services.kb_service_hybrid import KnowledgeBaseService
-from app.types.enum_types import MainIntentGroup, QuestionIntent, SmallTalkQSub, InformIntent, CommandIntent, BugsyControlCmdSub, SocialIntent, BugsyControlQSub
+from app.types.enum_types import MainIntentGroup, QuestionIntent, SmallTalkQSub, InformIntent, CommandIntent, BugsyControlCmdSub, SocialIntent, BugsyControlQSub, ContactMobileCmdSub
 from app.types.output_llm_type import OpenAICleanResponse, OpenAIWebSearchResponse, OpenAIAgreementDecision
 from app.services.chat_history_manager import ChatHistoryManager
 from app.utils.intent_utils import *
@@ -207,6 +207,19 @@ async def websocket_endpoint(ws: WebSocket):
                             "connectivityData": session.connectivityData.model_dump(),
                         })
 
+                        if (
+                            session.lastLlmOutput is None
+                            or session.lastTranscription is None
+                            or session.lastNormPairs is None
+                            or session.lastTurnId is None
+                        ):
+                            logger.warning(
+                                "Skipping orphaned connectivity update for patient_id=%s request_id=%s",
+                                session.patientId,
+                                msg.requestId,
+                            )
+                            continue
+
                         await handleGeneralIntent(
                             requestId= msg.requestId, ws=ws, 
                             raw_text=session.lastTranscription, 
@@ -388,6 +401,9 @@ async def handle_process_query_submit(msg, ws, session, transcription: str = Non
     )
 
 async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession, transcription:str):
+    
+    logger.debug("Start handling query")
+
     kb_item_ids: list[str] = []
 
     ### Command set #####
@@ -437,10 +453,41 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
         )
 
         await ws.send_json(response_msg.model_dump())
-
-        ### History update 2:
-        # await chat_history.add_assistant_message_temp(session, f"I started showing heart trace on screen.", turn_id=turn_id)
         await finalize_turn("Going to show heart trace on screen.")
+        return
+    
+    async def openDialerMobile(dialerType: ContactMobileCmdSub):
+        
+        message = ""
+        match dialerType:
+            case ContactMobileCmdSub.CONTACT_HEARTBUG:
+                message = "hb"
+            case ContactMobileCmdSub.CONTACT_CLINIC:
+                message = "clinic"
+            case ContactMobileCmdSub.CONTACT_EMERGENCY:
+                message = "emergency"
+
+        response_msg = WSResponse(
+            type= MessageType.PROCESS_OPEN_DIALER,
+            requestId=msg.requestId,
+            data= DialerTypeData(
+                message= message
+            )
+        )
+
+        await ws.send_json(response_msg.model_dump())
+        await finalize_turn("Going to open dialer on screen.")
+        return
+    
+    async def connectToHumanCount(finalize:bool =False):
+        response_msg = WSResponse(
+            type= MessageType.PROCESS_CONNECT_HUMAN,
+            requestId=msg.requestId,
+        )
+
+        await ws.send_json(response_msg.model_dump())
+        if(finalize):
+            await finalize_turn("Asked for human assistance")
         return
     
     async def processEndTalk():
@@ -562,6 +609,14 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
                                 await startStickerOrder()
                                 return
                             
+                    case CommandIntent.CONTACT_MOBILE_CMD:
+                        await openDialerMobile(mainClassification.subcategory)
+                        return 
+
+                    case CommandIntent.ASKING_HUMAN_CMD:
+                        await connectToHumanCount(True)
+                        return
+                            
                     
             case MainIntentGroup.QUESTION_INTENT:
                 if(mainClassification.category == QuestionIntent.BUGSY_CONTROL_Q):
@@ -591,6 +646,8 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
                         await chat_history.add_assistant_message_temp(session, questionCommandResp, turn_id=turn_id)
                         await finalize_turn(questionCommandResp)
                         return
+                elif(mainClassification.category == QuestionIntent.ASKING_HUMAN_Q):
+                    await connectToHumanCount()
 
     # checking the connectivity data
     if(check_connectivity_data_needed(llmCleanResponse.classification)):
@@ -677,10 +734,26 @@ async def handleGeneralIntent(
     ##so searching all queries in faiss
 
     ##Build KB Context if needed
+    logger.debug("Handling general intent")
+    if llmOutput is None:
+        logger.warning(
+            "Skipping general intent because llmOutput is missing for patient_id=%s request_id=%s",
+            session.patientId,
+            requestId,
+        )
+        return
+
+    if norm_pairs is None:
+        logger.warning(
+            "Skipping general intent because norm_pairs are missing for patient_id=%s request_id=%s",
+            session.patientId,
+            requestId,
+        )
+        return
+
     kbContext = []
     kb_item_ids = []
     if(check_need_to_search_kb(llmOutput.classification)):
-
         answers = []
         seenId = set()
 
