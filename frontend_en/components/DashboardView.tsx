@@ -81,9 +81,9 @@ export function DashboardView({ overview }: DashboardViewProps) {
     value: item.value,
     color: ["brand.6", "mint.7", "ink.6", "yellow.6", "grape.6"][index % 5],
   }));
-  const deviceData = overview.distributions.topDevices.map((item) => ({
+  const osData = overview.distributions.os.map((item) => ({
     name: item.label,
-    sessions: item.value,
+    users: item.value,
   }));
 
   return (
@@ -140,13 +140,13 @@ export function DashboardView({ overview }: DashboardViewProps) {
         <Grid.Col span={{ base: 12, xl: 7 }}>
           <Card p="lg">
             <Stack gap="sm">
-              <Title order={4}>Devices</Title>
+              <Title order={4}>Operating systems</Title>
               <BarChart
                 h={280}
-                data={deviceData}
+                data={osData}
                 dataKey="name"
                 orientation="vertical"
-                series={[{ name: "sessions", color: "brand.6", label: "Sessions" }]}
+                series={[{ name: "users", color: "brand.6", label: "Users" }]}
               />
             </Stack>
           </Card>
@@ -155,10 +155,10 @@ export function DashboardView({ overview }: DashboardViewProps) {
         <Grid.Col span={{ base: 12, xl: 5 }}>
           <Card p="lg">
             <Stack gap="md">
-              <Title order={4}>Users</Title>
+              <Title order={4}>App versions</Title>
               <Stack gap="sm">
-                {overview.distributions.topUsers.map((item) => {
-                  const pct = overview.kpis.totalChats > 0 ? (item.value / overview.kpis.totalChats) * 100 : 0;
+                {overview.distributions.appVersions.map((item) => {
+                  const pct = overview.kpis.activeUsers > 0 ? (item.value / overview.kpis.activeUsers) * 100 : 0;
                   return (
                     <div key={item.label}>
                       <Group justify="space-between" mb={6}>

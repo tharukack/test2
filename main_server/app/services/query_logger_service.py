@@ -198,3 +198,28 @@ class QueryLoggerService:
             app_version,
             mobile_os_version,
             )
+
+    async def get_unsynced_messages(self, patient_id: str) -> List[Dict[str, Any]]:
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch("""
+                SELECT message_id, role, text, created_at
+                FROM conversation_messages
+                WHERE patient_id = $1
+                  AND synced_with_hb = FALSE
+                ORDER BY created_at ASC, message_id ASC
+            """, patient_id)
+
+        return [dict(row) for row in rows]
+
+    async def mark_messages_synced(self, message_ids: List[uuid.UUID]) -> None:
+        if not message_ids:
+            return
+
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await conn.execute("""
+                UPDATE conversation_messages
+                SET synced_with_hb = TRUE
+                WHERE message_id = ANY($1::uuid[])
+            """, message_ids)

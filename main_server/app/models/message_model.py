@@ -15,7 +15,8 @@ class MessageType(str, Enum):
     PROCESS_AUDIO_AGREEMENT = "process_audio_agreement",
     PROCESS_PATIENT_INFO = "process_patient_info",
     PROCESS_CONNECTIVITY_DATA = "process_connectivity_data",
-    ADD_TO_HISTORY = "add_to_history"
+    ADD_TO_HISTORY = "add_to_history",
+    SYNC_TRANSCRIPTION = "sync_transcription"
     #Response
     STATUS = "status",
     REQUEST_PATIENT_INFO = "request_patient_info",
@@ -30,6 +31,7 @@ class MessageType(str, Enum):
     PROCESS_CONNECTIVITY_FILLER = "process_connectivity_filler",
     PROCESS_OPEN_DIALER = "process_open_dialer",
     PROCESS_CONNECT_HUMAN = "process_connect_human",
+    PROCESS_SYNC_TRANSCRIPTION = "process_sync_transcription"
 
 class TranscriptionData(BaseModel):
     transcription: str
@@ -61,6 +63,15 @@ class ConnectivityFiller(BaseModel):
 
 class HistoryMessageData(BaseModel):
     message: str
+
+class SyncTranscriptionMessage(BaseModel):
+    id: str
+    role: str
+    text: str
+    timestamp: str
+
+class SyncTranscriptionData(BaseModel):
+    messages: list[SyncTranscriptionMessage]
 
 class DialerTypeData(BaseModel):
     message: str
@@ -103,6 +114,7 @@ class WSMessage(BaseModel):
             PatientInfo,
             ConnectivityData,
             HistoryMessageData,
+            SyncTranscriptionData,
             Dict[str, Any],   # fallback for untyped payloads
         ]
     ] = None
@@ -121,6 +133,7 @@ class WSResponse(BaseModel):
             ConnectivityFiller,
             DialerTypeData,
             ConnectToHumanData,
+            SyncTranscriptionData,
             Dict[str, Any],   # fallback for untyped payloads
         ]
     ] = None

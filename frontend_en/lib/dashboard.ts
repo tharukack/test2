@@ -8,12 +8,16 @@ import {
   SessionListItem,
   SessionListResult,
   SummaryMetrics,
+  UserListItem,
 } from "@/lib/types";
 
 type SqlParts = {
   whereSql: string;
   params: unknown[];
 };
+
+const USER_DISPLAY_SQL = `COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', ud.first_name, ud.last_name)), ''), s.patient_id)`;
+const USER_DISPLAY_AGG_SQL = `MAX(${USER_DISPLAY_SQL})`;
 
 function buildSessionFilters(filters: DashboardFilters): SqlParts {
   const conditions: string[] = [];
@@ -130,6 +134,7 @@ function mapSessionRow(row: Record<string, unknown>): SessionListItem {
   return {
     sessionId: String(row.session_id),
     patientId: String(row.patient_id),
+    userDisplayName: String(row.user_display_name ?? row.patient_id),
     deviceId: row.device_id ? String(row.device_id) : null,
     startedAt: String(row.started_at),
     endedAt: row.ended_at ? String(row.ended_at) : null,
@@ -296,6 +301,7 @@ export async function getConversations(filters: DashboardFilters): Promise<Sessi
       SELECT
         s.session_id,
         s.patient_id,
+        ${USER_DISPLAY_AGG_SQL} AS user_display_name,
         s.device_id,
         s.started_at,
         s.ended_at,
@@ -307,6 +313,7 @@ export async function getConversations(filters: DashboardFilters): Promise<Sessi
         COUNT(DISTINCT t.turn_id) FILTER (WHERE t.is_small_talk = TRUE)::int AS small_talk_turns,
         COUNT(DISTINCT t.turn_id) FILTER (WHERE t.needs_web_search = TRUE)::int AS web_search_turns
       FROM conversation_sessions s
+      LEFT JOIN user_data ud ON ud.patient_id = s.patient_id
       LEFT JOIN conversation_turns t ON t.session_id = s.session_id
       LEFT JOIN conversation_messages m ON m.session_id = s.session_id
       ${whereSql}
@@ -336,6 +343,7 @@ export async function getConversationDetail(sessionId: string): Promise<SessionD
       SELECT
         s.session_id,
         s.patient_id,
+        ${USER_DISPLAY_AGG_SQL} AS user_display_name,
         s.device_id,
         s.started_at,
         s.ended_at,
@@ -347,6 +355,7 @@ export async function getConversationDetail(sessionId: string): Promise<SessionD
         COUNT(DISTINCT t.turn_id) FILTER (WHERE t.is_small_talk = TRUE)::int AS small_talk_turns,
         COUNT(DISTINCT t.turn_id) FILTER (WHERE t.needs_web_search = TRUE)::int AS web_search_turns
       FROM conversation_sessions s
+      LEFT JOIN user_data ud ON ud.patient_id = s.patient_id
       LEFT JOIN conversation_turns t ON t.session_id = s.session_id
       LEFT JOIN conversation_messages m ON m.session_id = s.session_id
       WHERE s.session_id = $1::uuid
@@ -588,7 +597,7 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
   const db = getDb();
   const { whereSql, params } = buildSessionFilters(filters);
 
-  const [result, statusResult, devicesResult, usersResult, chats, messages, turns] = await Promise.all([
+  const [result, statusResult, osResult, appVersionResult, chats, messages, turns] = await Promise.all([
     db.query(
     `
       WITH filtered_sessions AS (
@@ -664,23 +673,25 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
     ),
     db.query(
       `
-        SELECT COALESCE(NULLIF(s.device_id, ''), 'unknown') AS label, COUNT(*)::int AS value
+        SELECT COALESCE(NULLIF(ud.mobile_os, ''), 'unknown') AS label, COUNT(DISTINCT s.patient_id)::int AS value
         FROM conversation_sessions s
+        LEFT JOIN user_data ud ON ud.patient_id = s.patient_id
         ${whereSql}
         GROUP BY 1
         ORDER BY value DESC, label ASC
-        LIMIT 6
+        LIMIT 8
       `,
       params,
     ),
     db.query(
       `
-        SELECT s.patient_id AS label, COUNT(*)::int AS value
+        SELECT COALESCE(NULLIF(ud.app_version, ''), 'unknown') AS label, COUNT(DISTINCT s.patient_id)::int AS value
         FROM conversation_sessions s
+        LEFT JOIN user_data ud ON ud.patient_id = s.patient_id
         ${whereSql}
         GROUP BY 1
         ORDER BY value DESC, label ASC
-        LIMIT 6
+        LIMIT 8
       `,
       params,
     ),
@@ -709,8 +720,8 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
     },
     distributions: {
       status: statusResult.rows.map((row) => ({ label: String(row.label), value: Number(row.value) })),
-      topDevices: devicesResult.rows.map((row) => ({ label: String(row.label), value: Number(row.value) })),
-      topUsers: usersResult.rows.map((row) => ({ label: String(row.label), value: Number(row.value) })),
+      os: osResult.rows.map((row) => ({ label: String(row.label), value: Number(row.value) })),
+      appVersions: appVersionResult.rows.map((row) => ({ label: String(row.label), value: Number(row.value) })),
     },
   };
 }
@@ -721,11 +732,12 @@ export async function getChatsFilterOptions(filters: DashboardFilters): Promise<
 
   const usersResult = await db.query(
     `
-      SELECT DISTINCT patient_id
-      FROM conversation_sessions
-      WHERE started_at >= $1::date
-        AND started_at < ($2::date + interval '1 day')
-      ORDER BY patient_id ASC
+      SELECT DISTINCT s.patient_id, COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', ud.first_name, ud.last_name)), ''), s.patient_id) AS label
+      FROM conversation_sessions s
+      LEFT JOIN user_data ud ON ud.patient_id = s.patient_id
+      WHERE s.started_at >= $1::date
+        AND s.started_at < ($2::date + interval '1 day')
+      ORDER BY label ASC
       LIMIT 500
     `,
     dateParams,
@@ -751,7 +763,57 @@ export async function getChatsFilterOptions(filters: DashboardFilters): Promise<
   }
 
   return {
-    users: usersResult.rows.map((row) => String(row.patient_id)),
+    users: usersResult.rows.map((row) => ({
+      value: String(row.patient_id),
+      label: String(row.label),
+    })),
     devices,
   };
+}
+
+export async function getUsers(): Promise<UserListItem[]> {
+  const db = getDb();
+  const result = await db.query(
+    `
+      SELECT
+        ud.patient_id,
+        ud.first_name,
+        ud.last_name,
+        COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', ud.first_name, ud.last_name)), ''), ud.patient_id) AS display_name,
+        ud.enrollment_end_date,
+        ud.mobile_os,
+        ud.app_version,
+        ud.mobile_os_version,
+        COALESCE(BOOL_OR(s.status = 'active' OR s.ended_at IS NULL), FALSE) AS is_active,
+        COUNT(DISTINCT s.session_id)::int AS session_count,
+        COUNT(DISTINCT NULLIF(s.device_id, ''))::int AS device_count,
+        MAX(s.started_at) AS last_session_at
+      FROM user_data ud
+      LEFT JOIN conversation_sessions s ON s.patient_id = ud.patient_id
+      GROUP BY
+        ud.patient_id,
+        ud.first_name,
+        ud.last_name,
+        ud.enrollment_end_date,
+        ud.mobile_os,
+        ud.app_version,
+        ud.mobile_os_version
+      ORDER BY display_name ASC
+    `,
+  );
+
+  return result.rows.map((row) => ({
+    patientId: String(row.patient_id),
+    firstName: row.first_name ? String(row.first_name) : null,
+    lastName: row.last_name ? String(row.last_name) : null,
+    displayName: String(row.display_name),
+    enrollmentEndDate: row.enrollment_end_date ? String(row.enrollment_end_date) : null,
+    mobileOs: row.mobile_os ? String(row.mobile_os) : null,
+    appVersion: row.app_version ? String(row.app_version) : null,
+    mobileOsVersion: row.mobile_os_version ? String(row.mobile_os_version) : null,
+    isActive: Boolean(row.is_active),
+    sessionCount: Number(row.session_count ?? 0),
+    deviceCount: Number(row.device_count ?? 0),
+    lastSessionAt: row.last_session_at ? String(row.last_session_at) : null,
+  }));
 }

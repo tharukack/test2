@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import {
   Badge,
   Button,
@@ -8,16 +10,17 @@ import {
   Divider,
   Grid,
   Group,
-  NativeSelect,
   Paper,
   Progress,
   ScrollArea,
+  Select,
   Stack,
   Text,
   TextInput,
   ThemeIcon,
   Title,
 } from "@mantine/core";
+import { DatePickerInput } from "@mantine/dates";
 
 import { formatDateTime, formatDuration, formatPercent } from "@/lib/format";
 import { toSearchParams } from "@/lib/filters";
@@ -31,6 +34,26 @@ type ChatsViewProps = {
   detail: SessionDetail | null;
 };
 
+function formatDateValue(value: Date | null) {
+  if (!value) {
+    return "";
+  }
+  return value.toISOString().slice(0, 10);
+}
+
+function parseDateValue(value: string) {
+  return value ? new Date(`${value}T00:00:00`) : null;
+}
+
+function formatSessionStamp(value: string) {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(value));
+}
+
 function withSelection(filters: DashboardFilters, page: number, selectedSessionId: string) {
   const base = toSearchParams({ ...filters, page });
   const params = new URLSearchParams(base);
@@ -41,6 +64,29 @@ function withSelection(filters: DashboardFilters, page: number, selectedSessionI
 }
 
 export function ChatsView({ filters, options, result, selectedSessionId, detail }: ChatsViewProps) {
+  const router = useRouter();
+  const [userId, setUserId] = useState(filters.patientId);
+  const [deviceId, setDeviceId] = useState(filters.deviceId);
+  const [status, setStatus] = useState(filters.status);
+  const [sessionId, setSessionId] = useState(filters.sessionId);
+  const [from, setFrom] = useState<Date | null>(parseDateValue(filters.from));
+  const [to, setTo] = useState<Date | null>(parseDateValue(filters.to));
+
+  function apply(next: Partial<DashboardFilters> = {}) {
+    const query = toSearchParams({
+      ...filters,
+      patientId: userId,
+      deviceId,
+      status,
+      sessionId,
+      from: formatDateValue(from) || filters.from,
+      to: formatDateValue(to) || filters.to,
+      page: 1,
+      ...next,
+    });
+    router.push(`/chats?${query}`);
+  }
+
   return (
     <Stack gap="md">
       <Card
@@ -63,86 +109,84 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
             </ThemeIcon>
           </Group>
 
-          <form method="get">
-            <Grid gutter="sm" align="end">
-              <Grid.Col span={{ base: 12, md: 6, xl: 2 }}>
-                <NativeSelect
-                  label="User ID"
-                  name="userId"
-                  defaultValue={filters.patientId}
-                  onChange={(event) => event.currentTarget.form?.requestSubmit()}
-                  data={[{ value: "", label: "All users" }, ...options.users.map((user) => ({ value: user, label: user }))]}
-                />
-              </Grid.Col>
-              <Grid.Col span={{ base: 12, md: 6, xl: 2 }}>
-                <NativeSelect
-                  key={filters.patientId || "no-user"}
-                  label="Device"
-                  name="deviceId"
-                  defaultValue={filters.deviceId}
-                  disabled={!filters.patientId}
-                  data={[
-                    { value: "", label: filters.patientId ? "All devices" : "Select user first" },
-                    ...options.devices.map((device) => ({ value: device, label: device })),
-                  ]}
-                />
-              </Grid.Col>
-              <Grid.Col span={{ base: 12, md: 6, xl: 2 }}>
-                <NativeSelect
-                  label="Status"
-                  name="status"
-                  defaultValue={filters.status}
-                  data={[
-                    { value: "", label: "All" },
-                    { value: "active", label: "Active" },
-                    { value: "ended", label: "Ended" },
-                    { value: "completed", label: "Completed" },
-                    { value: "started", label: "Started" },
-                  ]}
-                />
-              </Grid.Col>
-              <Grid.Col span={{ base: 12, md: 6, xl: 2 }}>
-                <TextInput
-                  name="sessionId"
-                  label="Session Search"
-                  defaultValue={filters.sessionId}
-                  placeholder="Search by session id"
-                />
-              </Grid.Col>
-              <Grid.Col span={{ base: 12, md: 6, xl: 2 }}>
-                <TextInput type="date" name="from" label="From" defaultValue={filters.from} />
-              </Grid.Col>
-              <Grid.Col span={{ base: 12, md: 6, xl: 2 }}>
-                <TextInput type="date" name="to" label="To" defaultValue={filters.to} />
-              </Grid.Col>
-            </Grid>
+          <Grid gutter="sm" align="end">
+            <Grid.Col span={{ base: 12, md: 6, xl: 2 }}>
+              <Select
+                label="User"
+                value={userId}
+                onChange={(value) => {
+                  setUserId(value ?? "");
+                  setDeviceId("");
+                }}
+                data={[{ value: "", label: "All users" }, ...options.users]}
+                searchable
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, md: 6, xl: 2 }}>
+              <Select
+                label="Device"
+                value={deviceId}
+                onChange={(value) => setDeviceId(value ?? "")}
+                disabled={!userId}
+                data={[
+                  { value: "", label: userId ? "All devices" : "Select user first" },
+                  ...options.devices.map((device) => ({ value: device, label: device })),
+                ]}
+                searchable
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, md: 6, xl: 2 }}>
+              <Select
+                label="Status"
+                value={status}
+                onChange={(value) => setStatus(value ?? "")}
+                data={[
+                  { value: "", label: "All" },
+                  { value: "active", label: "Active" },
+                  { value: "ended", label: "Ended" },
+                  { value: "completed", label: "Completed" },
+                  { value: "started", label: "Started" },
+                ]}
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, md: 6, xl: 2 }}>
+              <TextInput
+                label="Session"
+                value={sessionId}
+                onChange={(event) => setSessionId(event.currentTarget.value)}
+                placeholder="Session id"
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, md: 6, xl: 2 }}>
+              <DatePickerInput label="From" value={from} onChange={setFrom} clearable />
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, md: 6, xl: 2 }}>
+              <DatePickerInput label="To" value={to} onChange={setTo} clearable />
+            </Grid.Col>
+          </Grid>
 
-            <input type="hidden" name="page" value="1" />
-            <input type="hidden" name="pageSize" value={String(filters.pageSize)} />
-
-            <Group mt="md">
-              <Button type="submit">Apply filters</Button>
-              <Button component={Link} href="/chats" variant="light" color="gray">
-                Reset
-              </Button>
-            </Group>
-          </form>
+          <Group mt="md">
+            <Button onClick={() => apply()}>Apply filters</Button>
+            <Button component={Link} href="/chats" variant="light" color="gray">
+              Reset
+            </Button>
+          </Group>
         </Stack>
       </Card>
 
       <Grid gutter="md">
-        <Grid.Col span={{ base: 12, xl: 3 }}>
-          <Card p="md" h="calc(100vh - 260px)">
-            <Stack gap="sm" h="100%">
+        <Grid.Col span={{ base: 12, xl: 1.75 }}>
+          <Card p="xs" h="calc(100vh - 260px)">
+            <Stack gap="xs" h="100%">
               <Group justify="space-between">
-                <Title order={5}>Sessions</Title>
-                <Text size="sm" c="dimmed">
+                <Title order={6}>Sessions</Title>
+                <Text size="xs" c="dimmed">
                   {result.total}
                 </Text>
               </Group>
 
               <ScrollArea.Autosize mah="100%" offsetScrollbars>
-                <Stack gap="xs">
+                <Stack gap={6}>
                   {result.items.map((item) => {
                     const active = selectedSessionId === item.sessionId;
                     const href = `/chats?${withSelection(filters, result.page, item.sessionId)}`;
@@ -152,8 +196,8 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
                         key={item.sessionId}
                         component={Link}
                         href={href}
-                        p="md"
-                        radius="xl"
+                        p={8}
+                        radius="md"
                         withBorder
                         style={{
                           background: active
@@ -162,17 +206,22 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
                           borderColor: active ? "rgba(44,141,255,0.35)" : undefined,
                         }}
                       >
-                        <Stack gap={6}>
-                          <Group justify="space-between" wrap="nowrap">
-                            <Text size="xs" c="dimmed">
-                              {formatDateTime(item.startedAt)}
+                        <Stack gap={4}>
+                          <Group justify="space-between" wrap="nowrap" gap={4} align="flex-start">
+                            <Text size="xs" c="dimmed" style={{ lineHeight: 1.3 }}>
+                              {formatSessionStamp(item.startedAt)}
                             </Text>
-                            <Badge variant="light" color={item.status === "active" ? "green" : "gray"}>
+                            <Badge
+                              size="xs"
+                              variant="light"
+                              color={item.status === "active" ? "green" : "gray"}
+                              style={{ flexShrink: 0 }}
+                            >
                               {item.status}
                             </Badge>
                           </Group>
-                          <Text size="xs" c="dimmed" ff="var(--font-mono), monospace">
-                            {item.sessionId.slice(0, 12)}
+                          <Text size="xs" c="dimmed" ff="var(--font-mono), monospace" style={{ lineHeight: 1.25 }}>
+                            {item.sessionId.slice(0, 8)}
                           </Text>
                         </Stack>
                       </Paper>
@@ -182,18 +231,19 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
                 </Stack>
               </ScrollArea.Autosize>
 
-              <Group justify="space-between">
+              <Group justify="space-between" gap={4}>
                 <Button
                   component={Link}
                   href={result.page <= 1 ? "#" : `/chats?${withSelection(filters, result.page - 1, selectedSessionId)}`}
                   variant="light"
                   color="gray"
                   disabled={result.page <= 1}
+                  size="compact-xs"
                 >
-                  Previous
+                  Prev
                 </Button>
-                <Text size="sm" c="dimmed">
-                  {result.page} / {result.totalPages}
+                <Text size="xs" c="dimmed">
+                  {result.page}/{result.totalPages}
                 </Text>
                 <Button
                   component={Link}
@@ -203,6 +253,7 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
                   variant="light"
                   color="gray"
                   disabled={result.page >= result.totalPages}
+                  size="compact-xs"
                 >
                   Next
                 </Button>
@@ -223,7 +274,7 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
                   <Stack gap={2}>
                     <Title order={4}>Transcript</Title>
                     <Text size="sm" c="dimmed">
-                      User {detail.session.patientId}
+                      {detail.session.userDisplayName}
                       {detail.session.deviceId ? ` • Device ${detail.session.deviceId}` : ""}
                     </Text>
                   </Stack>
@@ -271,7 +322,7 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
           </Card>
         </Grid.Col>
 
-        <Grid.Col span={{ base: 12, xl: 3 }}>
+        <Grid.Col span={{ base: 12, xl: 4 }}>
           <Card p="md" h="calc(100vh - 260px)">
             {!detail ? (
               <Stack justify="center" align="center" h="100%">

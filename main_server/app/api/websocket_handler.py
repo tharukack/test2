@@ -58,6 +58,18 @@ def _extract_bearer_token(authorization_header: str | None) -> str | None:
     return credentials.strip()
 
 
+def _map_sync_role(role: str) -> str:
+    if role == "user":
+        return "PATIENT"
+    if role == "assistant":
+        return "BUGSY"
+    return (role or "").upper()
+
+
+def _to_iso8601_z(value: datetime) -> str:
+    return value.astimezone(ZoneInfo("UTC")).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
 @router.websocket("/ws")
 async def websocket_endpoint(ws: WebSocket):
     pending_audio_meta = None
@@ -261,6 +273,28 @@ async def websocket_endpoint(ws: WebSocket):
                             turn_id=turn_id,
                             llm_response=assistant_message,
                         )
+
+                    case MessageType.SYNC_TRANSCRIPTION:
+                        unsynced_messages = await logger_db.get_unsynced_messages(session.patientId)
+                        response_messages = [
+                            SyncTranscriptionMessage(
+                                id=str(item["message_id"]),
+                                role=_map_sync_role(item["role"]),
+                                text=item["text"],
+                                timestamp=_to_iso8601_z(item["created_at"]),
+                            )
+                            for item in unsynced_messages
+                        ]
+
+                        response_msg = WSResponse(
+                            type=MessageType.PROCESS_SYNC_TRANSCRIPTION,
+                            requestId=msg.requestId or str(uuid.uuid4()),
+                            data=SyncTranscriptionData(messages=response_messages),
+                        )
+                        await ws.send_json(response_msg.model_dump())
+                        await logger_db.mark_messages_synced([
+                            item["message_id"] for item in unsynced_messages
+                        ])
 
                     case _:
                         # Handle unknown or error message types

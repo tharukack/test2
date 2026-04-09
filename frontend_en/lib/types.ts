@@ -56,14 +56,15 @@ export type DashboardOverview = {
   };
   distributions: {
     status: Array<{ label: string; value: number }>;
-    topDevices: Array<{ label: string; value: number }>;
-    topUsers: Array<{ label: string; value: number }>;
+    os: Array<{ label: string; value: number }>;
+    appVersions: Array<{ label: string; value: number }>;
   };
 };
 
 export type SessionListItem = {
   sessionId: string;
   patientId: string;
+  userDisplayName: string;
   deviceId: string | null;
   startedAt: string;
   endedAt: string | null;
@@ -76,8 +77,13 @@ export type SessionListItem = {
   webSearchTurns: number;
 };
 
+export type UserOption = {
+  value: string;
+  label: string;
+};
+
 export type ChatsFilterOptions = {
-  users: string[];
+  users: UserOption[];
   devices: string[];
 };
 
@@ -156,4 +162,19 @@ export type InsightsPayload = {
     kbHitRate: number;
     syncedWithHbRate: number;
   };
+};
+
+export type UserListItem = {
+  patientId: string;
+  firstName: string | null;
+  lastName: string | null;
+  displayName: string;
+  enrollmentEndDate: string | null;
+  mobileOs: string | null;
+  appVersion: string | null;
+  mobileOsVersion: string | null;
+  isActive: boolean;
+  sessionCount: number;
+  deviceCount: number;
+  lastSessionAt: string | null;
 };
