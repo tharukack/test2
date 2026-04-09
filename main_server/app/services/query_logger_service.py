@@ -156,3 +156,45 @@ class QueryLoggerService:
                     completed_at=NOW()
                 WHERE turn_id=$1
             """, turn_id, llm_response, self.to_jsonable(kb_item_ids), status)
+
+    async def upsert_user_data(
+        self,
+        patient_id: str,
+        first_name: Optional[str] = None,
+        last_name: Optional[str] = None,
+        enrollment_end_date: Optional[str] = None,
+        mobile_os: Optional[str] = None,
+        app_version: Optional[str] = None,
+        mobile_os_version: Optional[str] = None,
+    ):
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await conn.execute("""
+                INSERT INTO user_data(
+                    patient_id,
+                    first_name,
+                    last_name,
+                    enrollment_end_date,
+                    mobile_os,
+                    app_version,
+                    mobile_os_version,
+                    updated_at
+                )
+                VALUES ($1,$2,$3,$4,$5,$6,$7,NOW())
+                ON CONFLICT (patient_id) DO UPDATE
+                SET first_name = EXCLUDED.first_name,
+                    last_name = EXCLUDED.last_name,
+                    enrollment_end_date = EXCLUDED.enrollment_end_date,
+                    mobile_os = EXCLUDED.mobile_os,
+                    app_version = EXCLUDED.app_version,
+                    mobile_os_version = EXCLUDED.mobile_os_version,
+                    updated_at = NOW()
+            """,
+            patient_id,
+            first_name,
+            last_name,
+            enrollment_end_date,
+            mobile_os,
+            app_version,
+            mobile_os_version,
+            )

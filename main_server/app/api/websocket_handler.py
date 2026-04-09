@@ -200,6 +200,15 @@ async def websocket_endpoint(ws: WebSocket):
                         await session_manager.update_fields(session.patientId, {
                             "patientInfo": session.patientInfo.model_dump(),
                         })
+                        await logger_db.upsert_user_data(
+                            patient_id=session.patientId,
+                            first_name=session.patientInfo.firstName,
+                            last_name=session.patientInfo.lastName,
+                            enrollment_end_date=session.patientInfo.enrollmentEndDate,
+                            mobile_os=session.patientInfo.mobileOs,
+                            app_version=session.patientInfo.appVersion,
+                            mobile_os_version=session.patientInfo.mobileOsVersion,
+                        )
 
                     case MessageType.PROCESS_CONNECTIVITY_DATA:
                         session.connectivityData = msg.data

@@ -11,6 +11,10 @@ import json
 SESSION_TIMEOUT_SECONDS = 15 * 60  # 15 minutes
 
 logger = logging.getLogger(__name__)
+
+
+def _json_dumps(value: Any) -> str:
+    return json.dumps(value, default=str)
     
 class SessionManager:
     def __init__(self):
@@ -130,7 +134,7 @@ class SessionManager:
         effective_fields = dict(fields)
         effective_fields["lastActive"] = time.time()
         mapping = {
-            field: json.dumps(value)
+            field: _json_dumps(value)
             for field, value in effective_fields.items()
             if value is not None
         }

@@ -5,6 +5,10 @@ import json
 from app.models.message_model import *
 from app.types.output_llm_type import OpenAICleanResponse
 
+
+def _json_dumps(value: Any) -> str:
+    return json.dumps(value, default=str)
+
 @dataclass
 class BugsySession:
     patientId: str
@@ -43,7 +47,7 @@ class BugsySession:
     def to_redis_hash(self) -> dict[str, str]:
         payload = self.to_dict()
         return {
-            key: json.dumps(value)
+            key: _json_dumps(value)
             for key, value in payload.items()
             if value is not None
         }

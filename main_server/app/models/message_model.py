@@ -78,6 +78,9 @@ class PatientInfo(BaseModel):
     referringDoctorName: Optional[str] = ""
     referringDoctorClinicName: Optional[str] = ""
     referringDoctorClinicMobile: Optional[str] = ""
+    mobileOs:Optional[str] = ""
+    appVersion:Optional[str] = ""
+    mobileOsVersion:Optional[str] = ""
 
 class ConnectivityData(BaseModel):
     isBluetoothConnected:bool = False

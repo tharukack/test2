@@ -42,6 +42,17 @@ CREATE TABLE IF NOT EXISTS conversation_messages (
   created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS user_data (
+  patient_id           TEXT PRIMARY KEY,
+  first_name           TEXT,
+  last_name            TEXT,
+  enrollment_end_date  TEXT,
+  mobile_os            TEXT,
+  app_version          TEXT,
+  mobile_os_version    TEXT,
+  updated_at           TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS idx_conversation_sessions_patient_time
   ON conversation_sessions (patient_id, started_at DESC);
 
