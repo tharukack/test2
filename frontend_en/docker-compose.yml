@@ -1,0 +1,17 @@
+services:
+  frontend_en:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: bugsy_frontend_en
+    env_file:
+      - .env
+    ports:
+      - "${FRONTEND_PORT_LOCAL:-3001}:3000"
+    restart: unless-stopped
+    networks:
+      - bugsy_net
+
+networks:
+  bugsy_net:
+    external: true

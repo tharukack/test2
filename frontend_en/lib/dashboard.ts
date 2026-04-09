@@ -1,0 +1,757 @@
+import { getDb } from "@/lib/db";
+import {
+  ChatsFilterOptions,
+  DashboardFilters,
+  DashboardOverview,
+  InsightsPayload,
+  SessionDetail,
+  SessionListItem,
+  SessionListResult,
+  SummaryMetrics,
+} from "@/lib/types";
+
+type SqlParts = {
+  whereSql: string;
+  params: unknown[];
+};
+
+function buildSessionFilters(filters: DashboardFilters): SqlParts {
+  const conditions: string[] = [];
+  const params: unknown[] = [];
+  let index = 1;
+
+  conditions.push(`s.started_at >= $${index++}::date`);
+  params.push(filters.from);
+  conditions.push(`s.started_at < ($${index++}::date + interval '1 day')`);
+  params.push(filters.to);
+
+  if (filters.patientId) {
+    conditions.push(`s.patient_id ILIKE $${index++}`);
+    params.push(`%${filters.patientId}%`);
+  }
+
+  if (filters.sessionId) {
+    conditions.push(`s.session_id::text ILIKE $${index++}`);
+    params.push(`%${filters.sessionId}%`);
+  }
+
+  if (filters.deviceId) {
+    conditions.push(`COALESCE(s.device_id, '') ILIKE $${index++}`);
+    params.push(`%${filters.deviceId}%`);
+  }
+
+  if (filters.status) {
+    conditions.push(`s.status = $${index++}`);
+    params.push(filters.status);
+  }
+
+  if (filters.isSmallTalk) {
+    conditions.push(`
+      EXISTS (
+        SELECT 1
+        FROM conversation_turns t
+        WHERE t.session_id = s.session_id
+          AND t.is_small_talk = $${index++}
+      )
+    `);
+    params.push(filters.isSmallTalk === "true");
+  }
+
+  if (filters.needsWebSearch) {
+    conditions.push(`
+      EXISTS (
+        SELECT 1
+        FROM conversation_turns t
+        WHERE t.session_id = s.session_id
+          AND t.needs_web_search = $${index++}
+      )
+    `);
+    params.push(filters.needsWebSearch === "true");
+  }
+
+  if (filters.syncedWithHb) {
+    conditions.push(`
+      EXISTS (
+        SELECT 1
+        FROM conversation_messages m
+        WHERE m.session_id = s.session_id
+          AND m.synced_with_hb = $${index++}
+      )
+    `);
+    params.push(filters.syncedWithHb === "true");
+  }
+
+  if (filters.intent) {
+    conditions.push(`
+      EXISTS (
+        SELECT 1
+        FROM conversation_turns t
+        CROSS JOIN LATERAL jsonb_array_elements(COALESCE(t.classification, '[]'::jsonb)) item
+        WHERE t.session_id = s.session_id
+          AND COALESCE(item->>'intent', '') ILIKE $${index++}
+      )
+    `);
+    params.push(`%${filters.intent}%`);
+  }
+
+  if (filters.category) {
+    conditions.push(`
+      EXISTS (
+        SELECT 1
+        FROM conversation_turns t
+        CROSS JOIN LATERAL jsonb_array_elements(COALESCE(t.classification, '[]'::jsonb)) item
+        WHERE t.session_id = s.session_id
+          AND COALESCE(item->>'category', '') ILIKE $${index++}
+      )
+    `);
+    params.push(`%${filters.category}%`);
+  }
+
+  if (filters.subcategory) {
+    conditions.push(`
+      EXISTS (
+        SELECT 1
+        FROM conversation_turns t
+        CROSS JOIN LATERAL jsonb_array_elements(COALESCE(t.classification, '[]'::jsonb)) item
+        WHERE t.session_id = s.session_id
+          AND COALESCE(item->>'subcategory', '') ILIKE $${index++}
+      )
+    `);
+    params.push(`%${filters.subcategory}%`);
+  }
+
+  return {
+    whereSql: conditions.length ? `WHERE ${conditions.join(" AND ")}` : "",
+    params,
+  };
+}
+
+function mapSessionRow(row: Record<string, unknown>): SessionListItem {
+  return {
+    sessionId: String(row.session_id),
+    patientId: String(row.patient_id),
+    deviceId: row.device_id ? String(row.device_id) : null,
+    startedAt: String(row.started_at),
+    endedAt: row.ended_at ? String(row.ended_at) : null,
+    status: String(row.status),
+    durationSeconds: Number(row.duration_seconds ?? 0),
+    turnCount: Number(row.turn_count ?? 0),
+    messageCount: Number(row.message_count ?? 0),
+    lastMessageAt: row.last_message_at ? String(row.last_message_at) : null,
+    smallTalkTurns: Number(row.small_talk_turns ?? 0),
+    webSearchTurns: Number(row.web_search_turns ?? 0),
+  };
+}
+
+function safeRate(numerator: number, denominator: number): number {
+  if (!denominator) {
+    return 0;
+  }
+  return (numerator / denominator) * 100;
+}
+
+function normalizeSeriesRows(rows: Array<Record<string, unknown>>) {
+  return rows.map((row) => ({
+    day: String(row.day),
+    value: Number(row.value),
+  }));
+}
+
+async function getTrendSeries(
+  table: "conversation_sessions" | "conversation_turns" | "conversation_messages",
+  dateColumn: "started_at" | "created_at",
+  filters: DashboardFilters,
+) {
+  const db = getDb();
+
+  if (table === "conversation_sessions") {
+    const { whereSql, params } = buildSessionFilters(filters);
+    const result = await db.query(
+      `
+        SELECT to_char(date_trunc('day', s.${dateColumn}), 'YYYY-MM-DD') AS day, COUNT(*)::int AS value
+        FROM ${table} s
+        ${whereSql}
+        GROUP BY 1
+        ORDER BY 1
+      `,
+      params,
+    );
+    return normalizeSeriesRows(result.rows);
+  }
+
+  const { whereSql, params } = buildSessionFilters(filters);
+  const alias = table === "conversation_turns" ? "t" : "m";
+  const joinTable = table === "conversation_turns" ? "conversation_turns" : "conversation_messages";
+
+  const result = await db.query(
+    `
+      SELECT to_char(date_trunc('day', ${alias}.${dateColumn}), 'YYYY-MM-DD') AS day, COUNT(*)::int AS value
+      FROM ${joinTable} ${alias}
+      INNER JOIN conversation_sessions s ON s.session_id = ${alias}.session_id
+      ${whereSql}
+      GROUP BY 1
+      ORDER BY 1
+    `,
+    params,
+  );
+
+  return normalizeSeriesRows(result.rows);
+}
+
+export async function getSummary(filters: DashboardFilters): Promise<SummaryMetrics> {
+  const db = getDb();
+  const { whereSql, params } = buildSessionFilters(filters);
+
+  const summaryResult = await db.query(
+    `
+      WITH filtered_sessions AS (
+        SELECT s.*
+        FROM conversation_sessions s
+        ${whereSql}
+      ),
+      filtered_turns AS (
+        SELECT t.*
+        FROM conversation_turns t
+        INNER JOIN filtered_sessions s ON s.session_id = t.session_id
+      ),
+      filtered_messages AS (
+        SELECT m.*
+        FROM conversation_messages m
+        INNER JOIN filtered_sessions s ON s.session_id = m.session_id
+      )
+      SELECT
+        (SELECT COUNT(*)::int FROM filtered_sessions) AS total_sessions,
+        (SELECT COUNT(*)::int FROM filtered_sessions WHERE ended_at IS NULL OR status = 'active') AS open_sessions,
+        (SELECT COUNT(*)::int FROM filtered_sessions WHERE ended_at IS NOT NULL AND status <> 'active') AS ended_sessions,
+        (SELECT COUNT(*)::int FROM filtered_turns) AS total_turns,
+        (SELECT COUNT(*)::int FROM filtered_messages) AS total_messages,
+        (SELECT COUNT(DISTINCT patient_id)::int FROM filtered_sessions) AS distinct_patients,
+        (SELECT COUNT(*)::int FROM filtered_turns WHERE is_small_talk = TRUE) AS small_talk_turns,
+        (SELECT COUNT(*)::int FROM filtered_turns WHERE needs_web_search = TRUE) AS web_search_turns,
+        (SELECT COUNT(*)::int FROM filtered_messages WHERE synced_with_hb = TRUE) AS synced_messages,
+        COALESCE((
+          SELECT AVG(EXTRACT(EPOCH FROM (ended_at - started_at)))
+          FROM filtered_sessions
+          WHERE ended_at IS NOT NULL
+        ), 0)::float AS avg_session_duration_seconds,
+        COALESCE((
+          SELECT COUNT(*)::float / NULLIF((SELECT COUNT(*) FROM filtered_sessions), 0)
+          FROM filtered_turns
+        ), 0)::float AS avg_turns_per_session
+    `,
+    params,
+  );
+
+  const row = summaryResult.rows[0];
+  const [sessions, turns, messages] = await Promise.all([
+    getTrendSeries("conversation_sessions", "started_at", filters),
+    getTrendSeries("conversation_turns", "created_at", filters),
+    getTrendSeries("conversation_messages", "created_at", filters),
+  ]);
+
+  return {
+    totals: {
+      totalSessions: Number(row.total_sessions),
+      openSessions: Number(row.open_sessions),
+      endedSessions: Number(row.ended_sessions),
+      totalTurns: Number(row.total_turns),
+      totalMessages: Number(row.total_messages),
+      distinctPatients: Number(row.distinct_patients),
+      smallTalkTurns: Number(row.small_talk_turns),
+      webSearchTurns: Number(row.web_search_turns),
+      syncedMessages: Number(row.synced_messages),
+      avgSessionDurationSeconds: Number(row.avg_session_duration_seconds),
+      avgTurnsPerSession: Number(row.avg_turns_per_session),
+    },
+    trends: {
+      sessions,
+      turns,
+      messages,
+    },
+  };
+}
+
+export async function getConversations(filters: DashboardFilters): Promise<SessionListResult> {
+  const db = getDb();
+  const { whereSql, params } = buildSessionFilters(filters);
+  const offset = (filters.page - 1) * filters.pageSize;
+  const sortField = {
+    started_at: "s.started_at",
+    ended_at: "s.ended_at",
+    patient_id: "s.patient_id",
+    status: "s.status",
+  }[filters.sortBy];
+
+  const countResult = await db.query(
+    `
+      SELECT COUNT(*)::int AS total
+      FROM conversation_sessions s
+      ${whereSql}
+    `,
+    params,
+  );
+
+  const rowsResult = await db.query(
+    `
+      SELECT
+        s.session_id,
+        s.patient_id,
+        s.device_id,
+        s.started_at,
+        s.ended_at,
+        s.status,
+        COALESCE(EXTRACT(EPOCH FROM (COALESCE(s.ended_at, NOW()) - s.started_at)), 0)::float AS duration_seconds,
+        COUNT(DISTINCT t.turn_id)::int AS turn_count,
+        COUNT(DISTINCT m.message_id)::int AS message_count,
+        MAX(m.created_at) AS last_message_at,
+        COUNT(DISTINCT t.turn_id) FILTER (WHERE t.is_small_talk = TRUE)::int AS small_talk_turns,
+        COUNT(DISTINCT t.turn_id) FILTER (WHERE t.needs_web_search = TRUE)::int AS web_search_turns
+      FROM conversation_sessions s
+      LEFT JOIN conversation_turns t ON t.session_id = s.session_id
+      LEFT JOIN conversation_messages m ON m.session_id = s.session_id
+      ${whereSql}
+      GROUP BY s.session_id
+      ORDER BY ${sortField} ${filters.sortDir.toUpperCase()}, s.started_at DESC
+      LIMIT $${params.length + 1}
+      OFFSET $${params.length + 2}
+    `,
+    [...params, filters.pageSize, offset],
+  );
+
+  const total = Number(countResult.rows[0]?.total ?? 0);
+
+  return {
+    items: rowsResult.rows.map((row) => mapSessionRow(row)),
+    total,
+    page: filters.page,
+    pageSize: filters.pageSize,
+    totalPages: Math.max(1, Math.ceil(total / filters.pageSize)),
+  };
+}
+
+export async function getConversationDetail(sessionId: string): Promise<SessionDetail | null> {
+  const db = getDb();
+  const sessionResult = await db.query(
+    `
+      SELECT
+        s.session_id,
+        s.patient_id,
+        s.device_id,
+        s.started_at,
+        s.ended_at,
+        s.status,
+        COALESCE(EXTRACT(EPOCH FROM (COALESCE(s.ended_at, NOW()) - s.started_at)), 0)::float AS duration_seconds,
+        COUNT(DISTINCT t.turn_id)::int AS turn_count,
+        COUNT(DISTINCT m.message_id)::int AS message_count,
+        MAX(m.created_at) AS last_message_at,
+        COUNT(DISTINCT t.turn_id) FILTER (WHERE t.is_small_talk = TRUE)::int AS small_talk_turns,
+        COUNT(DISTINCT t.turn_id) FILTER (WHERE t.needs_web_search = TRUE)::int AS web_search_turns
+      FROM conversation_sessions s
+      LEFT JOIN conversation_turns t ON t.session_id = s.session_id
+      LEFT JOIN conversation_messages m ON m.session_id = s.session_id
+      WHERE s.session_id = $1::uuid
+      GROUP BY s.session_id
+    `,
+    [sessionId],
+  );
+
+  const sessionRow = sessionResult.rows[0];
+  if (!sessionRow) {
+    return null;
+  }
+
+  const [messagesResult, turnsResult] = await Promise.all([
+    db.query(
+      `
+        SELECT
+          message_id,
+          turn_id,
+          patient_id,
+          role,
+          text,
+          synced_with_hb,
+          created_at
+        FROM conversation_messages
+        WHERE session_id = $1::uuid
+        ORDER BY created_at ASC
+      `,
+      [sessionId],
+    ),
+    db.query(
+      `
+        SELECT
+          turn_id,
+          request_id,
+          patient_id,
+          raw_query,
+          cleaned_queries,
+          normalized_queries,
+          classification,
+          is_small_talk,
+          needs_web_search,
+          kb_item_ids,
+          calming_response,
+          small_talk_response,
+          final_response_text,
+          status,
+          created_at,
+          updated_at,
+          completed_at,
+          CASE
+            WHEN completed_at IS NULL THEN NULL
+            ELSE EXTRACT(EPOCH FROM (completed_at - created_at))
+          END::float AS duration_seconds
+        FROM conversation_turns
+        WHERE session_id = $1::uuid
+        ORDER BY created_at ASC
+      `,
+      [sessionId],
+    ),
+  ]);
+
+  const messages = messagesResult.rows.map((row) => ({
+    messageId: String(row.message_id),
+    turnId: row.turn_id ? String(row.turn_id) : null,
+    patientId: String(row.patient_id),
+    role: String(row.role),
+    text: String(row.text),
+    syncedWithHb: Boolean(row.synced_with_hb),
+    createdAt: String(row.created_at),
+  }));
+
+  const turns = turnsResult.rows.map((row) => ({
+    turnId: String(row.turn_id),
+    requestId: String(row.request_id),
+    patientId: String(row.patient_id),
+    rawQuery: String(row.raw_query),
+    cleanedQueries: (row.cleaned_queries as string[] | null) ?? null,
+    normalizedQueries: (row.normalized_queries as string[] | null) ?? null,
+    classification: (row.classification as SessionDetail["turns"][number]["classification"]) ?? null,
+    isSmallTalk: Boolean(row.is_small_talk),
+    needsWebSearch: Boolean(row.needs_web_search),
+    kbItemIds: (row.kb_item_ids as string[] | null) ?? null,
+    calmingResponse: row.calming_response ? String(row.calming_response) : null,
+    smallTalkResponse: row.small_talk_response ? String(row.small_talk_response) : null,
+    finalResponseText: row.final_response_text ? String(row.final_response_text) : null,
+    status: String(row.status),
+    createdAt: String(row.created_at),
+    updatedAt: row.updated_at ? String(row.updated_at) : null,
+    completedAt: row.completed_at ? String(row.completed_at) : null,
+    durationSeconds: row.duration_seconds === null ? null : Number(row.duration_seconds),
+  }));
+
+  const countValues = <T extends { label: string; value: number }>(items: T[]) =>
+    items.sort((a, b) => b.value - a.value).slice(0, 8);
+
+  const messageRoleMap = new Map<string, number>();
+  for (const message of messages) {
+    messageRoleMap.set(message.role, (messageRoleMap.get(message.role) ?? 0) + 1);
+  }
+
+  const intentMap = new Map<string, number>();
+  const categoryMap = new Map<string, number>();
+  const subcategoryMap = new Map<string, number>();
+
+  for (const turn of turns) {
+    for (const item of turn.classification ?? []) {
+      intentMap.set(item.intent, (intentMap.get(item.intent) ?? 0) + 1);
+      categoryMap.set(item.category, (categoryMap.get(item.category) ?? 0) + 1);
+      subcategoryMap.set(item.subcategory, (subcategoryMap.get(item.subcategory) ?? 0) + 1);
+    }
+  }
+
+  return {
+    session: mapSessionRow(sessionRow),
+    messages,
+    turns,
+    insights: {
+      messageRoleCounts: countValues(Array.from(messageRoleMap.entries()).map(([label, value]) => ({ label, value }))),
+      intentCounts: countValues(Array.from(intentMap.entries()).map(([label, value]) => ({ label, value }))),
+      categoryCounts: countValues(Array.from(categoryMap.entries()).map(([label, value]) => ({ label, value }))),
+      subcategoryCounts: countValues(Array.from(subcategoryMap.entries()).map(([label, value]) => ({ label, value }))),
+      kbHitRate: safeRate(turns.filter((turn) => (turn.kbItemIds?.length ?? 0) > 0).length, turns.length),
+      webSearchRate: safeRate(turns.filter((turn) => turn.needsWebSearch).length, turns.length),
+      smallTalkRate: safeRate(turns.filter((turn) => turn.isSmallTalk).length, turns.length),
+    },
+  };
+}
+
+export async function getInsights(filters: DashboardFilters): Promise<InsightsPayload> {
+  const db = getDb();
+  const { whereSql, params } = buildSessionFilters(filters);
+
+  const [sessionStatusResult, messageRoleResult, classificationResult, rateResult] = await Promise.all([
+    db.query(
+      `
+        SELECT s.status AS label, COUNT(*)::int AS value
+        FROM conversation_sessions s
+        ${whereSql}
+        GROUP BY s.status
+        ORDER BY value DESC, label ASC
+      `,
+      params,
+    ),
+    db.query(
+      `
+        SELECT m.role AS label, COUNT(*)::int AS value
+        FROM conversation_messages m
+        INNER JOIN conversation_sessions s ON s.session_id = m.session_id
+        ${whereSql}
+        GROUP BY m.role
+        ORDER BY value DESC, label ASC
+      `,
+      params,
+    ),
+    db.query(
+      `
+        SELECT
+          COALESCE(item->>'intent', 'UNKNOWN') AS intent,
+          COALESCE(item->>'category', 'UNKNOWN') AS category,
+          COALESCE(item->>'subcategory', 'UNKNOWN') AS subcategory
+        FROM conversation_turns t
+        INNER JOIN conversation_sessions s ON s.session_id = t.session_id
+        CROSS JOIN LATERAL jsonb_array_elements(COALESCE(t.classification, '[]'::jsonb)) item
+        ${whereSql}
+      `,
+      params,
+    ),
+    db.query(
+      `
+        WITH filtered_sessions AS (
+          SELECT s.session_id
+          FROM conversation_sessions s
+          ${whereSql}
+        ),
+        filtered_turns AS (
+          SELECT t.*
+          FROM conversation_turns t
+          INNER JOIN filtered_sessions s ON s.session_id = t.session_id
+        ),
+        filtered_messages AS (
+          SELECT m.*
+          FROM conversation_messages m
+          INNER JOIN filtered_sessions s ON s.session_id = m.session_id
+        )
+        SELECT
+          COUNT(*) FILTER (WHERE is_small_talk = TRUE)::int AS small_talk_turns,
+          COUNT(*) FILTER (WHERE needs_web_search = TRUE)::int AS web_search_turns,
+          COUNT(*) FILTER (WHERE COALESCE(jsonb_array_length(kb_item_ids), 0) > 0)::int AS kb_hit_turns,
+          (SELECT COUNT(*)::int FROM filtered_turns) AS total_turns,
+          (SELECT COUNT(*) FILTER (WHERE synced_with_hb = TRUE)::int FROM filtered_messages) AS synced_messages,
+          (SELECT COUNT(*)::int FROM filtered_messages) AS total_messages
+        FROM filtered_turns
+      `,
+      params,
+    ),
+  ]);
+
+  const countMap = (key: "intent" | "category" | "subcategory") => {
+    const map = new Map<string, number>();
+    for (const row of classificationResult.rows) {
+      const label = String(row[key]);
+      map.set(label, (map.get(label) ?? 0) + 1);
+    }
+    return Array.from(map.entries())
+      .map(([label, value]) => ({ label, value }))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 12);
+  };
+
+  const rateRow = rateResult.rows[0] ?? {};
+  const totalTurns = Number(rateRow.total_turns ?? 0);
+  const totalMessages = Number(rateRow.total_messages ?? 0);
+
+  return {
+    distributions: {
+      sessionStatus: sessionStatusResult.rows.map((row) => ({
+        label: String(row.label),
+        value: Number(row.value),
+      })),
+      messageRoles: messageRoleResult.rows.map((row) => ({
+        label: String(row.label),
+        value: Number(row.value),
+      })),
+      intents: countMap("intent"),
+      categories: countMap("category"),
+      subcategories: countMap("subcategory"),
+    },
+    rates: {
+      smallTalkRate: safeRate(Number(rateRow.small_talk_turns ?? 0), totalTurns),
+      webSearchRate: safeRate(Number(rateRow.web_search_turns ?? 0), totalTurns),
+      kbHitRate: safeRate(Number(rateRow.kb_hit_turns ?? 0), totalTurns),
+      syncedWithHbRate: safeRate(Number(rateRow.synced_messages ?? 0), totalMessages),
+    },
+  };
+}
+
+export async function getDashboardOverview(filters: DashboardFilters): Promise<DashboardOverview> {
+  const db = getDb();
+  const { whereSql, params } = buildSessionFilters(filters);
+
+  const [result, statusResult, devicesResult, usersResult, chats, messages, turns] = await Promise.all([
+    db.query(
+    `
+      WITH filtered_sessions AS (
+        SELECT s.*
+        FROM conversation_sessions s
+        ${whereSql}
+      ),
+      filtered_turns AS (
+        SELECT t.*
+        FROM conversation_turns t
+        INNER JOIN filtered_sessions s ON s.session_id = t.session_id
+      )
+      SELECT
+        (
+          SELECT COUNT(DISTINCT patient_id)::int
+          FROM filtered_sessions
+          WHERE status = 'active' OR ended_at IS NULL
+        ) AS active_users,
+        (
+          SELECT COUNT(*)::int
+          FROM filtered_sessions
+          WHERE status = 'active' OR ended_at IS NULL
+        ) AS active_sessions,
+        (SELECT COUNT(*)::int FROM filtered_sessions) AS total_chats,
+        COALESCE(
+          (
+            SELECT AVG(EXTRACT(EPOCH FROM (completed_at - created_at)))
+            FROM filtered_turns
+            WHERE completed_at IS NOT NULL
+          ),
+          0
+        )::float AS avg_turn_processing_seconds,
+        COALESCE(
+          (
+            (
+              SELECT COUNT(*) FILTER (WHERE needs_web_search = TRUE)::float
+              FROM filtered_turns
+            ) / NULLIF((SELECT COUNT(*)::float FROM filtered_turns), 0)
+          ) * 100,
+          0
+        )::float AS web_search_rate,
+        (SELECT COUNT(*)::int FROM conversation_messages m INNER JOIN filtered_sessions s ON s.session_id = m.session_id) AS total_messages,
+        COALESCE(
+          (
+            (
+              SELECT COUNT(*) FILTER (WHERE COALESCE(jsonb_array_length(kb_item_ids), 0) > 0)::float
+              FROM filtered_turns
+            ) / NULLIF((SELECT COUNT(*)::float FROM filtered_turns), 0)
+          ) * 100,
+          0
+        )::float AS kb_hit_rate,
+        COALESCE(
+          (
+            (
+              SELECT COUNT(*) FILTER (WHERE is_small_talk = TRUE)::float
+              FROM filtered_turns
+            ) / NULLIF((SELECT COUNT(*)::float FROM filtered_turns), 0)
+          ) * 100,
+          0
+        )::float AS small_talk_rate
+    `,
+    params,
+  ),
+    db.query(
+      `
+        SELECT s.status AS label, COUNT(*)::int AS value
+        FROM conversation_sessions s
+        ${whereSql}
+        GROUP BY s.status
+        ORDER BY value DESC, label ASC
+      `,
+      params,
+    ),
+    db.query(
+      `
+        SELECT COALESCE(NULLIF(s.device_id, ''), 'unknown') AS label, COUNT(*)::int AS value
+        FROM conversation_sessions s
+        ${whereSql}
+        GROUP BY 1
+        ORDER BY value DESC, label ASC
+        LIMIT 6
+      `,
+      params,
+    ),
+    db.query(
+      `
+        SELECT s.patient_id AS label, COUNT(*)::int AS value
+        FROM conversation_sessions s
+        ${whereSql}
+        GROUP BY 1
+        ORDER BY value DESC, label ASC
+        LIMIT 6
+      `,
+      params,
+    ),
+    getTrendSeries("conversation_sessions", "started_at", filters),
+    getTrendSeries("conversation_messages", "created_at", filters),
+    getTrendSeries("conversation_turns", "created_at", filters),
+  ]);
+
+  const row = result.rows[0];
+
+  return {
+    kpis: {
+      activeUsers: Number(row.active_users ?? 0),
+      activeSessions: Number(row.active_sessions ?? 0),
+      totalChats: Number(row.total_chats ?? 0),
+      avgTurnProcessingSeconds: Number(row.avg_turn_processing_seconds ?? 0),
+      webSearchRate: Number(row.web_search_rate ?? 0),
+      totalMessages: Number(row.total_messages ?? 0),
+      kbHitRate: Number(row.kb_hit_rate ?? 0),
+      smallTalkRate: Number(row.small_talk_rate ?? 0),
+    },
+    trends: {
+      chats,
+      messages,
+      turns,
+    },
+    distributions: {
+      status: statusResult.rows.map((row) => ({ label: String(row.label), value: Number(row.value) })),
+      topDevices: devicesResult.rows.map((row) => ({ label: String(row.label), value: Number(row.value) })),
+      topUsers: usersResult.rows.map((row) => ({ label: String(row.label), value: Number(row.value) })),
+    },
+  };
+}
+
+export async function getChatsFilterOptions(filters: DashboardFilters): Promise<ChatsFilterOptions> {
+  const db = getDb();
+  const dateParams: unknown[] = [filters.from, filters.to];
+
+  const usersResult = await db.query(
+    `
+      SELECT DISTINCT patient_id
+      FROM conversation_sessions
+      WHERE started_at >= $1::date
+        AND started_at < ($2::date + interval '1 day')
+      ORDER BY patient_id ASC
+      LIMIT 500
+    `,
+    dateParams,
+  );
+
+  let devices: string[] = [];
+  if (filters.patientId) {
+    const devicesResult = await db.query(
+      `
+        SELECT DISTINCT device_id
+        FROM conversation_sessions
+        WHERE started_at >= $1::date
+          AND started_at < ($2::date + interval '1 day')
+          AND patient_id = $3
+          AND device_id IS NOT NULL
+          AND device_id <> ''
+        ORDER BY device_id ASC
+        LIMIT 200
+      `,
+      [...dateParams, filters.patientId],
+    );
+    devices = devicesResult.rows.map((row) => String(row.device_id));
+  }
+
+  return {
+    users: usersResult.rows.map((row) => String(row.patient_id)),
+    devices,
+  };
+}

@@ -1,0 +1,159 @@
+export type DashboardFilters = {
+  from: string;
+  to: string;
+  patientId: string;
+  sessionId: string;
+  deviceId: string;
+  status: string;
+  isSmallTalk: string;
+  needsWebSearch: string;
+  syncedWithHb: string;
+  intent: string;
+  category: string;
+  subcategory: string;
+  page: number;
+  pageSize: number;
+  sortBy: "started_at" | "ended_at" | "patient_id" | "status";
+  sortDir: "asc" | "desc";
+};
+
+export type SummaryMetrics = {
+  totals: {
+    totalSessions: number;
+    openSessions: number;
+    endedSessions: number;
+    totalTurns: number;
+    totalMessages: number;
+    distinctPatients: number;
+    smallTalkTurns: number;
+    webSearchTurns: number;
+    syncedMessages: number;
+    avgSessionDurationSeconds: number;
+    avgTurnsPerSession: number;
+  };
+  trends: {
+    sessions: Array<{ day: string; value: number }>;
+    turns: Array<{ day: string; value: number }>;
+    messages: Array<{ day: string; value: number }>;
+  };
+};
+
+export type DashboardOverview = {
+  kpis: {
+    activeUsers: number;
+    activeSessions: number;
+    totalChats: number;
+    avgTurnProcessingSeconds: number;
+    webSearchRate: number;
+    totalMessages: number;
+    kbHitRate: number;
+    smallTalkRate: number;
+  };
+  trends: {
+    chats: Array<{ day: string; value: number }>;
+    messages: Array<{ day: string; value: number }>;
+    turns: Array<{ day: string; value: number }>;
+  };
+  distributions: {
+    status: Array<{ label: string; value: number }>;
+    topDevices: Array<{ label: string; value: number }>;
+    topUsers: Array<{ label: string; value: number }>;
+  };
+};
+
+export type SessionListItem = {
+  sessionId: string;
+  patientId: string;
+  deviceId: string | null;
+  startedAt: string;
+  endedAt: string | null;
+  status: string;
+  durationSeconds: number;
+  turnCount: number;
+  messageCount: number;
+  lastMessageAt: string | null;
+  smallTalkTurns: number;
+  webSearchTurns: number;
+};
+
+export type ChatsFilterOptions = {
+  users: string[];
+  devices: string[];
+};
+
+export type SessionListResult = {
+  items: SessionListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+};
+
+export type SessionMessage = {
+  messageId: string;
+  turnId: string | null;
+  patientId: string;
+  role: string;
+  text: string;
+  syncedWithHb: boolean;
+  createdAt: string;
+};
+
+export type ClassificationItem = {
+  intent: string;
+  category: string;
+  subcategory: string;
+  confidence: number;
+};
+
+export type SessionTurn = {
+  turnId: string;
+  requestId: string;
+  patientId: string;
+  rawQuery: string;
+  cleanedQueries: string[] | null;
+  normalizedQueries: string[] | null;
+  classification: ClassificationItem[] | null;
+  isSmallTalk: boolean;
+  needsWebSearch: boolean;
+  kbItemIds: string[] | null;
+  calmingResponse: string | null;
+  smallTalkResponse: string | null;
+  finalResponseText: string | null;
+  status: string;
+  createdAt: string;
+  updatedAt: string | null;
+  completedAt: string | null;
+  durationSeconds: number | null;
+};
+
+export type SessionDetail = {
+  session: SessionListItem;
+  messages: SessionMessage[];
+  turns: SessionTurn[];
+  insights: {
+    messageRoleCounts: Array<{ label: string; value: number }>;
+    intentCounts: Array<{ label: string; value: number }>;
+    categoryCounts: Array<{ label: string; value: number }>;
+    subcategoryCounts: Array<{ label: string; value: number }>;
+    kbHitRate: number;
+    webSearchRate: number;
+    smallTalkRate: number;
+  };
+};
+
+export type InsightsPayload = {
+  distributions: {
+    sessionStatus: Array<{ label: string; value: number }>;
+    messageRoles: Array<{ label: string; value: number }>;
+    intents: Array<{ label: string; value: number }>;
+    categories: Array<{ label: string; value: number }>;
+    subcategories: Array<{ label: string; value: number }>;
+  };
+  rates: {
+    smallTalkRate: number;
+    webSearchRate: number;
+    kbHitRate: number;
+    syncedWithHbRate: number;
+  };
+};

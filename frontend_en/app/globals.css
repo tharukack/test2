@@ -1,0 +1,28 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:root {
+  --app-bg:
+    radial-gradient(circle at 20% 10%, rgba(116, 197, 255, 0.2), transparent 30%),
+    radial-gradient(circle at 80% 0%, rgba(67, 97, 238, 0.14), transparent 24%),
+    linear-gradient(180deg, #f6fbff 0%, #edf4fb 48%, #f7fbff 100%);
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  background: var(--app-bg);
+  color: #152033;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
