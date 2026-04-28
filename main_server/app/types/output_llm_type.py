@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import Literal
+from typing import Literal, Optional
 from dataclasses import dataclass, field
 from datetime import date
 import time
@@ -27,10 +27,10 @@ class OpenAICleanResponse(BaseModel):
     small_talk_response: str
     calming_response: str
     needs_web_search: bool
+    remindPeriod: Optional[str]
 
 class OpenAIWebSearchResponse(BaseModel):
     speakable_text:str
 
 class OpenAIAgreementDecision(BaseModel):
     decision: Literal["AGREE", "DISAGREE", "UNCERTAIN"]
-

@@ -31,6 +31,7 @@ class MessageType(str, Enum):
     PROCESS_CONNECTIVITY_FILLER = "process_connectivity_filler",
     PROCESS_OPEN_DIALER = "process_open_dialer",
     PROCESS_CONNECT_HUMAN = "process_connect_human",
+    PROCESS_RECONNECT_REMINDER = "process_reconnect_reminder",
     PROCESS_SYNC_TRANSCRIPTION = "process_sync_transcription"
 
 class TranscriptionData(BaseModel):
@@ -77,6 +78,10 @@ class DialerTypeData(BaseModel):
     message: str
 class ConnectToHumanData(BaseModel):
     isCommand: bool
+
+class ReconnectReminderData(BaseModel):
+    remindPeriod: Optional[str] = None
+    responseText: Optional[str] = None
 
 class PatientInfo(BaseModel):
     firstName: Optional[str] = ""
@@ -133,6 +138,7 @@ class WSResponse(BaseModel):
             ConnectivityFiller,
             DialerTypeData,
             ConnectToHumanData,
+            ReconnectReminderData,
             SyncTranscriptionData,
             Dict[str, Any],   # fallback for untyped payloads
         ]

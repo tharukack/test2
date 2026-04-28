@@ -5,9 +5,15 @@ from app.services.router_service import IntentRouter
 from app.services.session.session_service import SessionManager
 from app.services.session.bugsy_session import BugsySession
 from app.services.llm_service_open_ai import LLMService
-from app.utils.text_utils import clean_and_split_text, normalize_fillers
-from app.utils.text_utils import parse_llm_json
-from app.utils.text_utils import canonicalize_tokens
+from app.utils.text_utils import (
+    clean_and_split_text,
+    normalize_fillers,
+    parse_llm_json,
+    canonicalize_tokens,
+    _format_reminder_period,
+    _map_sync_role,
+    _to_iso8601_z,
+)
 from app.services.kb_service_hybrid import KnowledgeBaseService
 from app.types.enum_types import MainIntentGroup, QuestionIntent, SmallTalkQSub, InformIntent, CommandIntent, BugsyControlCmdSub, SocialIntent, BugsyControlQSub, ContactMobileCmdSub
 from app.types.output_llm_type import OpenAICleanResponse, OpenAIWebSearchResponse, OpenAIAgreementDecision
@@ -27,8 +33,6 @@ import logging
 from typing import List, Dict, Tuple, Optional
 import uuid, json, time
 import asyncio
-from datetime import datetime
-from zoneinfo import ZoneInfo
 
 
 logger = logging.getLogger(__name__)
@@ -56,18 +60,6 @@ def _extract_bearer_token(authorization_header: str | None) -> str | None:
         return None
 
     return credentials.strip()
-
-
-def _map_sync_role(role: str) -> str:
-    if role == "user":
-        return "PATIENT"
-    if role == "assistant":
-        return "BUGSY"
-    return (role or "").upper()
-
-
-def _to_iso8601_z(value: datetime) -> str:
-    return value.astimezone(ZoneInfo("UTC")).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 @router.websocket("/ws")
@@ -498,6 +490,32 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
         await ws.send_json(response_msg.model_dump())
         await finalize_turn("Going to show heart trace on screen.")
         return
+
+    def getReconnectReminderPeriod() -> tuple[str, str]:
+        remind_period = llmCleanResponse.remindPeriod or "60"
+        reminder_period_text = _format_reminder_period(remind_period)
+        if reminder_period_text is None:
+            remind_period = "60"
+            reminder_period_text = "1 hour"
+        return remind_period, reminder_period_text
+
+    async def startReconnectReminder():
+        remind_period, reminder_period_text = getReconnectReminderPeriod()
+        response_text = f"Great, I'll remind you to reconnect the Bug in {reminder_period_text}."
+
+        response_msg = WSResponse(
+            type= MessageType.PROCESS_RECONNECT_REMINDER,
+            requestId=msg.requestId,
+            data= ReconnectReminderData(
+                remindPeriod=remind_period,
+                responseText=response_text
+            )
+        )
+
+        await ws.send_json(response_msg.model_dump())
+        await chat_history.add_assistant_message_temp(session, response_text, turn_id=turn_id)
+        await finalize_turn(response_text)
+        return
     
     async def openDialerMobile(dialerType: ContactMobileCmdSub):
         
@@ -624,6 +642,10 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
                         await startShowHeart()
                         return
 
+                    case CommandIntent.REMIND_RECONNECT_BUG_CMD:
+                        await startReconnectReminder()
+                        return
+
                     case CommandIntent.BUGSY_CONTROL_CMD:
                         match mainClassification.subcategory:
                             case BugsyControlCmdSub.REPEAT_TALK:
@@ -694,6 +716,23 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
                         return
                 elif(mainClassification.category == QuestionIntent.ASKING_HUMAN_Q):
                     await connectToHumanCount()
+                elif(mainClassification.category == QuestionIntent.REMIND_RECONNECT_BUG_Q):
+                    _, reminder_period_text = getReconnectReminderPeriod()
+                    reconnectReminderResp = f"Sure, would you like me to remind you to reconnect the Bug in {reminder_period_text}?"
+
+                    response_msg = WSResponseStream(
+                        requestId=msg.requestId,
+                        data=StreamData(
+                            chunk=reconnectReminderResp,
+                            isFinal=False
+                        )
+                    )
+                    await ws.send_json(response_msg.model_dump())
+                    await ws.send_json(WSResponseStreamFinal(requestId=msg.requestId).model_dump())
+
+                    await chat_history.add_assistant_message_temp(session, reconnectReminderResp, turn_id=turn_id)
+                    await finalize_turn(reconnectReminderResp)
+                    return
 
     # checking the connectivity data
     if(check_connectivity_data_needed(llmCleanResponse.classification)):

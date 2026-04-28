@@ -1,6 +1,47 @@
 import re
-from typing import List
+from datetime import datetime
+from typing import List, Optional
+from zoneinfo import ZoneInfo
 import json
+
+
+def _map_sync_role(role: str) -> str:
+    if role == "user":
+        return "PATIENT"
+    if role == "assistant":
+        return "BUGSY"
+    return (role or "").upper()
+
+
+def _to_iso8601_z(value: datetime) -> str:
+    return value.astimezone(ZoneInfo("UTC")).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _format_reminder_period(remind_period: Optional[str]) -> Optional[str]:
+    if remind_period is None:
+        return None
+
+    try:
+        minutes = int(float(remind_period.strip()))
+    except (AttributeError, ValueError):
+        return None
+
+    if minutes <= 0:
+        return None
+
+    hours, remaining_minutes = divmod(minutes, 60)
+    parts: list[str] = []
+
+    if hours:
+        parts.append(f"{hours} hour" if hours == 1 else f"{hours} hours")
+    if remaining_minutes:
+        parts.append(
+            f"{remaining_minutes} minute"
+            if remaining_minutes == 1
+            else f"{remaining_minutes} minutes"
+        )
+
+    return " and ".join(parts)
 
 
 def clean_and_split_text(text: str) -> List[str]:

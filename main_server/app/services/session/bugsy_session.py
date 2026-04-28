@@ -58,6 +58,13 @@ class BugsySession:
         connectivity_data = payload.get("connectivityData")
         last_llm_output = payload.get("lastLlmOutput")
         last_norm_pairs = payload.get("lastNormPairs")
+        if last_llm_output is not None:
+            if "remindPeriod" not in last_llm_output:
+                old_payload = last_llm_output.pop("payload", {}) or {}
+                last_llm_output["remindPeriod"] = old_payload.get("remindPeriod")
+            remind_period = last_llm_output["remindPeriod"]
+            if remind_period is not None:
+                last_llm_output["remindPeriod"] = str(remind_period)
 
         return cls(
             patientId=payload["patientId"],
