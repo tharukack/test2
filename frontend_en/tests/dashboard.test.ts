@@ -95,3 +95,63 @@ describe("getDashboardOverview", async () => {
     expect(query).toHaveBeenCalledTimes(7);
   });
 });
+
+describe("endConversationSessionManually", async () => {
+  const { endConversationSessionManually } = await import("@/lib/dashboard");
+
+  beforeEach(() => {
+    query.mockReset();
+  });
+
+  it("marks an eligible session as ended", async () => {
+    const sessionId = "11111111-1111-4111-8111-111111111111";
+    query.mockResolvedValueOnce({
+      rows: [
+        {
+          session_id: sessionId,
+          patient_id: "patient-1",
+          user_display_name: null,
+          device_id: null,
+          started_at: "2026-04-01T00:00:00.000Z",
+          ended_at: "2026-04-03T00:00:00.000Z",
+          status: "ended",
+          can_end_manually: false,
+          duration_seconds: 172800,
+          turn_count: 0,
+          message_count: 0,
+          last_message_at: null,
+          small_talk_turns: 0,
+          web_search_turns: 0,
+        },
+      ],
+    });
+
+    const result = await endConversationSessionManually(sessionId);
+
+    expect(result.status).toBe("ended");
+    if (result.status === "ended") {
+      expect(result.session.status).toBe("ended");
+      expect(result.session.canEndManually).toBe(false);
+    }
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0][0]).toContain("UPDATE conversation_sessions");
+  });
+
+  it("returns too_new when the session is not 48 hours old", async () => {
+    const sessionId = "11111111-1111-4111-8111-111111111111";
+    query
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            session_id: sessionId,
+            started_at: "2026-05-04T00:00:00.000Z",
+            ended_at: null,
+          },
+        ],
+      });
+
+    await expect(endConversationSessionManually(sessionId)).resolves.toEqual({ status: "too_new" });
+    expect(query).toHaveBeenCalledTimes(2);
+  });
+});

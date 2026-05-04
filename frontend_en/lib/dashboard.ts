@@ -4,6 +4,7 @@ import {
   DashboardFilters,
   DashboardOverview,
   InsightsPayload,
+  ManualEndSessionResult,
   SessionDetail,
   SessionListItem,
   SessionListResult,
@@ -18,6 +19,8 @@ type SqlParts = {
 
 const USER_DISPLAY_SQL = `COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', ud.first_name, ud.last_name)), ''), s.patient_id)`;
 const USER_DISPLAY_AGG_SQL = `MAX(${USER_DISPLAY_SQL})`;
+const MANUAL_END_ELIGIBILITY_MS = 48 * 60 * 60 * 1000;
+const MANUAL_END_ELIGIBLE_SQL = `(s.ended_at IS NULL AND s.started_at <= NOW() - INTERVAL '48 hours')`;
 
 function buildSessionFilters(filters: DashboardFilters): SqlParts {
   const conditions: string[] = [];
@@ -131,13 +134,21 @@ function buildSessionFilters(filters: DashboardFilters): SqlParts {
 }
 
 function mapSessionRow(row: Record<string, unknown>): SessionListItem {
+  const startedAt = String(row.started_at);
+  const endedAt = row.ended_at ? String(row.ended_at) : null;
+  const startedAtMs = Date.parse(startedAt);
+  const canEndManually =
+    typeof row.can_end_manually === "boolean"
+      ? row.can_end_manually
+      : !endedAt && !Number.isNaN(startedAtMs) && Date.now() - startedAtMs >= MANUAL_END_ELIGIBILITY_MS;
+
   return {
     sessionId: String(row.session_id),
     patientId: String(row.patient_id),
     userDisplayName: String(row.user_display_name ?? row.patient_id),
     deviceId: row.device_id ? String(row.device_id) : null,
-    startedAt: String(row.started_at),
-    endedAt: row.ended_at ? String(row.ended_at) : null,
+    startedAt,
+    endedAt,
     status: String(row.status),
     durationSeconds: Number(row.duration_seconds ?? 0),
     turnCount: Number(row.turn_count ?? 0),
@@ -145,6 +156,7 @@ function mapSessionRow(row: Record<string, unknown>): SessionListItem {
     lastMessageAt: row.last_message_at ? String(row.last_message_at) : null,
     smallTalkTurns: Number(row.small_talk_turns ?? 0),
     webSearchTurns: Number(row.web_search_turns ?? 0),
+    canEndManually,
   };
 }
 
@@ -306,6 +318,7 @@ export async function getConversations(filters: DashboardFilters): Promise<Sessi
         s.started_at,
         s.ended_at,
         s.status,
+        ${MANUAL_END_ELIGIBLE_SQL} AS can_end_manually,
         COALESCE(EXTRACT(EPOCH FROM (COALESCE(s.ended_at, NOW()) - s.started_at)), 0)::float AS duration_seconds,
         COUNT(DISTINCT t.turn_id)::int AS turn_count,
         COUNT(DISTINCT m.message_id)::int AS message_count,
@@ -348,6 +361,7 @@ export async function getConversationDetail(sessionId: string): Promise<SessionD
         s.started_at,
         s.ended_at,
         s.status,
+        ${MANUAL_END_ELIGIBLE_SQL} AS can_end_manually,
         COALESCE(EXTRACT(EPOCH FROM (COALESCE(s.ended_at, NOW()) - s.started_at)), 0)::float AS duration_seconds,
         COUNT(DISTINCT t.turn_id)::int AS turn_count,
         COUNT(DISTINCT m.message_id)::int AS message_count,
@@ -483,6 +497,65 @@ export async function getConversationDetail(sessionId: string): Promise<SessionD
       smallTalkRate: safeRate(turns.filter((turn) => turn.isSmallTalk).length, turns.length),
     },
   };
+}
+
+export async function endConversationSessionManually(sessionId: string): Promise<ManualEndSessionResult> {
+  const db = getDb();
+  const updateResult = await db.query(
+    `
+      UPDATE conversation_sessions s
+      SET
+        status = 'ended',
+        ended_at = NOW()
+      WHERE s.session_id = $1::uuid
+        AND s.ended_at IS NULL
+        AND s.started_at <= NOW() - INTERVAL '48 hours'
+      RETURNING
+        s.session_id,
+        s.patient_id,
+        NULL::text AS user_display_name,
+        s.device_id,
+        s.started_at,
+        s.ended_at,
+        s.status,
+        FALSE AS can_end_manually,
+        COALESCE(EXTRACT(EPOCH FROM (s.ended_at - s.started_at)), 0)::float AS duration_seconds,
+        0::int AS turn_count,
+        0::int AS message_count,
+        NULL::timestamptz AS last_message_at,
+        0::int AS small_talk_turns,
+        0::int AS web_search_turns
+    `,
+    [sessionId],
+  );
+
+  const updatedRow = updateResult.rows[0];
+  if (updatedRow) {
+    return { status: "ended", session: mapSessionRow(updatedRow) };
+  }
+
+  const sessionResult = await db.query(
+    `
+      SELECT
+        session_id,
+        started_at,
+        ended_at
+      FROM conversation_sessions
+      WHERE session_id = $1::uuid
+    `,
+    [sessionId],
+  );
+
+  const existing = sessionResult.rows[0];
+  if (!existing) {
+    return { status: "not_found" };
+  }
+
+  if (existing.ended_at) {
+    return { status: "already_ended" };
+  }
+
+  return { status: "too_new" };
 }
 
 export async function getInsights(filters: DashboardFilters): Promise<InsightsPayload> {

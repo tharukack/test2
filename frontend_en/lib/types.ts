@@ -75,7 +75,14 @@ export type SessionListItem = {
   lastMessageAt: string | null;
   smallTalkTurns: number;
   webSearchTurns: number;
+  canEndManually: boolean;
 };
+
+export type ManualEndSessionResult =
+  | { status: "ended"; session: SessionListItem }
+  | { status: "not_found" }
+  | { status: "already_ended" }
+  | { status: "too_new" };
 
 export type UserOption = {
   value: string;

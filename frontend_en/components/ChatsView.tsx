@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
+  Alert,
   Badge,
   Button,
   Card,
@@ -24,7 +25,7 @@ import { DatePickerInput } from "@mantine/dates";
 
 import { formatDateTime, formatDuration, formatPercent } from "@/lib/format";
 import { toSearchParams } from "@/lib/filters";
-import { ChatsFilterOptions, DashboardFilters, SessionDetail, SessionListResult } from "@/lib/types";
+import { ChatsFilterOptions, DashboardFilters, SessionDetail, SessionListItem, SessionListResult } from "@/lib/types";
 
 type ChatsViewProps = {
   filters: DashboardFilters;
@@ -63,6 +64,16 @@ function withSelection(filters: DashboardFilters, page: number, selectedSessionI
   return params.toString();
 }
 
+function getManualEndButtonTitle(session: SessionListItem) {
+  if (session.canEndManually) {
+    return "End session";
+  }
+  if (session.endedAt) {
+    return "Session already ended";
+  }
+  return "Available 48 hours after session start";
+}
+
 export function ChatsView({ filters, options, result, selectedSessionId, detail }: ChatsViewProps) {
   const router = useRouter();
   const [userId, setUserId] = useState(filters.patientId);
@@ -71,6 +82,8 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
   const [sessionId, setSessionId] = useState(filters.sessionId);
   const [from, setFrom] = useState<Date | null>(parseDateValue(filters.from));
   const [to, setTo] = useState<Date | null>(parseDateValue(filters.to));
+  const [endingSessionId, setEndingSessionId] = useState<string | null>(null);
+  const [endError, setEndError] = useState("");
 
   function apply(next: Partial<DashboardFilters> = {}) {
     const query = toSearchParams({
@@ -85,6 +98,58 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
       ...next,
     });
     router.push(`/chats?${query}`);
+  }
+
+  async function endSession(session: SessionListItem) {
+    if (!session.canEndManually || endingSessionId) {
+      return;
+    }
+
+    const confirmed = window.confirm(`End session ${session.sessionId.slice(0, 8)} now?`);
+    if (!confirmed) {
+      return;
+    }
+
+    setEndError("");
+    setEndingSessionId(session.sessionId);
+
+    try {
+      const response = await fetch(`/api/conversations/${encodeURIComponent(session.sessionId)}/end`, {
+        method: "POST",
+      });
+
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(payload?.error ?? "Could not end session");
+      }
+
+      router.refresh();
+    } catch (error) {
+      setEndError(error instanceof Error ? error.message : "Could not end session");
+    } finally {
+      setEndingSessionId(null);
+    }
+  }
+
+  function renderManualEndButton(session: SessionListItem, label = "End") {
+    return (
+      <Button
+        type="button"
+        size={label === "End" ? "compact-xs" : "xs"}
+        variant="light"
+        color="red"
+        disabled={!session.canEndManually || (endingSessionId !== null && endingSessionId !== session.sessionId)}
+        loading={endingSessionId === session.sessionId}
+        title={getManualEndButtonTitle(session)}
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          void endSession(session);
+        }}
+      >
+        {label}
+      </Button>
+    );
   }
 
   return (
@@ -174,6 +239,12 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
         </Stack>
       </Card>
 
+      {endError ? (
+        <Alert color="red" variant="light" withCloseButton onClose={() => setEndError("")}>
+          {endError}
+        </Alert>
+      ) : null}
+
       <Grid gutter="md">
         <Grid.Col span={{ base: 12, xl: 1.75 }}>
           <Card p="xs" h="calc(100vh - 260px)">
@@ -194,8 +265,6 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
                     return (
                       <Paper
                         key={item.sessionId}
-                        component={Link}
-                        href={href}
                         p={8}
                         radius="md"
                         withBorder
@@ -208,7 +277,13 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
                       >
                         <Stack gap={4}>
                           <Group justify="space-between" wrap="nowrap" gap={4} align="flex-start">
-                            <Text size="xs" c="dimmed" style={{ lineHeight: 1.3 }}>
+                            <Text
+                              component={Link}
+                              href={href}
+                              size="xs"
+                              c="dimmed"
+                              style={{ lineHeight: 1.3, minWidth: 0 }}
+                            >
                               {formatSessionStamp(item.startedAt)}
                             </Text>
                             <Badge
@@ -220,9 +295,19 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
                               {item.status}
                             </Badge>
                           </Group>
-                          <Text size="xs" c="dimmed" ff="var(--font-mono), monospace" style={{ lineHeight: 1.25 }}>
-                            {item.sessionId.slice(0, 8)}
-                          </Text>
+                          <Group justify="space-between" wrap="nowrap" gap={4}>
+                            <Text
+                              component={Link}
+                              href={href}
+                              size="xs"
+                              c="dimmed"
+                              ff="var(--font-mono), monospace"
+                              style={{ lineHeight: 1.25, minWidth: 0 }}
+                            >
+                              {item.sessionId.slice(0, 8)}
+                            </Text>
+                            {renderManualEndButton(item)}
+                          </Group>
                         </Stack>
                       </Paper>
                     );
@@ -278,9 +363,12 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
                       {detail.session.deviceId ? ` • Device ${detail.session.deviceId}` : ""}
                     </Text>
                   </Stack>
-                  <Badge variant="light" color={detail.session.status === "active" ? "green" : "gray"}>
-                    {detail.session.status}
-                  </Badge>
+                  <Group gap="xs" justify="flex-end">
+                    <Badge variant="light" color={detail.session.status === "active" ? "green" : "gray"}>
+                      {detail.session.status}
+                    </Badge>
+                    {renderManualEndButton(detail.session, "End session")}
+                  </Group>
                 </Group>
 
                 <ScrollArea.Autosize mah="100%" offsetScrollbars>
