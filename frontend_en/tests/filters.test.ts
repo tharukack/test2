@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { getDefaultDateRange, parseFilters, toSearchParams } from "@/lib/filters";
+import { formatFilterDate, getDefaultDateRange, parseFilters, toSearchParams } from "@/lib/filters";
 
 describe("parseFilters", () => {
+  it("formats selected calendar dates without UTC date shifting", () => {
+    expect(formatFilterDate(new Date(2026, 4, 4))).toBe("2026-05-04");
+  });
+
   it("applies defaults for dates, paging, and sorting", () => {
     const result = parseFilters({});
     const defaults = getDefaultDateRange();

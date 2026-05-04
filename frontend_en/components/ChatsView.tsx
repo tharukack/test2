@@ -24,7 +24,7 @@ import {
 import { DatePickerInput } from "@mantine/dates";
 
 import { formatDateTime, formatDuration, formatPercent } from "@/lib/format";
-import { toSearchParams } from "@/lib/filters";
+import { formatFilterDate, toSearchParams } from "@/lib/filters";
 import { ChatsFilterOptions, DashboardFilters, SessionDetail, SessionListItem, SessionListResult } from "@/lib/types";
 
 type ChatsViewProps = {
@@ -39,7 +39,7 @@ function formatDateValue(value: Date | null) {
   if (!value) {
     return "";
   }
-  return value.toISOString().slice(0, 10);
+  return formatFilterDate(value);
 }
 
 function parseDateValue(value: string) {

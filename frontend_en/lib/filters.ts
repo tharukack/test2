@@ -4,15 +4,18 @@ const DEFAULT_PAGE_SIZE = 25;
 const SORT_FIELDS = new Set(["started_at", "ended_at", "patient_id", "status"]);
 const SORT_DIRECTIONS = new Set(["asc", "desc"]);
 
-function isoDateString(date: Date): string {
-  return date.toISOString().slice(0, 10);
+export function formatFilterDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 export function getDefaultDateRange() {
   const to = new Date();
   return {
     from: "1970-01-01",
-    to: isoDateString(to),
+    to: formatFilterDate(to),
   };
 }
 
