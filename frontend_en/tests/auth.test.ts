@@ -11,6 +11,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/config", () => ({
   getAdminCredentials: () => ({ username: "admin", password: "secret" }),
   getSessionSecret: () => "top-secret",
+  shouldUseSessionCookieSecure: () => false,
 }));
 
 describe("auth validation", async () => {

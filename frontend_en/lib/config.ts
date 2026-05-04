@@ -31,6 +31,15 @@ export function shouldUseDbSsl(): boolean {
   return (env.DB_SSL ?? "false").toLowerCase() === "true";
 }
 
+export function shouldUseSessionCookieSecure(): boolean {
+  const configured = env.SESSION_COOKIE_SECURE;
+  if (configured) {
+    return configured.toLowerCase() === "true";
+  }
+
+  return env.NODE_ENV === "production";
+}
+
 export function getAdminCredentials() {
   return {
     username: requireEnv("ADMIN_USERNAME"),

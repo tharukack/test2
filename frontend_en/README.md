@@ -18,6 +18,7 @@ Create a `.env.local` from `.env.example`.
 - `ADMIN_USERNAME`: dashboard login username
 - `ADMIN_PASSWORD`: dashboard login password
 - `SESSION_SECRET`: signing secret for the admin session cookie
+- `SESSION_COOKIE_SECURE`: `true` for HTTPS, `false` for HTTP staging/local access
 - `HOSTNAME`: bind host for the Next.js server, use `0.0.0.0` in Docker
 - `PORT`: app port, defaults to `3000`
 - `FRONTEND_PORT_LOCAL`: local published Docker port, defaults to `3001`

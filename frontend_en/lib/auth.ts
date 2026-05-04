@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-import { getAdminCredentials, getSessionSecret } from "@/lib/config";
+import { getAdminCredentials, getSessionSecret, shouldUseSessionCookieSecure } from "@/lib/config";
 
 const COOKIE_NAME = "bugsy_dashboard_session";
 
@@ -64,7 +64,7 @@ export async function createSession(username: string): Promise<void> {
   store.set(COOKIE_NAME, encodeToken(username), {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: shouldUseSessionCookieSecure(),
     path: "/",
     maxAge: 60 * 60 * 12,
   });
@@ -75,7 +75,7 @@ export async function clearSession(): Promise<void> {
   store.set(COOKIE_NAME, "", {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: shouldUseSessionCookieSecure(),
     path: "/",
     maxAge: 0,
   });
