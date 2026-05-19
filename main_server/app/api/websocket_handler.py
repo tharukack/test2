@@ -716,7 +716,6 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
                         return
                 elif(mainClassification.category == QuestionIntent.ASKING_HUMAN_Q):
                     await connectToHumanCount()
-                    return
                 elif(mainClassification.category == QuestionIntent.REMIND_RECONNECT_BUG_Q):
                     _, reminder_period_text = getReconnectReminderPeriod()
                     reconnectReminderResp = f"Sure, would you like me to remind you to reconnect the Bug in {reminder_period_text}?"
