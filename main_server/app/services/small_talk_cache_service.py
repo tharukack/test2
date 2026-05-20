@@ -24,6 +24,20 @@ config = Config()
 
 
 _WORD_RE = re.compile(r"[a-zA-Z']+")
+_FILLER_WORDS = {
+    "ah",
+    "eh",
+    "em",
+    "erm",
+    "hm",
+    "hmm",
+    "mm",
+    "mmm",
+    "uh",
+    "uhh",
+    "um",
+    "umm",
+}
 _BLOCKED_RE = re.compile(
     r"\b("
     r"dizzy|chest|pain|faint|breath|breathing|palpitation|palpitations|"
@@ -63,7 +77,11 @@ class SmallTalkCacheService:
         return " ".join(words)
 
     def clean_lookup_text(self, text: str) -> str:
-        words = self.normalize_query(text).split()
+        words = [
+            word
+            for word in self.normalize_query(text).split()
+            if word not in _FILLER_WORDS
+        ]
         if not words:
             return ""
 

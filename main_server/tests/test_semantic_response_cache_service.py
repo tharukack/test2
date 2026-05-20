@@ -155,6 +155,17 @@ class SmallTalkCacheServiceTests(unittest.TestCase):
 
         self.assertEqual(cleaned, "hey how are you")
 
+    def test_filler_words_are_cleaned_before_lookup(self):
+        cleaned = self.service.clean_lookup_text("Um uh mmm hey, how are you?")
+
+        self.assertEqual(cleaned, "hey how are you")
+
+    def test_only_filler_words_are_not_safe_for_lookup(self):
+        safe, status = self.service.is_safe_lookup_text("um uh mmm")
+
+        self.assertFalse(safe)
+        self.assertEqual(status, "empty")
+
     def test_repeated_phrase_is_cleaned_before_lookup(self):
         cleaned = self.service.clean_lookup_text("How are you? How are you?")
 
