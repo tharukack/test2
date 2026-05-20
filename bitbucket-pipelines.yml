@@ -1,0 +1,69 @@
+image: atlassian/default-image:4
+
+definitions:
+  services:
+    docker:
+      memory: 4096
+
+  caches:
+    pip: ~/.cache/pip
+
+  steps:
+    - step: &test-main-server
+        name: Test main_server
+        image: python:3.11-slim
+        caches:
+          - pip
+        script:
+          - cd main_server
+          - python -m pip install --upgrade pip
+          - python -m pip install pydantic
+          - python -m unittest tests/test_semantic_response_cache_service.py
+
+    - step: &build-main-server
+        name: Build main_server image
+        size: 2x
+        services:
+          - docker
+        script:
+          - docker build -f main_server/Dockerfile -t bugsy-main-server:${BITBUCKET_COMMIT} main_server
+
+    - step: &build-push-main-server
+        name: Build and push main_server image
+        size: 2x
+        services:
+          - docker
+        script:
+          - test -n "$DOCKER_USERNAME"
+          - test -n "$DOCKER_PASSWORD"
+          - test -n "$DOCKER_IMAGE"
+          - export IMAGE_TAG="${BITBUCKET_COMMIT}"
+          - export BRANCH_TAG="$(echo "$BITBUCKET_BRANCH" | sed 's#[^A-Za-z0-9_.-]#-#g')"
+          - echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
+          - docker build -f main_server/Dockerfile -t "$DOCKER_IMAGE:$IMAGE_TAG" main_server
+          - docker tag "$DOCKER_IMAGE:$IMAGE_TAG" "$DOCKER_IMAGE:$BRANCH_TAG"
+          - docker push "$DOCKER_IMAGE:$IMAGE_TAG"
+          - docker push "$DOCKER_IMAGE:$BRANCH_TAG"
+
+    - step: &deploy-main-server
+        name: Deploy main_server
+        deployment: production
+        script:
+          - chmod +x scripts/deploy-main-server.sh
+          - ./scripts/deploy-main-server.sh
+
+pipelines:
+  pull-requests:
+    "**":
+      - step: *test-main-server
+      - step: *build-main-server
+
+  branches:
+    development:
+      - step: *test-main-server
+      - step: *build-main-server
+
+    main:
+      - step: *test-main-server
+      - step: *build-push-main-server
+      - step: *deploy-main-server
