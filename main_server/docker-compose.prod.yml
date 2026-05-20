@@ -1,0 +1,86 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: bugsy_postgres
+    restart: unless-stopped
+    networks:
+      - bugsy_net
+    environment:
+      POSTGRES_DB: ${DB_NAME:-heartbug}
+      POSTGRES_USER: ${DB_USER:-heartbug_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+    ports:
+      - "127.0.0.1:${DB_PORT_LOCAL:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-heartbug_user} -d ${DB_NAME:-heartbug}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    container_name: bugsy_app_redis
+    restart: unless-stopped
+    networks:
+      - bugsy_net
+    ports:
+      - "127.0.0.1:${APP_REDIS_PORT_LOCAL:-6379}:6379"
+
+  app:
+    image: ${DOCKER_IMAGE:?DOCKER_IMAGE is required}:${IMAGE_TAG:?IMAGE_TAG is required}
+    container_name: bugsy_app
+    restart: unless-stopped
+    networks:
+      - bugsy_net
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    env_file:
+      - .env
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      APP_REDIS_HOST: redis
+      APP_REDIS_PORT: 6379
+    ports:
+      - "${APP_BIND_ADDRESS:-0.0.0.0}:${APP_PORT_LOCAL:-8091}:8091"
+    volumes:
+      - hf_cache:/root/.cache/huggingface
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8091"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8091/health', timeout=5).read()"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  pgadmin:
+    image: dpage/pgadmin4:8
+    container_name: bugsy_pgadmin
+    restart: unless-stopped
+    profiles:
+      - admin
+    networks:
+      - bugsy_net
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PG_ADMIN_NAME:-admin@heartbug.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PG_ADMIN_PASS:?PG_ADMIN_PASS is required}
+    ports:
+      - "127.0.0.1:${PG_ADMIN_PORT_LOCAL:-5051}:80"
+    depends_on:
+      - db
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+
+volumes:
+  pgdata:
+  hf_cache:
+  pgadmin_data:
+
+networks:
+  bugsy_net:
+    external: true
