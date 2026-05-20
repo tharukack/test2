@@ -144,6 +144,12 @@ class QueryLoggerService:
         llm_response: str,
         kb_item_ids: Optional[List[str]] = None,
         status: str = "completed",
+        semantic_cache_hit: bool = False,
+        semantic_cache_id: Optional[uuid.UUID] = None,
+        semantic_cache_score: Optional[float] = None,
+        small_talk_cache_hit: bool = False,
+        small_talk_cache_id: Optional[uuid.UUID] = None,
+        small_talk_cache_score: Optional[float] = None,
     ):
         pool = await get_pool()
         async with pool.acquire() as conn:
@@ -152,10 +158,27 @@ class QueryLoggerService:
                 SET final_response_text=$2,
                     kb_item_ids=$3::jsonb,
                     status=$4,
+                    semantic_cache_hit=$5,
+                    semantic_cache_id=$6,
+                    semantic_cache_score=$7,
+                    small_talk_cache_hit=$8,
+                    small_talk_cache_id=$9,
+                    small_talk_cache_score=$10,
                     updated_at=NOW(),
                     completed_at=NOW()
                 WHERE turn_id=$1
-            """, turn_id, llm_response, self.to_jsonable(kb_item_ids), status)
+            """,
+            turn_id,
+            llm_response,
+            self.to_jsonable(kb_item_ids),
+            status,
+            semantic_cache_hit,
+            semantic_cache_id,
+            semantic_cache_score,
+            small_talk_cache_hit,
+            small_talk_cache_id,
+            small_talk_cache_score,
+            )
 
     async def upsert_user_data(
         self,

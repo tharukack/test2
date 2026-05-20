@@ -22,6 +22,24 @@ class Config:
     OPEN_AI_MAX_CONCURRENT = int(os.getenv("OPEN_AI_MAX_CONCURRENT", "50"))
     OPEN_AI_WEB_MAX_CONCURRENT = int(os.getenv("OPEN_AI_WEB_MAX_CONCURRENT", "10"))
 
+    # Semantic response cache
+    SEMANTIC_CACHE_ENABLED = os.getenv("SEMANTIC_CACHE_ENABLED", "true").lower() == "true"
+    SEMANTIC_CACHE_MIN_SCORE = float(os.getenv("SEMANTIC_CACHE_MIN_SCORE", "0.92"))
+    SEMANTIC_CACHE_TTL_DAYS = int(os.getenv("SEMANTIC_CACHE_TTL_DAYS", "30"))
+    SEMANTIC_CACHE_TOP_K = int(os.getenv("SEMANTIC_CACHE_TOP_K", "3"))
+    SEMANTIC_CACHE_VERSION = os.getenv("SEMANTIC_CACHE_VERSION", "v1")
+    SEMANTIC_CACHE_PROMPT_VERSION = os.getenv("SEMANTIC_CACHE_PROMPT_VERSION", "bugsy-response-v1")
+    SEMANTIC_CACHE_KB_VERSION = os.getenv("SEMANTIC_CACHE_KB_VERSION", "hybrid-v1")
+
+    SMALL_TALK_CACHE_ENABLED = os.getenv("SMALL_TALK_CACHE_ENABLED", "true").lower() == "true"
+    SMALL_TALK_CACHE_MAX_WORDS = int(os.getenv("SMALL_TALK_CACHE_MAX_WORDS", "8"))
+    SMALL_TALK_CACHE_FUZZY_SCORE = float(os.getenv("SMALL_TALK_CACHE_FUZZY_SCORE", "92"))
+    SMALL_TALK_CACHE_MIN_SCORE = float(os.getenv("SMALL_TALK_CACHE_MIN_SCORE", "0.96"))
+    SMALL_TALK_CACHE_TOP_K = int(os.getenv("SMALL_TALK_CACHE_TOP_K", "3"))
+    SMALL_TALK_CACHE_TTL_DAYS = int(os.getenv("SMALL_TALK_CACHE_TTL_DAYS", "30"))
+    SMALL_TALK_CACHE_VERSION = os.getenv("SMALL_TALK_CACHE_VERSION", "v1")
+    SMALL_TALK_CACHE_PROMPT_VERSION = os.getenv("SMALL_TALK_CACHE_PROMPT_VERSION", "bugsy-clean-v1")
+
     # Auth
     AUTH_REFRESH_TOKEN_URL = os.getenv(
         "AUTH_REFRESH_TOKEN_URL",

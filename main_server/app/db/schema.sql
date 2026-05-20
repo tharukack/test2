@@ -1,3 +1,4 @@
+CREATE EXTENSION IF NOT EXISTS vector;
 
 CREATE TABLE IF NOT EXISTS conversation_sessions (
   session_id     UUID PRIMARY KEY,
@@ -8,6 +9,50 @@ CREATE TABLE IF NOT EXISTS conversation_sessions (
   status         TEXT NOT NULL DEFAULT 'active',
   app_version    TEXT,
   model_name     TEXT
+);
+
+CREATE TABLE IF NOT EXISTS semantic_response_cache (
+  cache_id               UUID PRIMARY KEY,
+  normalized_query       TEXT NOT NULL,
+  normalized_query_hash  TEXT NOT NULL,
+  final_response_text    TEXT NOT NULL,
+  embedding              vector(1024) NOT NULL,
+  intent                 TEXT NOT NULL,
+  category               TEXT NOT NULL,
+  subcategory            TEXT NOT NULL DEFAULT '',
+  kb_item_ids            JSONB,
+  embedding_model        TEXT NOT NULL,
+  cache_version          TEXT NOT NULL,
+  prompt_version         TEXT NOT NULL,
+  kb_version             TEXT NOT NULL,
+  active                 BOOLEAN NOT NULL DEFAULT TRUE,
+  expires_at             TIMESTAMPTZ NOT NULL,
+  hit_count              INTEGER NOT NULL DEFAULT 0,
+  last_hit_at            TIMESTAMPTZ,
+  created_at             TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at             TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS small_talk_response_cache (
+  cache_id               UUID PRIMARY KEY,
+  query_text             TEXT NOT NULL,
+  normalized_query       TEXT NOT NULL,
+  normalized_query_hash  TEXT NOT NULL,
+  response_text          TEXT NOT NULL,
+  embedding              vector(1024) NOT NULL,
+  small_talk_type        TEXT NOT NULL,
+  intent                 TEXT NOT NULL,
+  category               TEXT NOT NULL,
+  subcategory            TEXT NOT NULL DEFAULT '',
+  embedding_model        TEXT NOT NULL,
+  cache_version          TEXT NOT NULL,
+  prompt_version         TEXT NOT NULL,
+  active                 BOOLEAN NOT NULL DEFAULT TRUE,
+  expires_at             TIMESTAMPTZ NOT NULL,
+  hit_count              INTEGER NOT NULL DEFAULT 0,
+  last_hit_at            TIMESTAMPTZ,
+  created_at             TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at             TIMESTAMPTZ
 );
 
 CREATE TABLE IF NOT EXISTS conversation_turns (
@@ -25,6 +70,12 @@ CREATE TABLE IF NOT EXISTS conversation_turns (
   calming_response     TEXT,
   small_talk_response  TEXT,
   final_response_text  TEXT,
+  semantic_cache_hit   BOOLEAN NOT NULL DEFAULT FALSE,
+  semantic_cache_id    UUID REFERENCES semantic_response_cache(cache_id) ON DELETE SET NULL,
+  semantic_cache_score DOUBLE PRECISION,
+  small_talk_cache_hit   BOOLEAN NOT NULL DEFAULT FALSE,
+  small_talk_cache_id    UUID REFERENCES small_talk_response_cache(cache_id) ON DELETE SET NULL,
+  small_talk_cache_score DOUBLE PRECISION,
   status               TEXT NOT NULL DEFAULT 'started',
   created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at           TIMESTAMPTZ,
@@ -55,6 +106,60 @@ CREATE TABLE IF NOT EXISTS user_data (
 
 CREATE INDEX IF NOT EXISTS idx_conversation_sessions_patient_time
   ON conversation_sessions (patient_id, started_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_semantic_response_cache_lookup_meta
+  ON semantic_response_cache (
+    intent,
+    category,
+    subcategory,
+    embedding_model,
+    cache_version,
+    prompt_version,
+    kb_version
+  );
+
+CREATE INDEX IF NOT EXISTS idx_semantic_response_cache_active_expiry
+  ON semantic_response_cache (active, expires_at);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_semantic_response_cache_identity
+  ON semantic_response_cache (
+    normalized_query_hash,
+    intent,
+    category,
+    subcategory,
+    embedding_model,
+    cache_version,
+    prompt_version,
+    kb_version
+  );
+
+CREATE INDEX IF NOT EXISTS idx_semantic_response_cache_embedding
+  ON semantic_response_cache
+  USING hnsw (embedding vector_cosine_ops);
+
+CREATE INDEX IF NOT EXISTS idx_small_talk_response_cache_lookup_meta
+  ON small_talk_response_cache (
+    small_talk_type,
+    embedding_model,
+    cache_version,
+    prompt_version
+  );
+
+CREATE INDEX IF NOT EXISTS idx_small_talk_response_cache_active_expiry
+  ON small_talk_response_cache (active, expires_at);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_small_talk_response_cache_identity
+  ON small_talk_response_cache (
+    normalized_query_hash,
+    small_talk_type,
+    embedding_model,
+    cache_version,
+    prompt_version
+  );
+
+CREATE INDEX IF NOT EXISTS idx_small_talk_response_cache_embedding
+  ON small_talk_response_cache
+  USING hnsw (embedding vector_cosine_ops);
 
 CREATE INDEX IF NOT EXISTS idx_conversation_turns_patient_time
   ON conversation_turns (patient_id, created_at DESC);

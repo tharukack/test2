@@ -1,7 +1,7 @@
 
 services:
   db:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     networks: [bugsy_net]
     container_name: bugsy_postgres
     environment:

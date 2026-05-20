@@ -23,6 +23,11 @@ from app.services.query_logger_service import QueryLoggerService
 from app.utils.text_templates import SHORT_FILLER, WEB_SEARCH_FILLER_LONG
 from app.services.query_manager import QueryManager
 from app.services.auth_service import AuthService
+from app.services.semantic_response_cache_service import (
+    SemanticCacheCandidate,
+    SemanticResponseCacheService,
+)
+from app.services.small_talk_cache_service import SmallTalkCacheService
 from app.core.config import Config
 from app.utils.keyword_corrector import KeywordCorrector
 from datetime import date
@@ -30,7 +35,7 @@ import random
 import time
 import uuid
 import logging
-from typing import List, Dict, Tuple, Optional
+from typing import Any, List, Dict, Tuple, Optional
 import uuid, json, time
 import asyncio
 
@@ -41,6 +46,8 @@ session_manager = SessionManager()
 intent_router = IntentRouter()
 llm = LLMService()
 kb_service = KnowledgeBaseService()
+semantic_cache = SemanticResponseCacheService(kb_service.embed_query)
+small_talk_cache = SmallTalkCacheService(kb_service.embed_query)
 chat_history = ChatHistoryManager()
 logger_db = QueryLoggerService()
 query_manager = QueryManager()
@@ -442,12 +449,26 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
     kb_item_ids: list[str] = []
 
     ### Command set #####
-    async def finalize_turn(response_text: str, status: str = "completed"):
+    async def finalize_turn(
+            response_text: str,
+            status: str = "completed",
+            semantic_cache_hit: bool = False,
+            semantic_cache_id: Optional[uuid.UUID] = None,
+            semantic_cache_score: Optional[float] = None,
+            small_talk_cache_hit: bool = False,
+            small_talk_cache_id: Optional[uuid.UUID] = None,
+            small_talk_cache_score: Optional[float] = None):
         await logger_db.finish_turn(
             turn_id=turn_id,
             llm_response=response_text,
             kb_item_ids=kb_item_ids or None,
             status=status,
+            semantic_cache_hit=semantic_cache_hit,
+            semantic_cache_id=semantic_cache_id,
+            semantic_cache_score=semantic_cache_score,
+            small_talk_cache_hit=small_talk_cache_hit,
+            small_talk_cache_id=small_talk_cache_id,
+            small_talk_cache_score=small_talk_cache_score,
         )
 
     async def startManualRecording():
@@ -577,6 +598,34 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
 
     ##trimming it because it is too long
     transcription = " ".join(transcription.split()[-250:])
+
+    small_talk_cache_result, small_talk_cache_status = await small_talk_cache.lookup(transcription)
+    logger.info("Small-talk cache status: %s", small_talk_cache_status)
+    if small_talk_cache_result is not None:
+        await chat_history.add_user_message_temp(session, transcription, turn_id=turn_id)
+
+        response_msg = WSResponseStream(
+            requestId=msg.requestId,
+            data=StreamData(
+                chunk=small_talk_cache_result.response_text,
+                isFinal=False
+            )
+        )
+        await ws.send_json(response_msg.model_dump())
+        await ws.send_json(WSResponseStreamFinal(requestId=msg.requestId).model_dump())
+
+        await chat_history.add_assistant_message_temp(
+            session,
+            small_talk_cache_result.response_text,
+            turn_id=turn_id,
+        )
+        await finalize_turn(
+            small_talk_cache_result.response_text,
+            small_talk_cache_hit=True,
+            small_talk_cache_id=small_talk_cache_result.cache_id,
+            small_talk_cache_score=small_talk_cache_result.score,
+        )
+        return
 
     llmCleanResponse: OpenAICleanResponse = await llm.clean_transcription(
         raw_text=transcription,
@@ -787,10 +836,11 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
         await processEndTalk()
         return
 
-    # checl of only general small talk
-    isGeneralSmallTalk = check_only_general_small_talk(llmCleanResponse.classification)               
+    # check of only general small talk
+    isGeneralSmallTalk = check_only_general_small_talk(llmCleanResponse.classification)
+    isPureSmallTalk, _ = small_talk_cache.is_pure_small_talk(llmCleanResponse)
 
-    if(isGeneralSmallTalk and llmCleanResponse.is_small_talk):
+    if((isGeneralSmallTalk or isPureSmallTalk) and llmCleanResponse.is_small_talk):
         response_msg = WSResponseStream(
             requestId=msg.requestId,
             data=StreamData(
@@ -803,17 +853,53 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
 
         ### History update 2:
         await chat_history.add_assistant_message_temp(session, llmCleanResponse.small_talk_response, turn_id=turn_id)
+        await small_talk_cache.save_from_openai(transcription, llmCleanResponse)
         await finalize_turn(llmCleanResponse.small_talk_response)
         return
 
+    cache_result, cache_candidate, cache_status = await semantic_cache.lookup(llmCleanResponse)
+    logger.info("Semantic cache status: %s", cache_status)
+
+    if cache_result is not None:
+        response_msg = WSResponseStream(
+            requestId=msg.requestId,
+            data=StreamData(
+                chunk=cache_result.response_text,
+                isFinal=False
+            )
+        )
+        await ws.send_json(response_msg.model_dump())
+        await ws.send_json(WSResponseStreamFinal(requestId=msg.requestId).model_dump())
+
+        await chat_history.add_assistant_message_temp(session, cache_result.response_text, turn_id=turn_id)
+        await logger_db.finish_turn(
+            turn_id=turn_id,
+            llm_response=cache_result.response_text,
+            kb_item_ids=cache_result.kb_item_ids,
+            semantic_cache_hit=True,
+            semantic_cache_id=cache_result.cache_id,
+            semantic_cache_score=cache_result.score,
+        )
+        return
+
     ### Anythig not under priority list or small talk
-    await handleGeneralIntent(requestId= msg.requestId, ws=ws, raw_text=transcription, llmOutput=llmCleanResponse, norm_pairs=norm_pairs, turn_id=turn_id, session=session)
+    await handleGeneralIntent(
+        requestId= msg.requestId,
+        ws=ws,
+        raw_text=transcription,
+        llmOutput=llmCleanResponse,
+        norm_pairs=norm_pairs,
+        turn_id=turn_id,
+        session=session,
+        semantic_cache_candidate=cache_candidate,
+    )
             
     
 async def handleGeneralIntent(
         requestId: str, ws: WebSocket, raw_text:str, 
         llmOutput: OpenAICleanResponse, norm_pairs: List[Tuple[Any, str]], 
-        turn_id:Any, session: BugsySession, connectivityData: ConnectivityData = None):
+        turn_id:Any, session: BugsySession, connectivityData: ConnectivityData = None,
+        semantic_cache_candidate: Optional[SemanticCacheCandidate] = None):
     ##classification and normalization most of the time correlated. but not all the time.
     ##cannot risk the prompt with another clssification for normlized text
     ##so searching all queries in faiss
@@ -916,6 +1002,12 @@ async def handleGeneralIntent(
     await logger_db.finish_turn(
         turn_id=turn_id,
         llm_response=llmResponse,
+        kb_item_ids=kb_item_ids or None,
+    )
+
+    await semantic_cache.save(
+        candidate=semantic_cache_candidate,
+        response_text=llmResponse,
         kb_item_ids=kb_item_ids or None,
     )
     return

@@ -42,6 +42,10 @@ class KnowledgeBaseService:
         if not ranked:
             return []
         return ranked[:k]
+
+    def embed_query(self, query: str) -> list[float]:
+        qvec = faiss_store.model.encode([query], normalize_embeddings=True)
+        return qvec[0].tolist()
     
 
     def search_best_answer(self, query: str, top_k: int = 5):
@@ -76,4 +80,3 @@ class KnowledgeBaseService:
             })
 
         return results
-    
