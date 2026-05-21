@@ -130,7 +130,8 @@ class LocalQwenCombinerService:
                         f"{'s' if answer_count != 1 else ''}, separated by blank lines. "
                         "Paragraph 1 must use cached answer 1. Paragraph 2 must use cached answer 2, "
                         "and continue this pattern for any later cached answers. Do not skip any cached answer. "
-                        "You may remove repeated offers for extra help."
+                        "Remove repeated offers for extra help. If helpful, keep only one final offer for "
+                        "extra help at the very end."
                     ),
                 ]),
             },
