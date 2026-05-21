@@ -97,6 +97,7 @@ class LocalQwenCombinerService:
         cached_answers: Sequence[CachedAnswerForCombiner],
     ) -> list[dict]:
         answer_blocks = []
+        answer_count = len(cached_answers)
         for index, answer in enumerate(cached_answers, start=1):
             answer_blocks.append(
                 "\n".join([
@@ -111,7 +112,8 @@ class LocalQwenCombinerService:
                 "content": (
                     "/no_think\n"
                     "Combine the cached HeartBug answers into one plain text reply. "
-                    "Use every cached answer in the same order. Keep the original meaning and restrictions. "
+                    "Use every cached answer in the same order. Do not skip, merge away, or replace any answer. "
+                    "Keep the original meaning and restrictions. "
                     "Do not add new facts. Do not use Markdown, bullets, bold text, or headings. "
                     "If you cannot include every cached answer safely, output exactly FALLBACK_OPENAI."
                 ),
@@ -124,8 +126,11 @@ class LocalQwenCombinerService:
                     "Cached answers in user intent order:",
                     "\n\n".join(answer_blocks),
                     (
-                        "Return one short plain text response that combines all cached answers above. "
-                        "Do not skip any cached answer. You may remove repeated offers for extra help."
+                        f"Return exactly {answer_count} plain text paragraph"
+                        f"{'s' if answer_count != 1 else ''}, separated by blank lines. "
+                        "Paragraph 1 must use cached answer 1. Paragraph 2 must use cached answer 2, "
+                        "and continue this pattern for any later cached answers. Do not skip any cached answer. "
+                        "You may remove repeated offers for extra help."
                     ),
                 ]),
             },
