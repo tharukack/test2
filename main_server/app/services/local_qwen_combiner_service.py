@@ -115,6 +115,7 @@ class LocalQwenCombinerService:
                     "Use every cached answer in the same order. Do not skip, merge away, or replace any answer. "
                     "Keep the original meaning and restrictions. "
                     "Do not add new facts. Do not use Markdown, bullets, bold text, or headings. "
+                    "Remove closing support-offer sentences from cached answers. "
                     "If you cannot include every cached answer safely, output exactly FALLBACK_OPENAI."
                 ),
             },
@@ -130,8 +131,10 @@ class LocalQwenCombinerService:
                         f"{'s' if answer_count != 1 else ''}, separated by blank lines. "
                         "Paragraph 1 must use cached answer 1. Paragraph 2 must use cached answer 2, "
                         "and continue this pattern for any later cached answers. Do not skip any cached answer. "
-                        "Remove repeated offers for extra help. If helpful, keep only one final offer for "
-                        "extra help at the very end."
+                        "Delete any closing sentence that only offers more help, including sentences that "
+                        "start with 'If you want', 'Let me know', or mention 'any other questions'. "
+                        "After deleting those repeated closings, add only this final sentence at the end "
+                        "of the last paragraph: Let me know if you have any other questions."
                     ),
                 ]),
             },
