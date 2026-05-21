@@ -1,6 +1,7 @@
 import sys
 import types
 import unittest
+import uuid
 from pathlib import Path
 
 
@@ -16,6 +17,10 @@ try:
 except ModuleNotFoundError:
     sys.modules["asyncpg"] = types.SimpleNamespace(Pool=object)
 
+import app.services.semantic_response_cache_service as semantic_cache_module
+import app.services.query_logger_service as query_logger_module
+from app.services.local_qwen_combiner_service import CachedAnswerForCombiner, LocalQwenCombinerService
+from app.services.query_logger_service import QueryLoggerService
 from app.services.semantic_response_cache_service import SemanticResponseCacheService
 from app.services.small_talk_cache_service import SmallTalkCacheService
 from app.types.output_llm_type import ClassificationItem, OpenAICleanResponse
@@ -41,6 +46,39 @@ def _clean_response(
         needs_web_search=needs_web_search,
         remindPeriod=None,
     )
+
+
+class _FakeAcquire:
+    def __init__(self, conn):
+        self.conn = conn
+
+    async def __aenter__(self):
+        return self.conn
+
+    async def __aexit__(self, exc_type, exc, tb):
+        return False
+
+
+class _FakePool:
+    def __init__(self, conn):
+        self.conn = conn
+
+    def acquire(self):
+        return _FakeAcquire(self.conn)
+
+
+class _FakeConn:
+    def __init__(self, fetch_results: list[list[dict]]):
+        self.fetch_results = list(fetch_results)
+        self.fetch_calls = []
+        self.executed = []
+
+    async def fetch(self, sql, *args):
+        self.fetch_calls.append((sql, args))
+        return self.fetch_results.pop(0)
+
+    async def execute(self, sql, *args):
+        self.executed.append((sql, args))
 
 
 class SemanticResponseCacheServiceTests(unittest.TestCase):
@@ -126,6 +164,293 @@ class SemanticResponseCacheServiceTests(unittest.TestCase):
 
         self.assertIsNone(candidate)
         self.assertEqual(reason, "not_cacheable:INFORM_INTENT:SYMPTOM_INFORM:DIZZY")
+
+    def test_multi_intent_all_kb_cacheable_builds_ordered_candidates(self):
+        llm_output = _clean_response(
+            normalized_text=["Can I shower with HeartBug?", "Can I travel with HeartBug?"],
+            classification=[
+                ClassificationItem(
+                    intent="QUESTION_INTENT",
+                    category="COMPANY_KB_Q",
+                    subcategory="GENERAL",
+                    confidence=0.95,
+                ),
+                ClassificationItem(
+                    intent="INFORM_INTENT",
+                    category="KB_SEARCH_INFORM",
+                    subcategory="GENERAL",
+                    confidence=0.95,
+                ),
+            ],
+        )
+
+        candidates, reason = self.service.build_multi_candidates(llm_output)
+
+        self.assertEqual(reason, "cacheable")
+        self.assertEqual([item.normalized_query for item in candidates], [
+            "can i shower with heartbug?",
+            "can i travel with heartbug?",
+        ])
+
+    def test_multi_intent_mixed_classification_rejects_multi_cache(self):
+        llm_output = _clean_response(
+            normalized_text=["Can I shower with HeartBug?", "I feel dizzy."],
+            classification=[
+                ClassificationItem(
+                    intent="QUESTION_INTENT",
+                    category="COMPANY_KB_Q",
+                    subcategory="GENERAL",
+                    confidence=0.95,
+                ),
+                ClassificationItem(
+                    intent="INFORM_INTENT",
+                    category="SYMPTOM_INFORM",
+                    subcategory="DIZZY",
+                    confidence=0.95,
+                ),
+            ],
+        )
+
+        candidates, reason = self.service.build_multi_candidates(llm_output)
+
+        self.assertIsNone(candidates)
+        self.assertEqual(reason, "not_cacheable:INFORM_INTENT:SYMPTOM_INFORM:DIZZY")
+
+    def test_multi_intent_web_search_rejects_multi_cache(self):
+        llm_output = _clean_response(
+            normalized_text=["Can I shower with HeartBug?", "What is the weather today?"],
+            classification=[
+                ClassificationItem(
+                    intent="QUESTION_INTENT",
+                    category="COMPANY_KB_Q",
+                    subcategory="GENERAL",
+                    confidence=0.95,
+                ),
+                ClassificationItem(
+                    intent="QUESTION_INTENT",
+                    category="COMPANY_KB_Q",
+                    subcategory="GENERAL",
+                    confidence=0.95,
+                ),
+            ],
+            needs_web_search=True,
+        )
+
+        candidates, reason = self.service.build_multi_candidates(llm_output)
+
+        self.assertIsNone(candidates)
+        self.assertEqual(reason, "web_search")
+
+
+class SemanticResponseCacheLookupTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.service = SemanticResponseCacheService(_embed_stub)
+        self.original_get_pool = semantic_cache_module.get_pool
+
+    def tearDown(self):
+        semantic_cache_module.get_pool = self.original_get_pool
+
+    async def test_multi_lookup_all_hits_returns_ordered_hits(self):
+        first_cache_id = uuid.uuid4()
+        second_cache_id = uuid.uuid4()
+        conn = _FakeConn([
+            [{
+                "cache_id": first_cache_id,
+                "final_response_text": "You can shower after the setup instructions.",
+                "kb_item_ids": ["kb-1"],
+                "score": 0.96,
+            }],
+            [{
+                "cache_id": second_cache_id,
+                "final_response_text": "You can travel with HeartBug.",
+                "kb_item_ids": ["kb-2"],
+                "score": 0.94,
+            }],
+        ])
+        pool = _FakePool(conn)
+
+        async def fake_get_pool():
+            return pool
+
+        semantic_cache_module.get_pool = fake_get_pool
+        llm_output = _clean_response(
+            normalized_text=["Can I shower with HeartBug?", "Can I travel with HeartBug?"],
+            classification=[
+                ClassificationItem(
+                    intent="QUESTION_INTENT",
+                    category="COMPANY_KB_Q",
+                    subcategory="GENERAL",
+                    confidence=0.95,
+                ),
+                ClassificationItem(
+                    intent="QUESTION_INTENT",
+                    category="COMPANY_KB_Q",
+                    subcategory="GENERAL",
+                    confidence=0.95,
+                ),
+            ],
+        )
+
+        result, candidates, status = await self.service.lookup_many(llm_output)
+
+        self.assertEqual(status, "hit")
+        self.assertIsNotNone(result)
+        self.assertEqual(result.cache_ids, [first_cache_id, second_cache_id])
+        self.assertEqual(result.kb_item_ids, ["kb-1", "kb-2"])
+        self.assertEqual(result.min_score, 0.94)
+        self.assertEqual(len(candidates), 2)
+        self.assertEqual(len(conn.executed), 1)
+
+    async def test_multi_lookup_partial_hit_falls_back_without_marking_hits(self):
+        conn = _FakeConn([
+            [{
+                "cache_id": uuid.uuid4(),
+                "final_response_text": "You can shower after setup.",
+                "kb_item_ids": ["kb-1"],
+                "score": 0.96,
+            }],
+            [],
+        ])
+        pool = _FakePool(conn)
+
+        async def fake_get_pool():
+            return pool
+
+        semantic_cache_module.get_pool = fake_get_pool
+        llm_output = _clean_response(
+            normalized_text=["Can I shower with HeartBug?", "Can I travel with HeartBug?"],
+            classification=[
+                ClassificationItem(
+                    intent="QUESTION_INTENT",
+                    category="COMPANY_KB_Q",
+                    subcategory="GENERAL",
+                    confidence=0.95,
+                ),
+                ClassificationItem(
+                    intent="QUESTION_INTENT",
+                    category="COMPANY_KB_Q",
+                    subcategory="GENERAL",
+                    confidence=0.95,
+                ),
+            ],
+        )
+
+        result, candidates, status = await self.service.lookup_many(llm_output)
+
+        self.assertIsNone(result)
+        self.assertEqual(status, "partial_or_miss")
+        self.assertEqual(len(candidates), 2)
+        self.assertEqual(conn.executed, [])
+
+
+class LocalQwenCombinerServiceTests(unittest.IsolatedAsyncioTestCase):
+    def _answers(self):
+        return [
+            CachedAnswerForCombiner(
+                query="can i shower with heartbug?",
+                response_text="You can shower after the setup instructions.",
+                cache_id=str(uuid.uuid4()),
+                score=0.96,
+            ),
+            CachedAnswerForCombiner(
+                query="can i travel with heartbug?",
+                response_text="You can travel with HeartBug.",
+                cache_id=str(uuid.uuid4()),
+                score=0.94,
+            ),
+        ]
+
+    async def test_combiner_returns_response(self):
+        async def post_json(payload):
+            self.assertEqual(payload["model"], "Qwen/Qwen3.5-0.8B")
+            self.assertEqual(payload["chat_template_kwargs"], {"enable_thinking": False})
+            self.assertTrue(payload["messages"][0]["content"].startswith("/no_think"))
+            self.assertTrue(payload["messages"][1]["content"].startswith("/no_think"))
+            return {
+                "choices": [
+                    {"message": {"content": "You can shower after setup, and you can travel with HeartBug."}}
+                ]
+            }
+
+        service = LocalQwenCombinerService(post_json=post_json)
+
+        response, status = await service.combine_cached_answers(
+            raw_text="Can I shower and travel with HeartBug?",
+            cached_answers=self._answers(),
+        )
+
+        self.assertEqual(status, "combined")
+        self.assertIn("travel", response)
+
+    async def test_combiner_fallback_token_falls_back(self):
+        async def post_json(_payload):
+            return {"choices": [{"message": {"content": "FALLBACK_OPENAI"}}]}
+
+        service = LocalQwenCombinerService(post_json=post_json)
+
+        response, status = await service.combine_cached_answers("question", self._answers())
+
+        self.assertIsNone(response)
+        self.assertEqual(status, "model_fallback")
+
+    async def test_combiner_empty_output_falls_back(self):
+        async def post_json(_payload):
+            return {"choices": [{"message": {"content": "   "}}]}
+
+        service = LocalQwenCombinerService(post_json=post_json)
+
+        response, status = await service.combine_cached_answers("question", self._answers())
+
+        self.assertIsNone(response)
+        self.assertEqual(status, "empty_response")
+
+    async def test_combiner_overlong_output_falls_back(self):
+        async def post_json(_payload):
+            return {"choices": [{"message": {"content": "x" * 2000}}]}
+
+        service = LocalQwenCombinerService(post_json=post_json)
+
+        response, status = await service.combine_cached_answers("question", self._answers())
+
+        self.assertIsNone(response)
+        self.assertEqual(status, "overlong_response")
+
+
+class QueryLoggerSemanticCacheMetadataTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.original_get_pool = query_logger_module.get_pool
+
+    def tearDown(self):
+        query_logger_module.get_pool = self.original_get_pool
+
+    async def test_finish_turn_writes_multi_cache_metadata(self):
+        conn = _FakeConn([])
+        pool = _FakePool(conn)
+        cache_ids = [uuid.uuid4(), uuid.uuid4()]
+
+        async def fake_get_pool():
+            return pool
+
+        query_logger_module.get_pool = fake_get_pool
+        logger = QueryLoggerService()
+
+        await logger.finish_turn(
+            turn_id=uuid.uuid4(),
+            llm_response="Combined response.",
+            kb_item_ids=["kb-1", "kb-2"],
+            semantic_cache_hit=True,
+            semantic_cache_score=0.94,
+            semantic_cache_mode="multi_combined",
+            semantic_cache_ids=cache_ids,
+            semantic_cache_combiner_model="Qwen/Qwen3.5-0.8B",
+        )
+
+        self.assertEqual(len(conn.executed), 1)
+        args = conn.executed[0][1]
+        self.assertTrue(args[4])
+        self.assertEqual(args[7], "multi_combined")
+        self.assertEqual(args[8], [str(cache_id) for cache_id in cache_ids])
+        self.assertEqual(args[9], "Qwen/Qwen3.5-0.8B")
 
 
 class SmallTalkCacheServiceTests(unittest.TestCase):

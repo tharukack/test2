@@ -17,6 +17,30 @@ services:
       - redis
     gpus: all
 
+  qwen_combiner:
+    image: lmsysorg/sglang:latest
+    container_name: qwen_combiner
+    networks: [bugsy_net]
+    environment:
+      CUDA_VISIBLE_DEVICES: ${QWEN_CUDA_VISIBLE_DEVICES:-0}
+      HF_TOKEN: ${HF_TOKEN:-}
+    volumes:
+      - qwen_hf_cache:/root/.cache/huggingface
+    command:
+      [
+        "python3", "-m", "sglang.launch_server",
+        "--model-path", "Qwen/Qwen3.5-0.8B",
+        "--host", "0.0.0.0",
+        "--port", "8000",
+        "--tp-size", "1",
+        "--mem-fraction-static", "${QWEN_MEM_FRACTION_STATIC:-0.25}",
+        "--context-length", "4096"
+      ]
+    gpus: all
+
+volumes:
+  qwen_hf_cache:
+
 networks:
   bugsy_net:
     external: true

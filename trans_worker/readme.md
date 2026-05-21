@@ -73,18 +73,21 @@ Choose GPU or CPU mode.
   ```bash
   docker compose -f docker-compose-cpu.yml up -d --build
   ```
+  On macOS, this also starts the local Qwen combiner with `llama.cpp` on CPU. It exposes the same internal Docker-network endpoint expected by `main_server`: `http://qwen_combiner:8000/v1`.
 
 View logs:
 ```bash
 docker compose -f docker-compose-gpu.yml logs -f asr_worker
 # or for CPU compose file
 docker compose -f docker-compose-cpu.yml logs -f asr_worker
+docker compose -f docker-compose-cpu.yml logs -f qwen_combiner
 ```
 
 ## Ports and Services
 
 - Redis: `localhost:6380` (host) → `6379` (container)
 - The `asr_worker` does not expose an HTTP port.
+- The `qwen_combiner` service stays internal on `bugsy_net`; it is not published to the host.
 
 ## Configuration (.env)
 
@@ -151,5 +154,4 @@ cat .env
 ```bash
 docker network create bugsy_net
 ```
-
 

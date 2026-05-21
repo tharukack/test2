@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import uuid
 from dataclasses import dataclass
@@ -29,6 +30,15 @@ class SemanticCacheLookupResult:
     response_text: str
     score: float
     kb_item_ids: Optional[list[str]]
+    candidate: Optional[SemanticCacheCandidate] = None
+
+
+@dataclass(frozen=True)
+class MultiSemanticCacheLookupResult:
+    hits: list[SemanticCacheLookupResult]
+    min_score: float
+    cache_ids: list[uuid.UUID]
+    kb_item_ids: list[str]
 
 
 class SemanticResponseCacheService:
@@ -54,6 +64,21 @@ class SemanticResponseCacheService:
             candidate.normalized_query,
         ])
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+    def _coerce_kb_item_ids(self, value) -> Optional[list[str]]:
+        if value is None:
+            return None
+
+        if isinstance(value, str):
+            try:
+                value = json.loads(value)
+            except json.JSONDecodeError:
+                return [value]
+
+        if isinstance(value, list):
+            return [str(item) for item in value]
+
+        return [str(value)]
 
     def build_candidate(self, llm_output: OpenAICleanResponse) -> tuple[Optional[SemanticCacheCandidate], str]:
         if not config.SEMANTIC_CACHE_ENABLED:
@@ -100,6 +125,129 @@ class SemanticResponseCacheService:
             and item.category == "KB_SEARCH_INFORM"
         )
 
+    def build_multi_candidates(
+        self,
+        llm_output: OpenAICleanResponse,
+    ) -> tuple[Optional[list[SemanticCacheCandidate]], str]:
+        if not config.SEMANTIC_CACHE_ENABLED:
+            return None, "disabled"
+
+        if not config.MULTI_INTENT_CACHE_COMBINE_ENABLED:
+            return None, "multi_combine_disabled"
+
+        if llm_output is None:
+            return None, "missing_llm_output"
+
+        if llm_output.needs_web_search:
+            return None, "web_search"
+
+        normalized = llm_output.normalized_text or []
+        classifications = llm_output.classification or []
+
+        if len(normalized) <= 1 or len(classifications) <= 1:
+            return None, "not_multi_intent"
+
+        if len(normalized) != len(classifications):
+            return None, "normalized_classification_mismatch"
+
+        if len(normalized) > config.MULTI_INTENT_CACHE_MAX_ITEMS:
+            return None, "too_many_intents"
+
+        candidates: list[SemanticCacheCandidate] = []
+        for normalized_text, item in zip(normalized, classifications):
+            if not self._is_cacheable_classification(item):
+                return None, f"not_cacheable:{item.intent}:{item.category}:{item.subcategory}"
+
+            normalized_query = self._normalise_query(normalized_text)
+            if not normalized_query:
+                return None, "empty_normalized_query"
+
+            try:
+                embedding = self.embed_query(normalized_query)
+            except Exception:
+                logger.exception("Failed to embed multi semantic cache query")
+                return None, "embed_failed"
+
+            candidates.append(SemanticCacheCandidate(
+                normalized_query=normalized_query,
+                classification=item,
+                embedding=embedding,
+            ))
+
+        return candidates, "cacheable"
+
+    async def _fetch_candidate_hit(
+        self,
+        conn,
+        candidate: SemanticCacheCandidate,
+    ) -> Optional[SemanticCacheLookupResult]:
+        item = candidate.classification
+        vector = self._vector_literal(candidate.embedding)
+        rows = await conn.fetch("""
+            SELECT
+                cache_id,
+                final_response_text,
+                kb_item_ids,
+                1 - (embedding <=> $1::vector) AS score
+            FROM semantic_response_cache
+            WHERE active = TRUE
+              AND expires_at > NOW()
+              AND intent = $2
+              AND category = $3
+              AND subcategory = $4
+              AND embedding_model = $5
+              AND cache_version = $6
+              AND prompt_version = $7
+              AND kb_version = $8
+            ORDER BY embedding <=> $1::vector
+            LIMIT $9
+        """,
+        vector,
+        item.intent,
+        item.category,
+        item.subcategory or "",
+        config.EMBEDDING_MODEL,
+        config.SEMANTIC_CACHE_VERSION,
+        config.SEMANTIC_CACHE_PROMPT_VERSION,
+        config.SEMANTIC_CACHE_KB_VERSION,
+        max(1, config.SEMANTIC_CACHE_TOP_K),
+        )
+
+        for row in rows:
+            score = float(row["score"] or 0.0)
+            if score < config.SEMANTIC_CACHE_MIN_SCORE:
+                continue
+
+            return SemanticCacheLookupResult(
+                cache_id=row["cache_id"],
+                response_text=row["final_response_text"],
+                score=score,
+                kb_item_ids=self._coerce_kb_item_ids(row["kb_item_ids"]),
+                candidate=candidate,
+            )
+
+        return None
+
+    async def _mark_hits(self, conn, cache_ids: list[uuid.UUID]) -> None:
+        if not cache_ids:
+            return
+
+        await conn.execute("""
+            UPDATE semantic_response_cache
+            SET hit_count = hit_count + 1,
+                last_hit_at = NOW(),
+                updated_at = NOW()
+            WHERE cache_id = ANY($1::uuid[])
+        """, cache_ids)
+
+    async def mark_cache_hits(self, cache_ids: list[uuid.UUID]) -> None:
+        try:
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                await self._mark_hits(conn, cache_ids)
+        except Exception:
+            logger.exception("Failed to mark semantic cache hits")
+
     async def lookup(
         self,
         llm_output: OpenAICleanResponse,
@@ -108,67 +256,58 @@ class SemanticResponseCacheService:
         if candidate is None:
             return None, None, reason
 
-        item = candidate.classification
-        vector = self._vector_literal(candidate.embedding)
-
         try:
             pool = await get_pool()
             async with pool.acquire() as conn:
-                rows = await conn.fetch("""
-                    SELECT
-                        cache_id,
-                        final_response_text,
-                        kb_item_ids,
-                        1 - (embedding <=> $1::vector) AS score
-                    FROM semantic_response_cache
-                    WHERE active = TRUE
-                      AND expires_at > NOW()
-                      AND intent = $2
-                      AND category = $3
-                      AND subcategory = $4
-                      AND embedding_model = $5
-                      AND cache_version = $6
-                      AND prompt_version = $7
-                      AND kb_version = $8
-                    ORDER BY embedding <=> $1::vector
-                    LIMIT $9
-                """,
-                vector,
-                item.intent,
-                item.category,
-                item.subcategory or "",
-                config.EMBEDDING_MODEL,
-                config.SEMANTIC_CACHE_VERSION,
-                config.SEMANTIC_CACHE_PROMPT_VERSION,
-                config.SEMANTIC_CACHE_KB_VERSION,
-                max(1, config.SEMANTIC_CACHE_TOP_K),
-                )
-
-                for row in rows:
-                    score = float(row["score"] or 0.0)
-                    if score < config.SEMANTIC_CACHE_MIN_SCORE:
-                        continue
-
-                    await conn.execute("""
-                        UPDATE semantic_response_cache
-                        SET hit_count = hit_count + 1,
-                            last_hit_at = NOW(),
-                            updated_at = NOW()
-                        WHERE cache_id = $1
-                    """, row["cache_id"])
-
-                    return SemanticCacheLookupResult(
-                        cache_id=row["cache_id"],
-                        response_text=row["final_response_text"],
-                        score=score,
-                        kb_item_ids=row["kb_item_ids"],
-                    ), candidate, "hit"
+                hit = await self._fetch_candidate_hit(conn, candidate)
+                if hit is not None:
+                    await self._mark_hits(conn, [hit.cache_id])
+                    return hit, candidate, "hit"
 
         except Exception:
             logger.exception("Semantic cache lookup failed")
             return None, candidate, "lookup_failed"
 
         return None, candidate, "miss"
+
+    async def lookup_many(
+        self,
+        llm_output: OpenAICleanResponse,
+        mark_hits: bool = True,
+    ) -> tuple[Optional[MultiSemanticCacheLookupResult], Optional[list[SemanticCacheCandidate]], str]:
+        candidates, reason = self.build_multi_candidates(llm_output)
+        if candidates is None:
+            return None, None, reason
+
+        try:
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                hits: list[SemanticCacheLookupResult] = []
+                for candidate in candidates:
+                    hit = await self._fetch_candidate_hit(conn, candidate)
+                    if hit is None:
+                        return None, candidates, "partial_or_miss"
+                    hits.append(hit)
+
+                cache_ids = [hit.cache_id for hit in hits]
+                if mark_hits:
+                    await self._mark_hits(conn, cache_ids)
+
+                kb_item_ids: set[str] = set()
+                for hit in hits:
+                    for kb_item_id in hit.kb_item_ids or []:
+                        kb_item_ids.add(str(kb_item_id))
+
+                return MultiSemanticCacheLookupResult(
+                    hits=hits,
+                    min_score=min(hit.score for hit in hits),
+                    cache_ids=cache_ids,
+                    kb_item_ids=sorted(kb_item_ids),
+                ), candidates, "hit"
+
+        except Exception:
+            logger.exception("Multi semantic cache lookup failed")
+            return None, candidates, "lookup_failed"
 
     async def save(
         self,

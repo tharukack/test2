@@ -28,6 +28,24 @@ services:
     depends_on:
       - redis
 
+  qwen_combiner:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    container_name: qwen_combiner
+    networks: [bugsy_net]
+    volumes:
+      - qwen_llamacpp_cache:/root/.cache
+    command:
+      [
+        "-hf", "${QWEN_GGUF_MODEL:-ggml-org/Qwen3.5-0.8B-GGUF:Q4_0}",
+        "--host", "0.0.0.0",
+        "--port", "8000",
+        "-c", "4096",
+        "-ngl", "0"
+      ]
+
+volumes:
+  qwen_llamacpp_cache:
+
 networks:
   bugsy_net:
     external: true

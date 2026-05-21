@@ -28,6 +28,10 @@ from app.services.semantic_response_cache_service import (
     SemanticResponseCacheService,
 )
 from app.services.small_talk_cache_service import SmallTalkCacheService
+from app.services.local_qwen_combiner_service import (
+    CachedAnswerForCombiner,
+    LocalQwenCombinerService,
+)
 from app.core.config import Config
 from app.utils.keyword_corrector import KeywordCorrector
 from datetime import date
@@ -48,6 +52,7 @@ llm = LLMService()
 kb_service = KnowledgeBaseService()
 semantic_cache = SemanticResponseCacheService(kb_service.embed_query)
 small_talk_cache = SmallTalkCacheService(kb_service.embed_query)
+local_combiner = LocalQwenCombinerService()
 chat_history = ChatHistoryManager()
 logger_db = QueryLoggerService()
 query_manager = QueryManager()
@@ -455,6 +460,9 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
             semantic_cache_hit: bool = False,
             semantic_cache_id: Optional[uuid.UUID] = None,
             semantic_cache_score: Optional[float] = None,
+            semantic_cache_mode: Optional[str] = None,
+            semantic_cache_ids: Optional[List[uuid.UUID]] = None,
+            semantic_cache_combiner_model: Optional[str] = None,
             small_talk_cache_hit: bool = False,
             small_talk_cache_id: Optional[uuid.UUID] = None,
             small_talk_cache_score: Optional[float] = None):
@@ -466,6 +474,9 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
             semantic_cache_hit=semantic_cache_hit,
             semantic_cache_id=semantic_cache_id,
             semantic_cache_score=semantic_cache_score,
+            semantic_cache_mode=semantic_cache_mode,
+            semantic_cache_ids=semantic_cache_ids,
+            semantic_cache_combiner_model=semantic_cache_combiner_model,
             small_talk_cache_hit=small_talk_cache_hit,
             small_talk_cache_id=small_talk_cache_id,
             small_talk_cache_score=small_talk_cache_score,
@@ -857,6 +868,53 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
         await finalize_turn(llmCleanResponse.small_talk_response)
         return
 
+    multi_cache_result, _, multi_cache_status = await semantic_cache.lookup_many(
+        llmCleanResponse,
+        mark_hits=False,
+    )
+    logger.info("Multi semantic cache status: %s", multi_cache_status)
+
+    if multi_cache_result is not None:
+        cached_answers = [
+            CachedAnswerForCombiner(
+                query=hit.candidate.normalized_query if hit.candidate is not None else "",
+                response_text=hit.response_text,
+                cache_id=str(hit.cache_id),
+                score=hit.score,
+            )
+            for hit in multi_cache_result.hits
+        ]
+        combined_response, combiner_status = await local_combiner.combine_cached_answers(
+            raw_text=transcription,
+            cached_answers=cached_answers,
+        )
+        logger.info("Local Qwen combiner status: %s", combiner_status)
+
+        if combined_response is not None:
+            await semantic_cache.mark_cache_hits(multi_cache_result.cache_ids)
+
+            response_msg = WSResponseStream(
+                requestId=msg.requestId,
+                data=StreamData(
+                    chunk=combined_response,
+                    isFinal=False
+                )
+            )
+            await ws.send_json(response_msg.model_dump())
+            await ws.send_json(WSResponseStreamFinal(requestId=msg.requestId).model_dump())
+
+            kb_item_ids = multi_cache_result.kb_item_ids
+            await chat_history.add_assistant_message_temp(session, combined_response, turn_id=turn_id)
+            await finalize_turn(
+                combined_response,
+                semantic_cache_hit=True,
+                semantic_cache_score=multi_cache_result.min_score,
+                semantic_cache_mode="multi_combined",
+                semantic_cache_ids=multi_cache_result.cache_ids,
+                semantic_cache_combiner_model=config.LOCAL_COMBINER_MODEL,
+            )
+            return
+
     cache_result, cache_candidate, cache_status = await semantic_cache.lookup(llmCleanResponse)
     logger.info("Semantic cache status: %s", cache_status)
 
@@ -879,6 +937,8 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
             semantic_cache_hit=True,
             semantic_cache_id=cache_result.cache_id,
             semantic_cache_score=cache_result.score,
+            semantic_cache_mode="single",
+            semantic_cache_ids=[cache_result.cache_id],
         )
         return
 
