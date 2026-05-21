@@ -97,46 +97,29 @@ class LocalQwenCombinerService:
         cached_answers: Sequence[CachedAnswerForCombiner],
     ) -> list[dict]:
         answer_blocks = []
-        answer_count = len(cached_answers)
+
         for index, answer in enumerate(cached_answers, start=1):
             answer_blocks.append(
-                "\n".join([
-                    f"{index}. User intent: {answer.query}",
-                    f"Cached answer: {answer.response_text}",
-                ])
+                f"{index}. {answer.response_text}"
             )
 
         return [
             {
                 "role": "system",
                 "content": (
-                    "/no_think\n"
-                    "Combine the cached HeartBug answers into one plain text reply. "
-                    "Use every cached answer in the same order. Do not skip, merge away, or replace any answer. "
-                    "Keep the original meaning and restrictions. "
-                    "Do not add new facts. Do not use Markdown, bullets, bold text, or headings. "
-                    "Remove closing support-offer sentences from cached answers. "
-                    "If you cannot include every cached answer safely, output exactly FALLBACK_OPENAI."
+                    "Combine all provided HeartBug answers into one natural reply. "
+                    "Include all important details from every answer. "
+                    "Do not add new information."
                 ),
             },
             {
                 "role": "user",
-                "content": "\n\n".join([
-                    "/no_think",
-                    f"Original user request: {raw_text}",
-                    "Cached answers in user intent order:",
-                    "\n\n".join(answer_blocks),
-                    (
-                        f"Return exactly {answer_count} plain text paragraph"
-                        f"{'s' if answer_count != 1 else ''}, separated by blank lines. "
-                        "Paragraph 1 must use cached answer 1. Paragraph 2 must use cached answer 2, "
-                        "and continue this pattern for any later cached answers. Do not skip any cached answer. "
-                        "Delete any closing sentence that only offers more help, including sentences that "
-                        "start with 'If you want', 'Let me know', or mention 'any other questions'. "
-                        "After deleting those repeated closings, add only this final sentence at the end "
-                        "of the last paragraph: Let me know if you have any other questions."
-                    ),
-                ]),
+                "content": (
+                    f"User question: {raw_text}\n\n"
+                    "Answers:\n"
+                    f"{chr(10).join(answer_blocks)}\n\n"
+                    "Write one combined natural response."
+                ),
             },
         ]
 
