@@ -110,14 +110,10 @@ class LocalQwenCombinerService:
                 "role": "system",
                 "content": (
                     "/no_think\n"
-                    "You are an extractive editor for cached HeartBug support answers. "
-                    "Your job is to combine the supplied cached answers, not summarize from memory. "
-                    "Use only the supplied cached answer text. Do not add facts, warnings, steps, "
-                    "medical advice, countries, coverage details, or safety claims that are not in "
-                    "the cached answers. Preserve every permission, restriction, and condition exactly. "
-                    "If a cached answer says not to do something, the final reply must clearly say not "
-                    "to do it. Do not answer with a broad yes/no that changes the meaning. If the cached "
-                    "answers cannot be combined safely, output exactly FALLBACK_OPENAI."
+                    "Combine the cached HeartBug answers into one plain text reply. "
+                    "Use every cached answer in the same order. Keep the original meaning and restrictions. "
+                    "Do not add new facts. Do not use Markdown, bullets, bold text, or headings. "
+                    "If you cannot include every cached answer safely, output exactly FALLBACK_OPENAI."
                 ),
             },
             {
@@ -128,10 +124,8 @@ class LocalQwenCombinerService:
                     "Cached answers in user intent order:",
                     "\n\n".join(answer_blocks),
                     (
-                        "Return one combined response by lightly joining the cached answers. "
-                        "Keep each topic separate using short labels like 'About swimming:' when useful. "
-                        "You may remove repeated offers for extra help, but do not rewrite restrictions "
-                        "or change their meaning."
+                        "Return one short plain text response that combines all cached answers above. "
+                        "Do not skip any cached answer. You may remove repeated offers for extra help."
                     ),
                 ]),
             },
