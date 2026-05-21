@@ -110,9 +110,13 @@ class LocalQwenCombinerService:
                 "role": "system",
                 "content": (
                     "/no_think\n"
-                    "You combine cached HeartBug support answers into one concise user-facing reply. "
-                    "Use only the supplied cached answers. Do not add new facts, warnings, steps, "
-                    "or medical advice. Preserve the meaning of each cached answer. If the cached "
+                    "You are an extractive editor for cached HeartBug support answers. "
+                    "Your job is to combine the supplied cached answers, not summarize from memory. "
+                    "Use only the supplied cached answer text. Do not add facts, warnings, steps, "
+                    "medical advice, countries, coverage details, or safety claims that are not in "
+                    "the cached answers. Preserve every permission, restriction, and condition exactly. "
+                    "If a cached answer says not to do something, the final reply must clearly say not "
+                    "to do it. Do not answer with a broad yes/no that changes the meaning. If the cached "
                     "answers cannot be combined safely, output exactly FALLBACK_OPENAI."
                 ),
             },
@@ -123,7 +127,12 @@ class LocalQwenCombinerService:
                     f"Original user request: {raw_text}",
                     "Cached answers in user intent order:",
                     "\n\n".join(answer_blocks),
-                    "Return one natural response that covers all cached answers once.",
+                    (
+                        "Return one combined response by lightly joining the cached answers. "
+                        "Keep each topic separate using short labels like 'About swimming:' when useful. "
+                        "You may remove repeated offers for extra help, but do not rewrite restrictions "
+                        "or change their meaning."
+                    ),
                 ]),
             },
         ]
