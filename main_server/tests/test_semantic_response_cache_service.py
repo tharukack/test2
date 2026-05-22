@@ -19,7 +19,7 @@ except ModuleNotFoundError:
 
 import app.services.semantic_response_cache_service as semantic_cache_module
 import app.services.query_logger_service as query_logger_module
-from app.services.local_qwen_combiner_service import CachedAnswerForCombiner, LocalQwenCombinerService
+from app.services.local_llm_combiner_service import CachedAnswerForCombiner, LocalLlmCombinerService
 from app.services.query_logger_service import QueryLoggerService
 from app.services.semantic_response_cache_service import SemanticResponseCacheService
 from app.services.small_talk_cache_service import SmallTalkCacheService
@@ -343,7 +343,7 @@ class SemanticResponseCacheLookupTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(conn.executed, [])
 
 
-class LocalQwenCombinerServiceTests(unittest.IsolatedAsyncioTestCase):
+class LocalLlmCombinerServiceTests(unittest.IsolatedAsyncioTestCase):
     def _answers(self):
         return [
             CachedAnswerForCombiner(
@@ -362,7 +362,7 @@ class LocalQwenCombinerServiceTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_combiner_returns_response(self):
         async def post_json(payload):
-            self.assertEqual(payload["model"], "Qwen/Qwen3.5-0.8B")
+            self.assertEqual(payload["model"], "ggml-org/gemma-3-1b-it-GGUF:Q4_K_M")
             self.assertEqual(payload["chat_template_kwargs"], {"enable_thinking": False})
             self.assertTrue(payload["messages"][0]["content"].startswith("/no_think"))
             self.assertTrue(payload["messages"][1]["content"].startswith("/no_think"))
@@ -372,7 +372,7 @@ class LocalQwenCombinerServiceTests(unittest.IsolatedAsyncioTestCase):
                 ]
             }
 
-        service = LocalQwenCombinerService(post_json=post_json)
+        service = LocalLlmCombinerService(post_json=post_json)
 
         response, status = await service.combine_cached_answers(
             raw_text="Can I shower and travel with HeartBug?",
@@ -386,7 +386,7 @@ class LocalQwenCombinerServiceTests(unittest.IsolatedAsyncioTestCase):
         async def post_json(_payload):
             return {"choices": [{"message": {"content": "FALLBACK_OPENAI"}}]}
 
-        service = LocalQwenCombinerService(post_json=post_json)
+        service = LocalLlmCombinerService(post_json=post_json)
 
         response, status = await service.combine_cached_answers("question", self._answers())
 
@@ -397,7 +397,7 @@ class LocalQwenCombinerServiceTests(unittest.IsolatedAsyncioTestCase):
         async def post_json(_payload):
             return {"choices": [{"message": {"content": "   "}}]}
 
-        service = LocalQwenCombinerService(post_json=post_json)
+        service = LocalLlmCombinerService(post_json=post_json)
 
         response, status = await service.combine_cached_answers("question", self._answers())
 
@@ -408,7 +408,7 @@ class LocalQwenCombinerServiceTests(unittest.IsolatedAsyncioTestCase):
         async def post_json(_payload):
             return {"choices": [{"message": {"content": "x" * 2000}}]}
 
-        service = LocalQwenCombinerService(post_json=post_json)
+        service = LocalLlmCombinerService(post_json=post_json)
 
         response, status = await service.combine_cached_answers("question", self._answers())
 
@@ -442,7 +442,7 @@ class QueryLoggerSemanticCacheMetadataTests(unittest.IsolatedAsyncioTestCase):
             semantic_cache_score=0.94,
             semantic_cache_mode="multi_combined",
             semantic_cache_ids=cache_ids,
-            semantic_cache_combiner_model="Qwen/Qwen3.5-0.8B",
+            semantic_cache_combiner_model="local-llm-test-model",
         )
 
         self.assertEqual(len(conn.executed), 1)
@@ -450,7 +450,7 @@ class QueryLoggerSemanticCacheMetadataTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(args[4])
         self.assertEqual(args[7], "multi_combined")
         self.assertEqual(args[8], [str(cache_id) for cache_id in cache_ids])
-        self.assertEqual(args[9], "Qwen/Qwen3.5-0.8B")
+        self.assertEqual(args[9], "local-llm-test-model")
 
 
 class SmallTalkCacheServiceTests(unittest.TestCase):

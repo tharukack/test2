@@ -28,9 +28,9 @@ from app.services.semantic_response_cache_service import (
     SemanticResponseCacheService,
 )
 from app.services.small_talk_cache_service import SmallTalkCacheService
-from app.services.local_qwen_combiner_service import (
+from app.services.local_llm_combiner_service import (
     CachedAnswerForCombiner,
-    LocalQwenCombinerService,
+    LocalLlmCombinerService,
 )
 from app.core.config import Config
 from app.utils.keyword_corrector import KeywordCorrector
@@ -53,7 +53,7 @@ llm = LLMService()
 kb_service = KnowledgeBaseService()
 semantic_cache = SemanticResponseCacheService(kb_service.embed_query)
 small_talk_cache = SmallTalkCacheService(kb_service.embed_query)
-local_combiner = LocalQwenCombinerService()
+local_combiner = LocalLlmCombinerService()
 local_combiner_semaphore = asyncio.Semaphore(max(1, config.LOCAL_COMBINER_MAX_CONCURRENCY))
 chat_history = ChatHistoryManager()
 logger_db = QueryLoggerService()
@@ -890,7 +890,7 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
                 raw_text=transcription,
                 cached_answers=cached_answers,
             )
-        logger.info("Local Qwen combiner status: %s", combiner_status)
+        logger.info("Local LLM combiner status: %s", combiner_status)
 
         if combined_response is not None:
             await semantic_cache.mark_cache_hits(multi_cache_result.cache_ids)

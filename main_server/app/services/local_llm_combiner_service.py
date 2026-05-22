@@ -19,7 +19,7 @@ class CachedAnswerForCombiner:
     score: float
 
 
-class LocalQwenCombinerService:
+class LocalLlmCombinerService:
     def __init__(self, post_json: Optional[Callable[[dict], Awaitable[dict]]] = None):
         self._post_json = post_json
 
@@ -42,7 +42,7 @@ class LocalQwenCombinerService:
             return None, "empty_cached_answer"
 
         logger.info(
-            "Local Qwen combiner request raw_text=%r cached_answers=%s",
+            "Local LLM combiner request raw_text=%r cached_answers=%s",
             raw_text,
             [
                 {
@@ -71,7 +71,7 @@ class LocalQwenCombinerService:
                 else await self._post_openai_compatible(payload)
             )
         except Exception:
-            logger.exception("Local Qwen combiner request failed")
+            logger.exception("Local LLM combiner request failed")
             return None, "request_failed"
 
         text = self._extract_text(data)
@@ -88,7 +88,7 @@ class LocalQwenCombinerService:
         if len(normalized) > config.LOCAL_COMBINER_MAX_RESPONSE_CHARS:
             return None, "overlong_response"
 
-        logger.info("Local Qwen combiner response=%r", normalized)
+        logger.info("Local LLM combiner response=%r", normalized)
         return normalized, "combined"
 
     def _build_messages(

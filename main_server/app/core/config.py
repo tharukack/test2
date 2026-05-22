@@ -32,8 +32,8 @@ class Config:
     SEMANTIC_CACHE_KB_VERSION = os.getenv("SEMANTIC_CACHE_KB_VERSION", "hybrid-v1")
     MULTI_INTENT_CACHE_COMBINE_ENABLED = os.getenv("MULTI_INTENT_CACHE_COMBINE_ENABLED", "true").lower() == "true"
     MULTI_INTENT_CACHE_MAX_ITEMS = int(os.getenv("MULTI_INTENT_CACHE_MAX_ITEMS", "4"))
-    LOCAL_COMBINER_BASE_URL = os.getenv("LOCAL_COMBINER_BASE_URL", "http://qwen_combiner:8000/v1")
-    LOCAL_COMBINER_MODEL = os.getenv("LOCAL_COMBINER_MODEL", "Qwen/Qwen3.5-0.8B")
+    LOCAL_COMBINER_BASE_URL = os.getenv("LOCAL_COMBINER_BASE_URL", "http://local_llm_combiner:8000/v1")
+    LOCAL_COMBINER_MODEL = os.getenv("LOCAL_COMBINER_MODEL", "ggml-org/gemma-3-1b-it-GGUF:Q4_K_M")
     LOCAL_COMBINER_API_KEY = os.getenv("LOCAL_COMBINER_API_KEY", "EMPTY")
     LOCAL_COMBINER_TIMEOUT_S = float(os.getenv("LOCAL_COMBINER_TIMEOUT_S", "3"))
     LOCAL_COMBINER_MAX_TOKENS = int(os.getenv("LOCAL_COMBINER_MAX_TOKENS", "220"))
