@@ -36,7 +36,7 @@ services:
       - qwen_llamacpp_cache:/root/.cache
     command:
       [
-        "-hf", "${QWEN_GGUF_MODEL:-ggml-org/Qwen3.5-0.8B-GGUF:Q4_0}",
+        "-hf", "${QWEN_GGUF_MODEL:-ggml-org/gemma-3-1b-it-GGUF:Q4_K_M}",
         "--host", "0.0.0.0",
         "--port", "8000",
         "-c", "4096",

@@ -97,12 +97,10 @@ class LocalQwenCombinerService:
         cached_answers: Sequence[CachedAnswerForCombiner],
     ) -> list[dict]:
         answer_blocks = []
-
         for index, answer in enumerate(cached_answers, start=1):
             answer_blocks.append(
-                f"{index}. {answer.response_text}"
+                f"Answer {index}:\n{answer.response_text}"
             )
-
         return [
             {
                 "role": "system",
@@ -110,17 +108,22 @@ class LocalQwenCombinerService:
                     "/no_think\n"
                     "Combine all provided HeartBug answers into one natural reply. "
                     "Include all important details from every answer. "
-                    "Do not add new information."
-                ),
+                    "Do not add new information. "
+                    "Do not mention combining, summarizing, provided answers, or cached answers. "
+                    "Do not say things like 'Here’s a combined response' or "
+                    "'based on the information provided'."
+                            ),
             },
             {
                 "role": "user",
                 "content": (
                     "/no_think\n"
                     f"User question: {raw_text}\n\n"
-                    "Answers:\n"
+                    "Provided answers:\n\n"
                     f"{chr(10).join(answer_blocks)}\n\n"
-                    "Write one combined natural response."
+                    "Write one short natural reply. "
+                    "Remove repeated offer-to-help endings. "
+                    "End with: Let me know if you have any other questions."
                 ),
             },
         ]
