@@ -12,3 +12,5 @@ __pycache__/
 *.py[cod]
 app/api/__pycache__/websocket_handler.cpython-311.pyc
 app/services/__pycache__/classifier_service.cpython-311.pyc
+
+main_server/tests/stress/results

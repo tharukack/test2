@@ -46,6 +46,7 @@ import asyncio
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+config = Config()
 session_manager = SessionManager()
 intent_router = IntentRouter()
 llm = LLMService()
@@ -53,11 +54,11 @@ kb_service = KnowledgeBaseService()
 semantic_cache = SemanticResponseCacheService(kb_service.embed_query)
 small_talk_cache = SmallTalkCacheService(kb_service.embed_query)
 local_combiner = LocalQwenCombinerService()
+local_combiner_semaphore = asyncio.Semaphore(max(1, config.LOCAL_COMBINER_MAX_CONCURRENCY))
 chat_history = ChatHistoryManager()
 logger_db = QueryLoggerService()
 query_manager = QueryManager()
 auth_service = AuthService()
-config = Config()
 keywordCorrector = KeywordCorrector( max_k_safe=1, max_k_agg=2)
 session_manager.set_drop_hook(chat_history.drop)
 chat_history.set_message_logger(logger_db)
@@ -884,10 +885,11 @@ async def handleProcessQuery(msg: WSMessage, ws: WebSocket, session:BugsySession
             )
             for hit in multi_cache_result.hits
         ]
-        combined_response, combiner_status = await local_combiner.combine_cached_answers(
-            raw_text=transcription,
-            cached_answers=cached_answers,
-        )
+        async with local_combiner_semaphore:
+            combined_response, combiner_status = await local_combiner.combine_cached_answers(
+                raw_text=transcription,
+                cached_answers=cached_answers,
+            )
         logger.info("Local Qwen combiner status: %s", combiner_status)
 
         if combined_response is not None:

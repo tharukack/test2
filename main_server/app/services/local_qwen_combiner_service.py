@@ -107,6 +107,7 @@ class LocalQwenCombinerService:
             {
                 "role": "system",
                 "content": (
+                    "/no_think\n"
                     "Combine all provided HeartBug answers into one natural reply. "
                     "Include all important details from every answer. "
                     "Do not add new information."
@@ -115,6 +116,7 @@ class LocalQwenCombinerService:
             {
                 "role": "user",
                 "content": (
+                    "/no_think\n"
                     f"User question: {raw_text}\n\n"
                     "Answers:\n"
                     f"{chr(10).join(answer_blocks)}\n\n"

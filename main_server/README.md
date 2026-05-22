@@ -67,3 +67,16 @@ docker-compose up --build
 wscat -c wss://bugsy.staging.heartbug.com.au/ws
 
 docker compose -f docker-compose-gpu.yml up
+
+
+## Stats
+
+sudo apt install -y glances
+glances
+watch -n 1 nvidia-smi
+docker stats
+
+
+## load test
+python3 main_server/tests/stress/e2e_ws_load_test.py --no-prompt
+python3 main_server/tests/stress/e2e_ws_load_test.py --prompt
