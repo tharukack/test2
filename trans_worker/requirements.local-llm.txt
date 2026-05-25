@@ -1,0 +1,6 @@
+accelerate
+fastapi
+protobuf
+sentencepiece
+transformers>=4.53.0
+uvicorn[standard]
