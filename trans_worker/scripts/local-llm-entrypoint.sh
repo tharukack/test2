@@ -22,8 +22,9 @@ warm_up() {
   url="http://127.0.0.1:8000"
   retries="${LOCAL_LLM_WARMUP_RETRIES:-60}"
   interval="${LOCAL_LLM_WARMUP_INTERVAL_S:-2}"
-  timeout="${LOCAL_LLM_WARMUP_TIMEOUT_S:-20}"
+  timeout="${LOCAL_LLM_WARMUP_TIMEOUT_S:-120}"
   tokens="${LOCAL_LLM_WARMUP_MAX_TOKENS:-8}"
+  chat_retries="${LOCAL_LLM_WARMUP_CHAT_RETRIES:-3}"
 
   echo "Local LLM warmup waiting url=${url} retries=${retries} interval_s=${interval}"
   ready=0
@@ -51,19 +52,30 @@ warm_up() {
   fi
 
   model="${LOCAL_LLM_WARMUP_MODEL:-${LOCAL_LLM_GGUF_MODEL:-local}}"
-  payload=$(printf '{"model":"%s","messages":[{"role":"system","content":"/no_think You are warming up the local HeartBug response combiner."},{"role":"user","content":"/no_think Reply with only: OK"}],"chat_template_kwargs":{"enable_thinking":false},"temperature":0.0,"max_tokens":%s}' "$model" "$tokens")
-  start=$(date +%s)
-  echo "Local LLM warmup started model=${model} max_tokens=${tokens}"
+  payload=$(printf '{"model":"%s","messages":[{"role":"system","content":"/no_think You are warming up the local HeartBug response combiner."},{"role":"user","content":"/no_think Reply with only: OK"}],"chat_template_kwargs":{"enable_thinking":false},"temperature":0.0,"max_tokens":%s,"stream":false}' "$model" "$tokens")
 
-  if response=$(curl -fsS --max-time "$timeout" -H "Content-Type: application/json" -X POST "${url}/v1/chat/completions" -d "$payload"); then
-    end=$(date +%s)
-    elapsed=$((end - start))
-    bytes=$(printf "%s" "$response" | wc -c | tr -d " ")
-    echo "Local LLM warmup done elapsed_s=${elapsed} response_bytes=${bytes}"
-  else
+  chat_attempt=1
+  while [ "$chat_attempt" -le "$chat_retries" ]; do
+    start=$(date +%s)
+    echo "Local LLM warmup started attempt=${chat_attempt}/${chat_retries} model=${model} max_tokens=${tokens} timeout_s=${timeout}"
+
+    if response=$(curl -fsS --max-time "$timeout" -H "Content-Type: application/json" -X POST "${url}/v1/chat/completions" -d "$payload"); then
+      end=$(date +%s)
+      elapsed=$((end - start))
+      bytes=$(printf "%s" "$response" | wc -c | tr -d " ")
+      echo "Local LLM warmup done attempt=${chat_attempt}/${chat_retries} elapsed_s=${elapsed} response_bytes=${bytes}"
+      return 0
+    fi
+
     code="$?"
-    echo "Local LLM warmup failed: chat request failed exit_code=${code}"
-  fi
+    echo "Local LLM warmup chat attempt failed attempt=${chat_attempt}/${chat_retries} exit_code=${code}"
+    if [ "$chat_attempt" -lt "$chat_retries" ]; then
+      sleep "$interval"
+    fi
+    chat_attempt=$((chat_attempt + 1))
+  done
+
+  echo "Local LLM warmup finished status=failed attempts=${chat_retries}"
 }
 
 warm_up &
