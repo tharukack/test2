@@ -40,6 +40,8 @@ services:
         "${LOCAL_LLM_SERVER_TIMEOUT_S:-60}"
       ]
     gpus: all
+    ports:
+      - "8000:8000"
 
 volumes:
   local_llm_cache:
