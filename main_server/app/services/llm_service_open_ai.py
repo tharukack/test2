@@ -6,6 +6,7 @@ import logging
 from typing import Optional
 from typing import AsyncGenerator
 import re
+from contextlib import nullcontext
 from app.prompts.llm_prompts_open_ai import CLEAN_PROMPT, RESPONSE_PROMPT, RESPONSE_PROMPT_WEB_SEARCH, RESPONSE_PROMPT_WEB_RESULTS, AGREEMENT_PROMPT
 from app.types.output_llm_type import *
 from openai import OpenAI, AsyncOpenAI
@@ -86,9 +87,23 @@ class LLMService:
         self._chat_semaphore = asyncio.Semaphore(config.OPEN_AI_MAX_CONCURRENT)
         self._web_search_semaphore = asyncio.Semaphore(config.OPEN_AI_WEB_MAX_CONCURRENT)
 
+    def _span(self, perf_trace, name: str):
+        if perf_trace is not None and getattr(perf_trace, "enabled", False):
+            return perf_trace.span(name)
+        return nullcontext()
+
+    async def _acquire(self, semaphore: asyncio.Semaphore, perf_trace, wait_span_name: str) -> None:
+        with self._span(perf_trace, wait_span_name):
+            await semaphore.acquire()
+
     # 1. Non-streaming call (cleaning)
 
-    async def clean_transcription(self, raw_text: str ="", chat_history: list =[]) -> Optional[str]:
+    async def clean_transcription(
+        self,
+        raw_text: str = "",
+        chat_history: list = [],
+        perf_trace=None,
+    ) -> Optional[str]:
         """
         Internal method to call openAI api.
         """
@@ -111,12 +126,15 @@ class LLMService:
         )
 
         try:
-            async with self._chat_semaphore:
+            await self._acquire(self._chat_semaphore, perf_trace, "openai_clean_wait")
+            try:
                 response = await self.client.chat.completions.create(
                     model=self.model,
                     response_format=BUGSY_RESPONSE_FORMAT,
                     messages= messages
                 )
+            finally:
+                self._chat_semaphore.release()
 
             return OpenAICleanResponse(**json.loads(response.choices[0].message.content))
 
@@ -132,7 +150,14 @@ class LLMService:
         
     # 2. TRUE streaming token generator (for voice)
 
-    async def stream_tokens(self, prompt: str, chat_history: list =[], temperature: float = 0.2) -> AsyncGenerator[str, None]:
+    async def stream_tokens(
+        self,
+        prompt: str,
+        chat_history: list = [],
+        temperature: float = 0.2,
+        perf_trace=None,
+        wait_span_name: str = "openai_chat_wait",
+    ) -> AsyncGenerator[str, None]:
         """
         Streams raw tokens from openai as they are generated.
         """
@@ -143,7 +168,8 @@ class LLMService:
             *chat_history
             ]
 
-        async with self._chat_semaphore:
+        await self._acquire(self._chat_semaphore, perf_trace, wait_span_name)
+        try:
             stream = await self.client.chat.completions.create(
                 model=self.model,
                 temperature=temperature,
@@ -155,9 +181,18 @@ class LLMService:
                 delta = event.choices[0].delta
                 if delta and delta.content:
                     yield delta.content
+        finally:
+            self._chat_semaphore.release()
 
 
-    async def stream_response_phrases(self, context: list,chat_history: list =[], temperature: float = 0.4, min_words: int = 10) -> AsyncGenerator[str, None]:
+    async def stream_response_phrases(
+        self,
+        context: list,
+        chat_history: list = [],
+        temperature: float = 0.4,
+        min_words: int = 10,
+        perf_trace=None,
+    ) -> AsyncGenerator[str, None]:
         """
         Streams from Ollama token-by-token but returns larger natural phrases for TTS.
         """
@@ -182,18 +217,31 @@ class LLMService:
         # if buffer.strip():
         #     yield buffer.strip()
 
-        async for token in self.stream_tokens(chat_history=chat_history, prompt=prompt, temperature=temperature):
+        async for token in self.stream_tokens(
+            chat_history=chat_history,
+            prompt=prompt,
+            temperature=temperature,
+            perf_trace=perf_trace,
+            wait_span_name="openai_general_wait",
+        ):
             yield token
 
 
-    async def web_search_response(self, chat_history: list =[], temperature: float = 0.4, min_words: int = 10) -> AsyncGenerator[str, None]:
+    async def web_search_response(
+        self,
+        chat_history: list = [],
+        temperature: float = 0.4,
+        min_words: int = 10,
+        perf_trace=None,
+    ) -> AsyncGenerator[str, None]:
         """
         Streams raw tokens from openai as they are generated. Web tool
         """
 
         messages = chat_history_manager.get_history_for_responses_api(RESPONSE_PROMPT_WEB_SEARCH,chat_history)
         
-        async with self._web_search_semaphore:
+        await self._acquire(self._web_search_semaphore, perf_trace, "openai_web_wait")
+        try:
             response = await self.client.responses.create(
                 model=self.model,
                 temperature= temperature,
@@ -214,17 +262,30 @@ class LLMService:
                         },
                     ],
             )
+        finally:
+            self._web_search_semaphore.release()
 
         search_results = parse_llm_json(response.output_text)
         logger.info(f"WEB SEARCH: {search_results}")
 
         prompt = RESPONSE_PROMPT_WEB_RESULTS.format(context= search_results)
 
-        async for token in self.stream_tokens(chat_history=chat_history, prompt= prompt, temperature=temperature):
+        async for token in self.stream_tokens(
+            chat_history=chat_history,
+            prompt=prompt,
+            temperature=temperature,
+            perf_trace=perf_trace,
+            wait_span_name="openai_web_response_wait",
+        ):
             yield token
 
 
-    async def classify_agreement(self,user_reply: str,assistant_question: str = "") -> Optional[OpenAIAgreementDecision]:
+    async def classify_agreement(
+        self,
+        user_reply: str,
+        assistant_question: str = "",
+        perf_trace=None,
+    ) -> Optional[OpenAIAgreementDecision]:
 
         prompt = AGREEMENT_PROMPT.format(
             assistant_question=assistant_question.strip(),
@@ -236,17 +297,19 @@ class LLMService:
         ]
 
         try:
-            async with self._chat_semaphore:
+            await self._acquire(self._chat_semaphore, perf_trace, "openai_agreement_wait")
+            try:
                 resp = await self.client.chat.completions.create(
                     model=self.model,
                     response_format=AGREEMENT_RESPONSE_FORMAT,
                     messages=messages,
                 )
+            finally:
+                self._chat_semaphore.release()
 
             return OpenAIAgreementDecision(**json.loads(resp.choices[0].message.content))
 
         except Exception as e:
             logger.exception(f"Agreement classification failed: {e}")
             return None
-
 

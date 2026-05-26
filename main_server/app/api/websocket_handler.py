@@ -377,7 +377,11 @@ async def await_final_and_process(ws: WebSocket, session: BugsySession, msg: WSM
 
         if msg.type == MessageType.PROCESS_AUDIO_AGREEMENT:
             with perf_trace.span("agreement_classification"):
-                llmAgreementResp: OpenAIAgreementDecision = await llm.classify_agreement(user_reply= full_text, assistant_question= msg.data.questionAsked)
+                llmAgreementResp: OpenAIAgreementDecision = await llm.classify_agreement(
+                    user_reply=full_text,
+                    assistant_question=msg.data.questionAsked,
+                    perf_trace=perf_trace,
+                )
 
             assistant_question = msg.data.questionAsked.strip()
             user_reply = full_text.strip()
@@ -754,6 +758,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
         llmCleanResponse: OpenAICleanResponse = await llm.clean_transcription(
             raw_text=transcription,
             chat_history=history,
+            perf_trace=trace,
         )
     
     ### History update 1: user query
@@ -1182,7 +1187,7 @@ async def handleGeneralIntent(
         logger.error("STARTED WEB SEARCH")
         
         with trace.span("openai_web_stream"):
-            async for phrase in llm.web_search_response(chat_history= previousChat):
+            async for phrase in llm.web_search_response(chat_history=previousChat, perf_trace=trace):
                 llmResponse += phrase
                 response_msg = WSResponseStream(
                     requestId=requestId,
@@ -1202,7 +1207,11 @@ async def handleGeneralIntent(
         context.extend(kbContext)
 
         with trace.span("openai_general_stream", context_items=len(context)):
-            async for phrase in llm.stream_response_phrases(chat_history= previousChat, context=context):
+            async for phrase in llm.stream_response_phrases(
+                chat_history=previousChat,
+                context=context,
+                perf_trace=trace,
+            ):
                 llmResponse += phrase
                 response_msg = WSResponseStream(
                     requestId=requestId,

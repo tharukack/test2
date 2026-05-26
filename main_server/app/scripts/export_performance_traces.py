@@ -31,6 +31,50 @@ BASE_METADATA_COLUMNS = [
     "kb_item_count",
     "kb_context_count",
 ]
+FOCUSED_COLUMNS = [
+    "timestamp",
+    "request_id",
+    "patient_id",
+    "device_id",
+    "source",
+    "status",
+    "route",
+    "total_ms",
+    "asr_await_final_ms",
+    "small_talk_cache_lookup_ms",
+    "clean_classification_ms",
+    "openai_clean_wait_ms",
+    "semantic_cache_lookup_single_ms",
+    "semantic_cache_single_embed_ms",
+    "semantic_cache_single_search_ms",
+    "semantic_cache_lookup_multi_ms",
+    "semantic_cache_multi_embed_ms",
+    "semantic_cache_multi_embed_one_ms",
+    "semantic_cache_multi_search_ms",
+    "kb_search_ms",
+    "local_combiner_semaphore_wait_ms",
+    "local_combiner_request_ms",
+    "openai_general_wait_ms",
+    "openai_general_stream_ms",
+    "openai_web_wait_ms",
+    "openai_web_response_wait_ms",
+    "openai_web_stream_ms",
+    "db_save_cleaning_classification_pool_acquire_ms",
+    "db_save_cleaning_classification_ms",
+    "query_manager_queue_wait_ms",
+    "db_start_turn_pool_acquire_ms",
+    "db_finish_turn_pool_acquire_ms",
+    "semantic_cache_mark_hits_pool_acquire_ms",
+    "semantic_cache_save_pool_acquire_ms",
+    "small_talk_cache_lookup_status",
+    "small_talk_cache_lookup_hit",
+    "multi_semantic_cache_status",
+    "multi_semantic_cache_hit",
+    "semantic_cache_status",
+    "semantic_cache_hit",
+    "semantic_cache_mode",
+    "local_combiner_status",
+]
 
 
 def _flatten_trace(record: dict[str, Any]) -> tuple[dict[str, Any], set[str]]:
@@ -74,7 +118,7 @@ def _flatten_trace(record: dict[str, Any]) -> tuple[dict[str, Any], set[str]]:
     return row, span_columns
 
 
-def export_jsonl_to_csv(input_path: Path, output_path: Path) -> int:
+def export_jsonl_to_csv(input_path: Path, output_path: Path, all_columns: bool = False) -> int:
     rows: list[dict[str, Any]] = []
     dynamic_columns: set[str] = set()
 
@@ -106,9 +150,15 @@ def export_jsonl_to_csv(input_path: Path, output_path: Path) -> int:
     if any("query_preview" in row for row in rows):
         base_columns.append("query_preview")
 
-    fieldnames = base_columns + sorted(dynamic_columns)
+    if all_columns:
+        fieldnames = base_columns + sorted(dynamic_columns)
+    else:
+        fieldnames = list(FOCUSED_COLUMNS)
+        if any("query_preview" in row for row in rows):
+            fieldnames.append("query_preview")
+
     with output_path.open("w", encoding="utf-8", newline="") as fh:
-        writer = csv.DictWriter(fh, fieldnames=fieldnames)
+        writer = csv.DictWriter(fh, fieldnames=fieldnames, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(rows)
 
@@ -121,9 +171,14 @@ def main() -> None:
     )
     parser.add_argument("--input", type=Path, default=DEFAULT_INPUT)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument(
+        "--all-columns",
+        action="store_true",
+        help="Export every metadata and span column instead of the focused performance report.",
+    )
     args = parser.parse_args()
 
-    count = export_jsonl_to_csv(args.input, args.output)
+    count = export_jsonl_to_csv(args.input, args.output, all_columns=args.all_columns)
     print(f"Exported {count} traces to {args.output}")
 
 

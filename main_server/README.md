@@ -109,3 +109,5 @@ python3 main_server/app/scripts/export_performance_traces.py \
   --input main_server/performance_logs/turn_performance.jsonl \
   --output main_server/performance_logs/turn_performance.csv
 ```
+
+The default export is a focused performance report. Use `--all-columns` when you need every raw span column.
