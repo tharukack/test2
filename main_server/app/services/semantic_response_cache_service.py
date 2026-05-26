@@ -69,7 +69,6 @@ class SemanticCacheIndexEntry:
 class SemanticResponseCacheService:
     def __init__(self, embed_query: Callable[[str], list[float]]):
         self.embed_query = embed_query
-        self._embed_semaphore = asyncio.Semaphore(2)
         self._index_lock = threading.RLock()
         self._entries: list[SemanticCacheIndexEntry] = []
         self._faiss_index = None
@@ -99,18 +98,9 @@ class SemanticResponseCacheService:
         finally:
             await acquire_cm.__aexit__(*exc_info)
 
-    async def _embed_query_async(self, query: str) -> list[float]:
-        async with self._embed_semaphore:
-            return await asyncio.to_thread(self.embed_query, query)
-
     async def _embed_query_traced(self, query: str, perf_trace=None) -> list[float]:
-        with self._span(perf_trace, "semantic_cache_embed_wait"):
-            await self._embed_semaphore.acquire()
-        try:
-            with self._span(perf_trace, "semantic_cache_embed_execute"):
-                return await asyncio.to_thread(self.embed_query, query)
-        finally:
-            self._embed_semaphore.release()
+        with self._span(perf_trace, "semantic_cache_embed_execute"):
+            return await asyncio.to_thread(self.embed_query, query)
 
     def _vector_literal(self, embedding: list[float]) -> str:
         return "[" + ",".join(f"{float(value):.8f}" for value in embedding) + "]"
