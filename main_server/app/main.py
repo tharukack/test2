@@ -1,5 +1,5 @@
 from fastapi import FastAPI
-from app.api.websocket_handler import router as ws_router, session_manager, chat_history
+from app.api.websocket_handler import router as ws_router, session_manager, chat_history, semantic_cache
 import uvicorn
 from app.core.logging_config import setup_logging
 import logging
@@ -21,6 +21,7 @@ async def lifespan(app: FastAPI):
     await create_database_if_missing()
     await init_pool()
     await init_tables()
+    await semantic_cache.start()
     await initRedis(app)
     chat_history.set_client(app.state.app_redis)
     session_manager.set_client(app.state.app_redis)
@@ -30,6 +31,7 @@ async def lifespan(app: FastAPI):
 
     # ---- shutdown ----
     app.state.session_cleanup_task.cancel()
+    await semantic_cache.stop()
 
     try:
         p = await get_pool()

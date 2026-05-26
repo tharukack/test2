@@ -5,15 +5,23 @@ import hashlib
 import json
 import logging
 import sys
+import threading
 import uuid
 from contextlib import asynccontextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Optional
 
+import numpy as np
+
 from app.core.config import Config
 from app.db.pool import get_pool
 from app.types.output_llm_type import ClassificationItem, OpenAICleanResponse
+
+try:
+    import faiss
+except ModuleNotFoundError:
+    faiss = None
 
 
 logger = logging.getLogger(__name__)
@@ -44,10 +52,29 @@ class MultiSemanticCacheLookupResult:
     kb_item_ids: list[str]
 
 
+@dataclass(frozen=True)
+class SemanticCacheIndexEntry:
+    cache_id: uuid.UUID
+    normalized_query: str
+    response_text: str
+    embedding: list[float]
+    intent: str
+    category: str
+    subcategory: str
+    kb_item_ids: Optional[list[str]]
+    expires_at: datetime
+    active: bool = True
+
+
 class SemanticResponseCacheService:
     def __init__(self, embed_query: Callable[[str], list[float]]):
         self.embed_query = embed_query
-        self._embed_semaphore = asyncio.Semaphore(max(1, config.SEMANTIC_CACHE_EMBED_MAX_CONCURRENT))
+        self._embed_semaphore = asyncio.Semaphore(2)
+        self._index_lock = threading.RLock()
+        self._entries: list[SemanticCacheIndexEntry] = []
+        self._faiss_index = None
+        self._numpy_index: Optional[np.ndarray] = None
+        self._refresh_task: Optional[asyncio.Task] = None
 
     def _normalise_query(self, text: str) -> str:
         return " ".join((text or "").strip().lower().split())
@@ -136,6 +163,272 @@ class SemanticResponseCacheService:
             return [str(item) for item in value]
 
         return [str(value)]
+
+    def _parse_vector_text(self, value: Any) -> list[float]:
+        if value is None:
+            return []
+
+        if isinstance(value, list):
+            return [float(item) for item in value]
+
+        text = str(value).strip()
+        if text.startswith("[") and text.endswith("]"):
+            text = text[1:-1]
+
+        if not text:
+            return []
+
+        return [float(item) for item in text.split(",")]
+
+    def _normalise_vectors(self, vectors: np.ndarray) -> np.ndarray:
+        if vectors.size == 0:
+            return vectors
+
+        norms = np.linalg.norm(vectors, axis=1, keepdims=True)
+        norms[norms == 0] = 1.0
+        return vectors / norms
+
+    def _build_index(self, entries: list[SemanticCacheIndexEntry]):
+        if not entries:
+            return None, None
+
+        vectors = np.asarray([entry.embedding for entry in entries], dtype="float32")
+        vectors = self._normalise_vectors(vectors)
+
+        if faiss is not None:
+            index = faiss.IndexFlatIP(vectors.shape[1])
+            index.add(vectors)
+            return index, None
+
+        return None, vectors
+
+    def _swap_index(self, entries: list[SemanticCacheIndexEntry]) -> None:
+        faiss_index, numpy_index = self._build_index(entries)
+        with self._index_lock:
+            self._entries = entries
+            self._faiss_index = faiss_index
+            self._numpy_index = numpy_index
+
+    def _is_entry_live(self, entry: SemanticCacheIndexEntry) -> bool:
+        expires_at = entry.expires_at
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=timezone.utc)
+
+        return entry.active and expires_at > datetime.now(timezone.utc)
+
+    def _entry_matches_candidate(
+        self,
+        entry: SemanticCacheIndexEntry,
+        candidate: SemanticCacheCandidate,
+    ) -> bool:
+        item = candidate.classification
+        return (
+            entry.intent == (item.intent or "")
+            and entry.category == (item.category or "")
+            and entry.subcategory == (item.subcategory or "")
+        )
+
+    async def start(self) -> None:
+        if not config.SEMANTIC_CACHE_ENABLED:
+            return
+
+        if config.SEMANTIC_CACHE_FAISS_RELOAD_ON_START:
+            await self.reload_faiss_index()
+
+        refresh_interval_s = config.SEMANTIC_CACHE_FAISS_REFRESH_INTERVAL_S
+        if refresh_interval_s > 0 and self._refresh_task is None:
+            self._refresh_task = asyncio.create_task(self._refresh_loop(refresh_interval_s))
+
+    async def stop(self) -> None:
+        if self._refresh_task is None:
+            return
+
+        self._refresh_task.cancel()
+        try:
+            await self._refresh_task
+        except asyncio.CancelledError:
+            pass
+        finally:
+            self._refresh_task = None
+
+    async def _refresh_loop(self, refresh_interval_s: int) -> None:
+        while True:
+            await asyncio.sleep(refresh_interval_s)
+            try:
+                await self.reload_faiss_index()
+            except Exception:
+                logger.exception("Semantic cache FAISS refresh failed")
+
+    async def reload_faiss_index(self, perf_trace=None) -> None:
+        if not config.SEMANTIC_CACHE_ENABLED:
+            return
+
+        try:
+            with self._span(perf_trace, "semantic_cache_faiss_load"):
+                async with self._db_conn(perf_trace, "semantic_cache_faiss_load") as conn:
+                    rows = await conn.fetch("""
+                        SELECT
+                            cache_id,
+                            normalized_query,
+                            final_response_text,
+                            embedding::text AS embedding_text,
+                            intent,
+                            category,
+                            subcategory,
+                            kb_item_ids,
+                            expires_at,
+                            active
+                        FROM semantic_response_cache
+                        WHERE active = TRUE
+                          AND expires_at > NOW()
+                          AND embedding_model = $1
+                          AND cache_version = $2
+                          AND prompt_version = $3
+                          AND kb_version = $4
+                        ORDER BY updated_at DESC
+                    """,
+                    config.EMBEDDING_MODEL,
+                    config.SEMANTIC_CACHE_VERSION,
+                    config.SEMANTIC_CACHE_PROMPT_VERSION,
+                    config.SEMANTIC_CACHE_KB_VERSION,
+                    )
+
+            entries: list[SemanticCacheIndexEntry] = []
+            for row in rows:
+                embedding = self._parse_vector_text(row["embedding_text"])
+                if not embedding:
+                    continue
+
+                entries.append(SemanticCacheIndexEntry(
+                    cache_id=row["cache_id"],
+                    normalized_query=row["normalized_query"],
+                    response_text=row["final_response_text"],
+                    embedding=embedding,
+                    intent=row["intent"] or "",
+                    category=row["category"] or "",
+                    subcategory=row["subcategory"] or "",
+                    kb_item_ids=self._coerce_kb_item_ids(row["kb_item_ids"]),
+                    expires_at=row["expires_at"],
+                    active=bool(row["active"]),
+                ))
+
+            with self._span(perf_trace, "semantic_cache_faiss_build", entry_count=len(entries)):
+                await asyncio.to_thread(self._swap_index, entries)
+
+            logger.info("Loaded semantic response cache FAISS index entries=%s", len(entries))
+
+        except Exception:
+            logger.exception("Semantic cache FAISS load failed")
+
+    def _index_size(self) -> int:
+        with self._index_lock:
+            return len(self._entries)
+
+    async def _search_index(
+        self,
+        candidate: SemanticCacheCandidate,
+        perf_trace=None,
+        trace_prefix: str = "semantic_cache_faiss",
+    ) -> Optional[SemanticCacheLookupResult]:
+        if self._index_size() == 0:
+            return None
+
+        candidate = await self._candidate_with_embedding(
+            candidate,
+            perf_trace=perf_trace,
+            span_name=f"{trace_prefix}_embed",
+        )
+
+        query_vector = np.asarray([candidate.embedding], dtype="float32")
+        query_vector = self._normalise_vectors(query_vector)
+        top_k = max(1, config.SEMANTIC_CACHE_FAISS_TOP_K)
+
+        with self._span(perf_trace, f"{trace_prefix}_search"):
+            with self._index_lock:
+                entries = self._entries
+                faiss_index = self._faiss_index
+                numpy_index = self._numpy_index
+
+            if not entries:
+                return None
+
+            limit = min(top_k, len(entries))
+            if faiss_index is not None:
+                scores, idxs = faiss_index.search(query_vector, limit)
+                score_idx_pairs = list(zip(scores[0], idxs[0]))
+            elif numpy_index is not None:
+                scores = numpy_index @ query_vector[0]
+                idxs = np.argsort(scores)[::-1][:limit]
+                score_idx_pairs = [(scores[index], index) for index in idxs]
+            else:
+                return None
+
+            for score_value, index_value in score_idx_pairs:
+                index = int(index_value)
+                if index < 0 or index >= len(entries):
+                    continue
+
+                entry = entries[index]
+                if not self._is_entry_live(entry):
+                    continue
+
+                if not self._entry_matches_candidate(entry, candidate):
+                    continue
+
+                score = float(score_value or 0.0)
+                if score < config.SEMANTIC_CACHE_MIN_SCORE:
+                    continue
+
+                return SemanticCacheLookupResult(
+                    cache_id=entry.cache_id,
+                    response_text=entry.response_text,
+                    score=score,
+                    kb_item_ids=entry.kb_item_ids,
+                    candidate=candidate,
+                )
+
+        return None
+
+    async def _upsert_index_entry(
+        self,
+        cache_id: uuid.UUID,
+        candidate: SemanticCacheCandidate,
+        response_text: str,
+        kb_item_ids: Optional[list[str]],
+        expires_at: datetime,
+        perf_trace=None,
+    ) -> None:
+        if not candidate.embedding:
+            candidate = await self._candidate_with_embedding(
+                candidate,
+                perf_trace=perf_trace,
+                span_name="semantic_cache_save_embed",
+            )
+
+        item = candidate.classification
+        entry = SemanticCacheIndexEntry(
+            cache_id=cache_id,
+            normalized_query=candidate.normalized_query,
+            response_text=response_text,
+            embedding=candidate.embedding,
+            intent=item.intent or "",
+            category=item.category or "",
+            subcategory=item.subcategory or "",
+            kb_item_ids=kb_item_ids,
+            expires_at=expires_at,
+            active=True,
+        )
+
+        with self._span(perf_trace, "semantic_cache_faiss_update"):
+            with self._index_lock:
+                entries = [
+                    existing
+                    for existing in self._entries
+                    if existing.cache_id != cache_id
+                ]
+                entries.append(entry)
+
+            await asyncio.to_thread(self._swap_index, entries)
 
     def build_candidate(self, llm_output: OpenAICleanResponse) -> tuple[Optional[SemanticCacheCandidate], str]:
         if not config.SEMANTIC_CACHE_ENABLED:
@@ -357,111 +650,6 @@ class SemanticResponseCacheService:
 
         return candidates, "cacheable"
 
-    async def _fetch_exact_candidate_hit(
-        self,
-        conn,
-        candidate: SemanticCacheCandidate,
-        perf_trace=None,
-        trace_prefix: str = "semantic_cache_exact_hit",
-    ) -> Optional[SemanticCacheLookupResult]:
-        item = candidate.classification
-        query_hash = self._query_hash(candidate)
-
-        with self._span(perf_trace, f"{trace_prefix}_execute"):
-            row = await conn.fetchrow("""
-                SELECT
-                    cache_id,
-                    final_response_text,
-                    kb_item_ids
-                FROM semantic_response_cache
-                WHERE active = TRUE
-                  AND expires_at > NOW()
-                  AND normalized_query_hash = $1
-                  AND intent = $2
-                  AND category = $3
-                  AND subcategory = $4
-                  AND embedding_model = $5
-                  AND cache_version = $6
-                  AND prompt_version = $7
-                  AND kb_version = $8
-                LIMIT 1
-            """,
-            query_hash,
-            item.intent,
-            item.category,
-            item.subcategory or "",
-            config.EMBEDDING_MODEL,
-            config.SEMANTIC_CACHE_VERSION,
-            config.SEMANTIC_CACHE_PROMPT_VERSION,
-            config.SEMANTIC_CACHE_KB_VERSION,
-            )
-
-        if row is None:
-            return None
-
-        return SemanticCacheLookupResult(
-            cache_id=row["cache_id"],
-            response_text=row["final_response_text"],
-            score=1.0,
-            kb_item_ids=self._coerce_kb_item_ids(row["kb_item_ids"]),
-            candidate=candidate,
-        )
-
-    async def _fetch_candidate_hit(
-        self,
-        conn,
-        candidate: SemanticCacheCandidate,
-        perf_trace=None,
-        trace_prefix: str = "semantic_cache_fetch_hit",
-    ) -> Optional[SemanticCacheLookupResult]:
-        item = candidate.classification
-        vector = self._vector_literal(candidate.embedding)
-        with self._span(perf_trace, f"{trace_prefix}_execute"):
-            rows = await conn.fetch("""
-                SELECT
-                    cache_id,
-                    final_response_text,
-                    kb_item_ids,
-                    1 - (embedding <=> $1::vector) AS score
-                FROM semantic_response_cache
-                WHERE active = TRUE
-                  AND expires_at > NOW()
-                  AND intent = $2
-                  AND category = $3
-                  AND subcategory = $4
-                  AND embedding_model = $5
-                  AND cache_version = $6
-                  AND prompt_version = $7
-                  AND kb_version = $8
-                ORDER BY embedding <=> $1::vector
-                LIMIT $9
-            """,
-            vector,
-            item.intent,
-            item.category,
-            item.subcategory or "",
-            config.EMBEDDING_MODEL,
-            config.SEMANTIC_CACHE_VERSION,
-            config.SEMANTIC_CACHE_PROMPT_VERSION,
-            config.SEMANTIC_CACHE_KB_VERSION,
-            max(1, config.SEMANTIC_CACHE_TOP_K),
-            )
-
-        for row in rows:
-            score = float(row["score"] or 0.0)
-            if score < config.SEMANTIC_CACHE_MIN_SCORE:
-                continue
-
-            return SemanticCacheLookupResult(
-                cache_id=row["cache_id"],
-                response_text=row["final_response_text"],
-                score=score,
-                kb_item_ids=self._coerce_kb_item_ids(row["kb_item_ids"]),
-                candidate=candidate,
-            )
-
-        return None
-
     async def _mark_hits(self, conn, cache_ids: list[uuid.UUID], perf_trace=None) -> None:
         if not cache_ids:
             return
@@ -492,31 +680,21 @@ class SemanticResponseCacheService:
             return None, None, reason
 
         try:
-            async with self._db_conn(perf_trace, "semantic_cache_single") as conn:
-                hit = await self._fetch_exact_candidate_hit(
-                    conn,
-                    candidate,
-                    perf_trace=perf_trace,
-                    trace_prefix="semantic_cache_single_exact_hit",
-                )
-                if hit is not None:
-                    await self._mark_hits(conn, [hit.cache_id], perf_trace=perf_trace)
-                    return hit, candidate, "hit"
-
+            if self._index_size() > 0:
                 candidate = await self._candidate_with_embedding(
                     candidate,
                     perf_trace=perf_trace,
                     span_name="semantic_cache_single_embed",
                 )
-                hit = await self._fetch_candidate_hit(
-                    conn,
-                    candidate,
-                    perf_trace=perf_trace,
-                    trace_prefix="semantic_cache_single_fetch_hit",
-                )
-                if hit is not None:
-                    await self._mark_hits(conn, [hit.cache_id], perf_trace=perf_trace)
-                    return hit, candidate, "hit"
+
+            hit = await self._search_index(
+                candidate,
+                perf_trace=perf_trace,
+                trace_prefix="semantic_cache_single",
+            )
+            if hit is not None:
+                await self.mark_cache_hits([hit.cache_id], perf_trace=perf_trace)
+                return hit, hit.candidate or candidate, "hit"
 
         except Exception:
             logger.exception("Semantic cache lookup failed")
@@ -535,54 +713,48 @@ class SemanticResponseCacheService:
             return None, None, reason
 
         try:
-            async with self._db_conn(perf_trace, "semantic_cache_multi") as conn:
-                hits: list[SemanticCacheLookupResult] = []
-                for candidate in candidates:
-                    hit = await self._fetch_exact_candidate_hit(
-                        conn,
+            if self._index_size() == 0:
+                return None, candidates, "partial_or_miss"
+
+            hits: list[SemanticCacheLookupResult] = []
+            resolved_candidates: list[SemanticCacheCandidate] = []
+            for candidate in candidates:
+                try:
+                    candidate = await self._candidate_with_embedding(
                         candidate,
                         perf_trace=perf_trace,
-                        trace_prefix="semantic_cache_multi_exact_hit",
+                        span_name="semantic_cache_multi_embed_one",
                     )
-                    if hit is not None:
-                        hits.append(hit)
-                        continue
-
-                    try:
-                        candidate = await self._candidate_with_embedding(
-                            candidate,
-                            perf_trace=perf_trace,
-                            span_name="semantic_cache_multi_embed_one",
-                        )
-                    except Exception:
-                        logger.exception("Failed to embed multi semantic cache query")
-                        return None, candidates, "embed_failed"
-
-                    hit = await self._fetch_candidate_hit(
-                        conn,
+                    hit = await self._search_index(
                         candidate,
                         perf_trace=perf_trace,
-                        trace_prefix="semantic_cache_multi_fetch_hit",
+                        trace_prefix="semantic_cache_multi",
                     )
-                    if hit is None:
-                        return None, candidates, "partial_or_miss"
-                    hits.append(hit)
+                except Exception:
+                    logger.exception("Failed to search multi semantic cache")
+                    return None, candidates, "lookup_failed"
 
-                cache_ids = [hit.cache_id for hit in hits]
-                if mark_hits:
-                    await self._mark_hits(conn, cache_ids, perf_trace=perf_trace)
+                if hit is None:
+                    return None, resolved_candidates or candidates, "partial_or_miss"
 
-                kb_item_ids: set[str] = set()
-                for hit in hits:
-                    for kb_item_id in hit.kb_item_ids or []:
-                        kb_item_ids.add(str(kb_item_id))
+                hits.append(hit)
+                resolved_candidates.append(hit.candidate or candidate)
 
-                return MultiSemanticCacheLookupResult(
-                    hits=hits,
-                    min_score=min(hit.score for hit in hits),
-                    cache_ids=cache_ids,
-                    kb_item_ids=sorted(kb_item_ids),
-                ), candidates, "hit"
+            cache_ids = [hit.cache_id for hit in hits]
+            if mark_hits:
+                await self.mark_cache_hits(cache_ids, perf_trace=perf_trace)
+
+            kb_item_ids: set[str] = set()
+            for hit in hits:
+                for kb_item_id in hit.kb_item_ids or []:
+                    kb_item_ids.add(str(kb_item_id))
+
+            return MultiSemanticCacheLookupResult(
+                hits=hits,
+                min_score=min(hit.score for hit in hits),
+                cache_ids=cache_ids,
+                kb_item_ids=sorted(kb_item_ids),
+            ), resolved_candidates, "hit"
 
         except Exception:
             logger.exception("Multi semantic cache lookup failed")
@@ -600,6 +772,17 @@ class SemanticResponseCacheService:
 
         response_text = (response_text or "").strip()
         if not response_text:
+            return None
+
+        try:
+            if not candidate.embedding:
+                candidate = await self._candidate_with_embedding(
+                    candidate,
+                    perf_trace=perf_trace,
+                    span_name="semantic_cache_save_embed",
+                )
+        except Exception:
+            logger.exception("Failed to embed semantic cache save query")
             return None
 
         item = candidate.classification
@@ -670,6 +853,18 @@ class SemanticResponseCacheService:
                     )
 
                 saved_id = row["cache_id"] if row is not None else cache_id
+                try:
+                    await self._upsert_index_entry(
+                        saved_id,
+                        candidate,
+                        response_text,
+                        kb_item_ids,
+                        expires_at,
+                        perf_trace=perf_trace,
+                    )
+                except Exception:
+                    logger.exception("Semantic cache FAISS update failed after DB save")
+
                 logger.info(
                     "Saved semantic response cache entry id=%s intent=%s category=%s subcategory=%s",
                     saved_id,

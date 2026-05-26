@@ -81,6 +81,16 @@ docker stats
 python3 main_server/tests/stress/e2e_ws_load_test.py --no-prompt
 python3 main_server/tests/stress/e2e_ws_load_test.py --prompt
 
+## Semantic Cache FAISS Index
+
+Semantic response cache rows are stored in Postgres, then loaded into an in-memory FAISS index for fast runtime lookup.
+
+```env
+SEMANTIC_CACHE_FAISS_RELOAD_ON_START=true
+SEMANTIC_CACHE_FAISS_REFRESH_INTERVAL_S=300
+SEMANTIC_CACHE_FAISS_TOP_K=8
+```
+
 ## Performance Traces
 
 Enable server-side turn timing in `main_server/.env`:

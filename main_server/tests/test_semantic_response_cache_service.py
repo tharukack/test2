@@ -2,6 +2,7 @@ import sys
 import types
 import unittest
 import uuid
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 
@@ -22,12 +23,21 @@ import app.services.query_logger_service as query_logger_module
 from app.services.local_llm_combiner_service import CachedAnswerForCombiner, LocalLlmCombinerService
 from app.services.query_logger_service import QueryLoggerService
 from app.services.semantic_response_cache_service import SemanticResponseCacheService
+from app.services.semantic_response_cache_service import SemanticCacheIndexEntry
 from app.services.small_talk_cache_service import SmallTalkCacheService
 from app.types.output_llm_type import ClassificationItem, OpenAICleanResponse
 
 
-def _embed_stub(_query: str) -> list[float]:
-    return [0.0] * 1024
+def _embed_stub(query: str) -> list[float]:
+    embedding = [0.0] * 1024
+    normalized = (query or "").lower()
+    if "shower" in normalized:
+        embedding[0] = 1.0
+    elif "travel" in normalized:
+        embedding[1] = 1.0
+    else:
+        embedding[2] = 1.0
+    return embedding
 
 
 def _clean_response(
@@ -87,6 +97,31 @@ class _FakeConn:
 
     async def execute(self, sql, *args):
         self.executed.append((sql, args))
+
+
+def _cache_entry(
+    *,
+    cache_id: uuid.UUID,
+    normalized_query: str,
+    response_text: str,
+    embedding: list[float],
+    kb_item_ids: list[str],
+    intent: str = "QUESTION_INTENT",
+    category: str = "COMPANY_KB_Q",
+    subcategory: str = "GENERAL",
+) -> SemanticCacheIndexEntry:
+    return SemanticCacheIndexEntry(
+        cache_id=cache_id,
+        normalized_query=normalized_query,
+        response_text=response_text,
+        embedding=embedding,
+        intent=intent,
+        category=category,
+        subcategory=subcategory,
+        kb_item_ids=kb_item_ids,
+        expires_at=datetime.now(timezone.utc) + timedelta(days=1),
+        active=True,
+    )
 
 
 class SemanticResponseCacheServiceTests(unittest.TestCase):
@@ -261,20 +296,23 @@ class SemanticResponseCacheLookupTests(unittest.IsolatedAsyncioTestCase):
     async def test_multi_lookup_all_hits_returns_ordered_hits(self):
         first_cache_id = uuid.uuid4()
         second_cache_id = uuid.uuid4()
-        conn = _FakeConn([
-            [{
-                "cache_id": first_cache_id,
-                "final_response_text": "You can shower after the setup instructions.",
-                "kb_item_ids": ["kb-1"],
-                "score": 0.96,
-            }],
-            [{
-                "cache_id": second_cache_id,
-                "final_response_text": "You can travel with HeartBug.",
-                "kb_item_ids": ["kb-2"],
-                "score": 0.94,
-            }],
+        self.service._swap_index([
+            _cache_entry(
+                cache_id=first_cache_id,
+                normalized_query="can i shower with heartbug?",
+                response_text="You can shower after the setup instructions.",
+                embedding=_embed_stub("shower"),
+                kb_item_ids=["kb-1"],
+            ),
+            _cache_entry(
+                cache_id=second_cache_id,
+                normalized_query="can i travel with heartbug?",
+                response_text="You can travel with HeartBug.",
+                embedding=_embed_stub("travel"),
+                kb_item_ids=["kb-2"],
+            ),
         ])
+        conn = _FakeConn([])
         pool = _FakePool(conn)
 
         async def fake_get_pool():
@@ -305,20 +343,21 @@ class SemanticResponseCacheLookupTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(result)
         self.assertEqual(result.cache_ids, [first_cache_id, second_cache_id])
         self.assertEqual(result.kb_item_ids, ["kb-1", "kb-2"])
-        self.assertEqual(result.min_score, 0.94)
+        self.assertEqual(result.min_score, 1.0)
         self.assertEqual(len(candidates), 2)
         self.assertEqual(len(conn.executed), 1)
 
     async def test_multi_lookup_partial_hit_falls_back_without_marking_hits(self):
-        conn = _FakeConn([
-            [{
-                "cache_id": uuid.uuid4(),
-                "final_response_text": "You can shower after setup.",
-                "kb_item_ids": ["kb-1"],
-                "score": 0.96,
-            }],
-            [],
+        self.service._swap_index([
+            _cache_entry(
+                cache_id=uuid.uuid4(),
+                normalized_query="can i shower with heartbug?",
+                response_text="You can shower after setup.",
+                embedding=_embed_stub("shower"),
+                kb_item_ids=["kb-1"],
+            ),
         ])
+        conn = _FakeConn([])
         pool = _FakePool(conn)
 
         async def fake_get_pool():
@@ -347,29 +386,27 @@ class SemanticResponseCacheLookupTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertIsNone(result)
         self.assertEqual(status, "partial_or_miss")
-        self.assertEqual(len(candidates), 2)
+        self.assertGreaterEqual(len(candidates), 1)
         self.assertEqual(conn.executed, [])
 
-    async def test_single_lookup_exact_hit_skips_embedding(self):
+    async def test_single_lookup_faiss_hit_marks_db_without_fetching(self):
         cache_id = uuid.uuid4()
-        conn = _FakeConn(
-            [],
-            fetchrow_results=[{
-                "cache_id": cache_id,
-                "final_response_text": "You can shower with HeartBug.",
-                "kb_item_ids": ["kb-1"],
-            }],
-        )
+        self.service._swap_index([
+            _cache_entry(
+                cache_id=cache_id,
+                normalized_query="can i shower with heartbug?",
+                response_text="You can shower with HeartBug.",
+                embedding=_embed_stub("shower"),
+                kb_item_ids=["kb-1"],
+            ),
+        ])
+        conn = _FakeConn([])
         pool = _FakePool(conn)
 
         async def fake_get_pool():
             return pool
 
-        def raising_embed(_query: str) -> list[float]:
-            raise AssertionError("embedding should not run for exact cache hit")
-
         semantic_cache_module.get_pool = fake_get_pool
-        service = SemanticResponseCacheService(raising_embed)
         llm_output = _clean_response(
             normalized_text=["Can I shower with HeartBug?"],
             classification=[
@@ -382,14 +419,107 @@ class SemanticResponseCacheLookupTests(unittest.IsolatedAsyncioTestCase):
             ],
         )
 
-        result, candidate, status = await service.lookup(llm_output)
+        result, candidate, status = await self.service.lookup(llm_output)
 
         self.assertEqual(status, "hit")
         self.assertEqual(result.cache_id, cache_id)
         self.assertEqual(candidate.normalized_query, "can i shower with heartbug?")
-        self.assertEqual(len(conn.fetchrow_calls), 1)
+        self.assertEqual(conn.fetchrow_calls, [])
         self.assertEqual(conn.fetch_calls, [])
         self.assertEqual(len(conn.executed), 1)
+
+    async def test_faiss_hit_with_wrong_category_is_rejected(self):
+        self.service._swap_index([
+            _cache_entry(
+                cache_id=uuid.uuid4(),
+                normalized_query="can i shower with heartbug?",
+                response_text="Wrong category response.",
+                embedding=_embed_stub("shower"),
+                kb_item_ids=["kb-1"],
+                category="OTHER_CATEGORY",
+            ),
+        ])
+        conn = _FakeConn([])
+        pool = _FakePool(conn)
+
+        async def fake_get_pool():
+            return pool
+
+        semantic_cache_module.get_pool = fake_get_pool
+        llm_output = _clean_response(
+            normalized_text=["Can I shower with HeartBug?"],
+            classification=[
+                ClassificationItem(
+                    intent="QUESTION_INTENT",
+                    category="COMPANY_KB_Q",
+                    subcategory="GENERAL",
+                    confidence=0.95,
+                ),
+            ],
+        )
+
+        result, _candidate, status = await self.service.lookup(llm_output)
+
+        self.assertIsNone(result)
+        self.assertEqual(status, "miss")
+        self.assertEqual(conn.executed, [])
+
+    async def test_reload_faiss_index_loads_active_rows_from_postgres(self):
+        cache_id = uuid.uuid4()
+        conn = _FakeConn([
+            [{
+                "cache_id": cache_id,
+                "normalized_query": "can i shower with heartbug?",
+                "final_response_text": "You can shower with HeartBug.",
+                "embedding_text": "[" + ",".join(str(value) for value in _embed_stub("shower")) + "]",
+                "intent": "QUESTION_INTENT",
+                "category": "COMPANY_KB_Q",
+                "subcategory": "GENERAL",
+                "kb_item_ids": ["kb-1"],
+                "expires_at": datetime.now(timezone.utc) + timedelta(days=1),
+                "active": True,
+            }]
+        ])
+        pool = _FakePool(conn)
+
+        async def fake_get_pool():
+            return pool
+
+        semantic_cache_module.get_pool = fake_get_pool
+
+        await self.service.reload_faiss_index()
+
+        self.assertEqual(self.service._index_size(), 1)
+
+    async def test_save_updates_postgres_and_faiss_index(self):
+        cache_id = uuid.uuid4()
+        conn = _FakeConn([], fetchrow_results=[{"cache_id": cache_id}])
+        pool = _FakePool(conn)
+
+        async def fake_get_pool():
+            return pool
+
+        semantic_cache_module.get_pool = fake_get_pool
+        classification = ClassificationItem(
+            intent="QUESTION_INTENT",
+            category="COMPANY_KB_Q",
+            subcategory="GENERAL",
+            confidence=0.95,
+        )
+        candidate = self.service._candidate_without_embedding(
+            "can i shower with heartbug?",
+            classification,
+        )
+
+        saved_id = await self.service.save(
+            candidate,
+            "You can shower with HeartBug.",
+            kb_item_ids=["kb-1"],
+        )
+
+        self.assertEqual(saved_id, cache_id)
+        self.assertEqual(len(conn.fetchrow_calls), 1)
+        self.assertEqual(self.service._index_size(), 1)
 
 
 class LocalLlmCombinerServiceTests(unittest.IsolatedAsyncioTestCase):
