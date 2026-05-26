@@ -41,6 +41,12 @@ class Config:
     LOCAL_COMBINER_MAX_RESPONSE_CHARS = int(os.getenv("LOCAL_COMBINER_MAX_RESPONSE_CHARS", "1600"))
     LOCAL_COMBINER_MAX_CONCURRENCY = int(os.getenv("LOCAL_COMBINER_MAX_CONCURRENCY", "1"))
 
+    # Server-side performance tracing
+    PERFORMANCE_TRACE_ENABLED = os.getenv("PERFORMANCE_TRACE_ENABLED", "false").lower() == "true"
+    PERFORMANCE_TRACE_DIR = os.getenv("PERFORMANCE_TRACE_DIR", "performance_logs")
+    PERFORMANCE_TRACE_FILE = os.getenv("PERFORMANCE_TRACE_FILE", "turn_performance.jsonl")
+    PERFORMANCE_TRACE_INCLUDE_TEXT = os.getenv("PERFORMANCE_TRACE_INCLUDE_TEXT", "false").lower() == "true"
+
     SMALL_TALK_CACHE_ENABLED = os.getenv("SMALL_TALK_CACHE_ENABLED", "true").lower() == "true"
     SMALL_TALK_CACHE_MAX_WORDS = int(os.getenv("SMALL_TALK_CACHE_MAX_WORDS", "8"))
     SMALL_TALK_CACHE_FUZZY_SCORE = float(os.getenv("SMALL_TALK_CACHE_FUZZY_SCORE", "92"))

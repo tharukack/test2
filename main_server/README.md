@@ -80,3 +80,22 @@ docker stats
 ## load test
 python3 main_server/tests/stress/e2e_ws_load_test.py --no-prompt
 python3 main_server/tests/stress/e2e_ws_load_test.py --prompt
+
+## Performance Traces
+
+Enable server-side turn timing in `main_server/.env`:
+
+```env
+PERFORMANCE_TRACE_ENABLED=true
+PERFORMANCE_TRACE_DIR=performance_logs
+PERFORMANCE_TRACE_FILE=turn_performance.jsonl
+PERFORMANCE_TRACE_INCLUDE_TEXT=false
+```
+
+Export JSONL traces to CSV:
+
+```bash
+python3 main_server/app/scripts/export_performance_traces.py \
+  --input main_server/performance_logs/turn_performance.jsonl \
+  --output main_server/performance_logs/turn_performance.csv
+```

@@ -50,6 +50,7 @@ services:
       - "${APP_BIND_ADDRESS:-0.0.0.0}:${APP_PORT_LOCAL:-8091}:8091"
     volumes:
       - hf_cache:/root/.cache/huggingface
+      - ./performance_logs:/app/performance_logs:rw
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8091"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8091/health', timeout=5).read()"]

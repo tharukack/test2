@@ -57,6 +57,9 @@ services:
       # HuggingFace cache for embeddings / models
       - hf_cache:/root/.cache/huggingface
 
+      # Optional performance trace output
+      - ./performance_logs:/app/performance_logs:rw
+
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8091", "--reload"]
 
   pgadmin:
