@@ -45,6 +45,8 @@ FOCUSED_COLUMNS = [
     "clean_classification_ms",
     "openai_clean_wait_ms",
     "semantic_cache_lookup_single_ms",
+    "semantic_cache_embed_wait_ms",
+    "semantic_cache_embed_execute_ms",
     "semantic_cache_single_embed_ms",
     "semantic_cache_single_search_ms",
     "semantic_cache_lookup_multi_ms",

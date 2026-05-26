@@ -103,6 +103,15 @@ class SemanticResponseCacheService:
         async with self._embed_semaphore:
             return await asyncio.to_thread(self.embed_query, query)
 
+    async def _embed_query_traced(self, query: str, perf_trace=None) -> list[float]:
+        with self._span(perf_trace, "semantic_cache_embed_wait"):
+            await self._embed_semaphore.acquire()
+        try:
+            with self._span(perf_trace, "semantic_cache_embed_execute"):
+                return await asyncio.to_thread(self.embed_query, query)
+        finally:
+            self._embed_semaphore.release()
+
     def _vector_literal(self, embedding: list[float]) -> str:
         return "[" + ",".join(f"{float(value):.8f}" for value in embedding) + "]"
 
@@ -141,7 +150,7 @@ class SemanticResponseCacheService:
             return candidate
 
         with self._span(perf_trace, span_name):
-            embedding = await self._embed_query_async(candidate.normalized_query)
+            embedding = await self._embed_query_traced(candidate.normalized_query, perf_trace=perf_trace)
 
         return SemanticCacheCandidate(
             normalized_query=candidate.normalized_query,
