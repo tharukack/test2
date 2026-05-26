@@ -10,6 +10,27 @@ from typing import Any
 
 DEFAULT_INPUT = Path("performance_logs") / "turn_performance.jsonl"
 DEFAULT_OUTPUT = Path("performance_logs") / "turn_performance.csv"
+BASE_METADATA_COLUMNS = [
+    "query_chars",
+    "query_words",
+    "turn_id",
+    "turn_status",
+    "response_chars",
+    "clean_items",
+    "classification_items",
+    "needs_web_search",
+    "is_small_talk",
+    "small_talk_cache_lookup_status",
+    "small_talk_cache_lookup_hit",
+    "multi_semantic_cache_status",
+    "multi_semantic_cache_hit",
+    "semantic_cache_status",
+    "semantic_cache_hit",
+    "semantic_cache_mode",
+    "local_combiner_status",
+    "kb_item_count",
+    "kb_context_count",
+]
 
 
 def _flatten_trace(record: dict[str, Any]) -> tuple[dict[str, Any], set[str]]:
@@ -23,10 +44,10 @@ def _flatten_trace(record: dict[str, Any]) -> tuple[dict[str, Any], set[str]]:
         "status": record.get("status"),
         "route": record.get("route"),
         "total_ms": record.get("total_ms"),
-        "query_chars": metadata.get("query_chars"),
-        "query_words": metadata.get("query_words"),
-        "turn_id": metadata.get("turn_id"),
     }
+
+    for key in BASE_METADATA_COLUMNS:
+        row[key] = metadata.get(key)
 
     if "query_preview" in metadata:
         row["query_preview"] = metadata.get("query_preview")
@@ -81,10 +102,7 @@ def export_jsonl_to_csv(input_path: Path, output_path: Path) -> int:
         "status",
         "route",
         "total_ms",
-        "query_chars",
-        "query_words",
-        "turn_id",
-    ]
+    ] + BASE_METADATA_COLUMNS
     if any("query_preview" in row for row in rows):
         base_columns.append("query_preview")
 

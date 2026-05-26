@@ -391,6 +391,7 @@ async def await_final_and_process(ws: WebSocket, session: BugsySession, msg: WSM
                     request_id=msg.requestId or str(uuid.uuid4()),
                     patient_id=session.patientId,
                     raw_query=turn_seed,
+                    perf_trace=perf_trace,
                 )
             perf_trace.set_metadata(turn_id=turn_id)
             if assistant_question:
@@ -405,6 +406,7 @@ async def await_final_and_process(ws: WebSocket, session: BugsySession, msg: WSM
                 await logger_db.finish_turn(
                     turn_id=turn_id,
                     llm_response=llmAgreementResp.decision,
+                    perf_trace=perf_trace,
                 )
 
             response_msg = WSResponse(
@@ -577,6 +579,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
                 small_talk_cache_hit=small_talk_cache_hit,
                 small_talk_cache_id=small_talk_cache_id,
                 small_talk_cache_score=small_talk_cache_score,
+                perf_trace=trace,
             )
 
     async def startManualRecording():
@@ -703,6 +706,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
             request_id=msg.requestId,
             patient_id=session.patientId,
             raw_query=transcription,
+            perf_trace=trace,
             )
     trace.set_metadata(turn_id=turn_id)
 
@@ -767,7 +771,8 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
             calming_response = llmCleanResponse.calming_response,
             small_talk_response = llmCleanResponse.small_talk_response,
             classification = llmCleanResponse.classification,
-            needs_web_search = llmCleanResponse.needs_web_search
+            needs_web_search = llmCleanResponse.needs_web_search,
+            perf_trace=trace,
         )
     trace.set_metadata(
         clean_items=len(llmCleanResponse.clean_text or []),
@@ -989,11 +994,15 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
         await finalize_turn(llmCleanResponse.small_talk_response, route="small_talk_openai")
         return
 
-    with trace.span("semantic_cache_lookup_multi"):
-        multi_cache_result, _, multi_cache_status = await semantic_cache.lookup_many(
-            llmCleanResponse,
-            mark_hits=False,
-        )
+    multi_cache_result = None
+    can_multi_lookup, multi_cache_status = semantic_cache.can_lookup_many(llmCleanResponse)
+    if can_multi_lookup:
+        with trace.span("semantic_cache_lookup_multi"):
+            multi_cache_result, _, multi_cache_status = await semantic_cache.lookup_many(
+                llmCleanResponse,
+                mark_hits=False,
+                perf_trace=trace,
+            )
     trace.set_metadata(
         multi_semantic_cache_status=multi_cache_status,
         multi_semantic_cache_hit=multi_cache_result is not None,
@@ -1025,7 +1034,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
 
         if combined_response is not None:
             with trace.span("semantic_cache_mark_multi_hits"):
-                await semantic_cache.mark_cache_hits(multi_cache_result.cache_ids)
+                await semantic_cache.mark_cache_hits(multi_cache_result.cache_ids, perf_trace=trace)
 
             response_msg = WSResponseStream(
                 requestId=msg.requestId,
@@ -1051,7 +1060,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
             return
 
     with trace.span("semantic_cache_lookup_single"):
-        cache_result, cache_candidate, cache_status = await semantic_cache.lookup(llmCleanResponse)
+        cache_result, cache_candidate, cache_status = await semantic_cache.lookup(llmCleanResponse, perf_trace=trace)
     trace.set_metadata(
         semantic_cache_status=cache_status,
         semantic_cache_hit=cache_result is not None,
@@ -1218,6 +1227,7 @@ async def handleGeneralIntent(
             turn_id=turn_id,
             llm_response=llmResponse,
             kb_item_ids=kb_item_ids or None,
+            perf_trace=trace,
         )
 
     with trace.span("semantic_cache_save"):
@@ -1225,6 +1235,7 @@ async def handleGeneralIntent(
             candidate=semantic_cache_candidate,
             response_text=llmResponse,
             kb_item_ids=kb_item_ids or None,
+            perf_trace=trace,
         )
     trace.set_metadata(response_chars=len(llmResponse or ""))
     return

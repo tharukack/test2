@@ -1,4 +1,6 @@
+import sys
 import uuid, json, time
+from contextlib import asynccontextmanager, nullcontext
 from app.db.pool import get_pool
 from typing import List, Dict, Tuple, Optional
 from app.types.output_llm_type import ClassificationItem
@@ -7,6 +9,25 @@ from typing import Any
 
 
 class QueryLoggerService:
+    def _span(self, perf_trace, name: str):
+        if perf_trace is not None and getattr(perf_trace, "enabled", False):
+            return perf_trace.span(name)
+        return nullcontext()
+
+    @asynccontextmanager
+    async def _db_conn(self, perf_trace, prefix: str):
+        pool = await get_pool()
+        acquire_cm = pool.acquire()
+        exc_info = (None, None, None)
+        with self._span(perf_trace, f"{prefix}_pool_acquire"):
+            conn = await acquire_cm.__aenter__()
+        try:
+            yield conn
+        except BaseException:
+            exc_info = sys.exc_info()
+            raise
+        finally:
+            await acquire_cm.__aexit__(*exc_info)
 
     def to_jsonable(self,obj: Any):
         """
@@ -79,16 +100,17 @@ class QueryLoggerService:
         request_id: str,
         patient_id: str,
         raw_query: str,
+        perf_trace=None,
     ) -> uuid.UUID:
         turn_id = uuid.uuid4()
-        pool = await get_pool()
-        async with pool.acquire() as conn:
-            await conn.execute("""
-                INSERT INTO conversation_turns(
-                    turn_id, session_id, request_id, patient_id, raw_query
-                )
-                VALUES ($1,$2,$3,$4,$5)
-            """, turn_id, session_id, request_id, patient_id, raw_query)
+        async with self._db_conn(perf_trace, "db_start_turn") as conn:
+            with self._span(perf_trace, "db_start_turn_execute"):
+                await conn.execute("""
+                    INSERT INTO conversation_turns(
+                        turn_id, session_id, request_id, patient_id, raw_query
+                    )
+                    VALUES ($1,$2,$3,$4,$5)
+                """, turn_id, session_id, request_id, patient_id, raw_query)
         return turn_id
 
     # STEP 2: after LLM clean step
@@ -101,36 +123,36 @@ class QueryLoggerService:
         needs_web_search: bool,
         calming_response: str,
         small_talk_response: str,
-        classification: Optional[List[Dict]] = None
+        classification: Optional[List[Dict]] = None,
+        perf_trace=None,
     ) -> List[Tuple[uuid.UUID, str]]:
         """
         Updates conversation_turn metadata.
         Returns synthetic list of (norm_id, norm_text) for in-memory correlation.
         """
-        pool = await get_pool()
-
-        async with pool.acquire() as conn:
-            await conn.execute("""
-                UPDATE conversation_turns
-                SET cleaned_queries=$2::jsonb,
-                    normalized_queries=$3::jsonb,
-                    is_small_talk=$4,
-                    calming_response=$5,
-                    small_talk_response=$6,
-                    classification =$7::jsonb,
-                    needs_web_search=$8, 
-                    updated_at=NOW()
-                WHERE turn_id=$1
-            """,
-            turn_id,
-            cleaned_list,
-            normalized_list,
-            is_small_talk,
-            calming_response,
-            small_talk_response,
-            self.to_jsonable(classification),
-            needs_web_search
-            )
+        async with self._db_conn(perf_trace, "db_save_cleaning_classification") as conn:
+            with self._span(perf_trace, "db_save_cleaning_classification_execute"):
+                await conn.execute("""
+                    UPDATE conversation_turns
+                    SET cleaned_queries=$2::jsonb,
+                        normalized_queries=$3::jsonb,
+                        is_small_talk=$4,
+                        calming_response=$5,
+                        small_talk_response=$6,
+                        classification =$7::jsonb,
+                        needs_web_search=$8,
+                        updated_at=NOW()
+                    WHERE turn_id=$1
+                """,
+                turn_id,
+                cleaned_list,
+                normalized_list,
+                is_small_talk,
+                calming_response,
+                small_talk_response,
+                self.to_jsonable(classification),
+                needs_web_search
+                )
 
         norm_pairs: List[Tuple[uuid.UUID, str]] = [
             (uuid.uuid4(), norm_text)
@@ -153,41 +175,42 @@ class QueryLoggerService:
         small_talk_cache_hit: bool = False,
         small_talk_cache_id: Optional[uuid.UUID] = None,
         small_talk_cache_score: Optional[float] = None,
+        perf_trace=None,
     ):
-        pool = await get_pool()
-        async with pool.acquire() as conn:
-            await conn.execute("""
-                UPDATE conversation_turns
-                SET final_response_text=$2,
-                    kb_item_ids=$3::jsonb,
-                    status=$4,
-                    semantic_cache_hit=$5,
-                    semantic_cache_id=$6,
-                    semantic_cache_score=$7,
-                    semantic_cache_mode=$8,
-                    semantic_cache_ids=$9::jsonb,
-                    semantic_cache_combiner_model=$10,
-                    small_talk_cache_hit=$11,
-                    small_talk_cache_id=$12,
-                    small_talk_cache_score=$13,
-                    updated_at=NOW(),
-                    completed_at=NOW()
-                WHERE turn_id=$1
-            """,
-            turn_id,
-            llm_response,
-            self.to_jsonable(kb_item_ids),
-            status,
-            semantic_cache_hit,
-            semantic_cache_id,
-            semantic_cache_score,
-            semantic_cache_mode,
-            self.to_jsonable([str(cache_id) for cache_id in semantic_cache_ids] if semantic_cache_ids else None),
-            semantic_cache_combiner_model,
-            small_talk_cache_hit,
-            small_talk_cache_id,
-            small_talk_cache_score,
-            )
+        async with self._db_conn(perf_trace, "db_finish_turn") as conn:
+            with self._span(perf_trace, "db_finish_turn_execute"):
+                await conn.execute("""
+                    UPDATE conversation_turns
+                    SET final_response_text=$2,
+                        kb_item_ids=$3::jsonb,
+                        status=$4,
+                        semantic_cache_hit=$5,
+                        semantic_cache_id=$6,
+                        semantic_cache_score=$7,
+                        semantic_cache_mode=$8,
+                        semantic_cache_ids=$9::jsonb,
+                        semantic_cache_combiner_model=$10,
+                        small_talk_cache_hit=$11,
+                        small_talk_cache_id=$12,
+                        small_talk_cache_score=$13,
+                        updated_at=NOW(),
+                        completed_at=NOW()
+                    WHERE turn_id=$1
+                """,
+                turn_id,
+                llm_response,
+                self.to_jsonable(kb_item_ids),
+                status,
+                semantic_cache_hit,
+                semantic_cache_id,
+                semantic_cache_score,
+                semantic_cache_mode,
+                self.to_jsonable([str(cache_id) for cache_id in semantic_cache_ids] if semantic_cache_ids else None),
+                semantic_cache_combiner_model,
+                small_talk_cache_hit,
+                small_talk_cache_id,
+                small_talk_cache_score,
+                )
 
     async def upsert_user_data(
         self,
