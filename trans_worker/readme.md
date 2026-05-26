@@ -73,7 +73,7 @@ Choose GPU or CPU mode.
   ```bash
   docker compose -f docker-compose-cpu.yml up -d --build
   ```
-  On macOS, this also starts the local LLM combiner with Transformers on CPU. It exposes the same internal Docker-network endpoint expected by `main_server`: `http://local_llm_combiner:8000/v1`.
+  On macOS, this also starts the local LLM combiner with `llama.cpp` on CPU. It exposes the same internal Docker-network endpoint expected by `main_server`: `http://local_llm_combiner:8000/v1`.
 
 View logs:
 ```bash
@@ -98,16 +98,11 @@ Edit `.env` to adjust behavior:
 - ASR_MODEL: model name (e.g., `nvidia/parakeet-tdt-0.6b-v2`)
 - ASR_MAX_BATCH / ASR_MAX_WAIT_MS / ASR_MAX_AUDIO_SEC: batching controls
 - REDIS_HOST / REDIS_PORT: defaults to `redis:6379` (container)
-- LOCAL_LLM_HF_MODEL: local combiner Hugging Face model, e.g. `google/gemma-3-1b-it`
-- LOCAL_LLM_LOAD_IN_8BIT: use bitsandbytes 8-bit loading on GPU (`true`/`false`)
-- LOCAL_LLM_DEVICE_MAP: Transformers device map, usually `auto` on GPU and `cpu` on Mac
-- LOCAL_LLM_MAX_CONCURRENCY: maximum non-batched local LLM generations running at once
-- LOCAL_LLM_BATCH_ENABLED: batch local LLM requests inside the HTTP service
-- LOCAL_LLM_MAX_BATCH: maximum number of compatible requests per generation batch
-- LOCAL_LLM_MAX_WAIT_MS: how long to wait for more compatible requests before generating
-- LOCAL_LLM_MAX_QUEUE_SIZE: maximum queued local LLM requests before returning `503`
-- LOCAL_LLM_GENERATE_MAX_TIME_S: optional Transformers generation time cap; `0` disables it
-- LOCAL_LLM_SERVER_TIMEOUT_S: uvicorn keep-alive timeout for the local LLM service
+- LOCAL_LLM_GGUF_MODEL: local combiner GGUF model, e.g. `unsloth/Qwen3.5-2B-GGUF:UD-Q4_K_XL`
+- LOCAL_LLM_CONTEXT_LENGTH: llama.cpp context length
+- LOCAL_LLM_GPU_LAYERS: GPU offload layers for llama.cpp CUDA mode
+- LOCAL_LLM_PARALLEL: number of llama.cpp request slots
+- LOCAL_LLM_SERVER_TIMEOUT_S: llama.cpp server request timeout
 - ASR_STREAM_KEY / ASR_GROUP / ASR_CONSUMER: Redis Streams settings
 - LOG_LEVEL: logging level (e.g., `INFO`)
 

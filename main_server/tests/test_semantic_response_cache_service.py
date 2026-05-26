@@ -362,10 +362,10 @@ class LocalLlmCombinerServiceTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_combiner_returns_response(self):
         async def post_json(payload):
-            self.assertEqual(payload["model"], "google/gemma-3-1b-it")
-            self.assertNotIn("chat_template_kwargs", payload)
-            self.assertTrue(payload["messages"][0]["content"].startswith("Combine all provided"))
-            self.assertTrue(payload["messages"][1]["content"].startswith("User question:"))
+            self.assertEqual(payload["model"], "unsloth/Qwen3.5-2B-GGUF:UD-Q4_K_XL")
+            self.assertEqual(payload["chat_template_kwargs"], {"enable_thinking": False})
+            self.assertTrue(payload["messages"][0]["content"].startswith("/no_think"))
+            self.assertTrue(payload["messages"][1]["content"].startswith("/no_think"))
             return {
                 "choices": [
                     {"message": {"content": "You can shower after setup, and you can travel with HeartBug."}}

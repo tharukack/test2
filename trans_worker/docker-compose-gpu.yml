@@ -18,9 +18,7 @@ services:
     gpus: all
 
   local_llm_combiner:
-    build:
-      context: .
-      dockerfile: Dockerfile.local-llm-gpu
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda
     container_name: local_llm_combiner
     networks: [bugsy_net]
     env_file: .env
@@ -32,13 +30,13 @@ services:
       - local_llm_cache:/root/.cache
     command:
       [
-        "uvicorn",
-        "app.local_llm_combiner_server:app",
-        "--host",
-        "0.0.0.0",
-        "--port",
-        "8000",
-        "--timeout-keep-alive",
+        "-hf", "${LOCAL_LLM_GGUF_MODEL:-unsloth/Qwen3.5-2B-GGUF:UD-Q4_K_XL}",
+        "--host", "0.0.0.0",
+        "--port", "8000",
+        "-c", "${LOCAL_LLM_CONTEXT_LENGTH:-4096}",
+        "-ngl", "${LOCAL_LLM_GPU_LAYERS:-99}",
+        "--parallel", "${LOCAL_LLM_PARALLEL:-2}",
+        "--timeout",
         "${LOCAL_LLM_SERVER_TIMEOUT_S:-60}"
       ]
     gpus: all

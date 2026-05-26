@@ -29,26 +29,21 @@ services:
       - redis
 
   local_llm_combiner:
-    build:
-      context: .
-      dockerfile: Dockerfile.local-llm-cpu
+    image: ghcr.io/ggml-org/llama.cpp:server
     container_name: local_llm_combiner
     networks: [bugsy_net]
     env_file: .env
-    environment:
-      LOCAL_LLM_LOAD_IN_8BIT: "false"
-      LOCAL_LLM_DEVICE_MAP: "cpu"
     volumes:
       - local_llm_cache:/root/.cache
     command:
       [
-        "uvicorn",
-        "app.local_llm_combiner_server:app",
-        "--host",
-        "0.0.0.0",
-        "--port",
-        "8000",
-        "--timeout-keep-alive",
+        "-hf", "${LOCAL_LLM_GGUF_MODEL:-unsloth/Qwen3.5-2B-GGUF:UD-Q4_K_XL}",
+        "--host", "0.0.0.0",
+        "--port", "8000",
+        "-c", "${LOCAL_LLM_CONTEXT_LENGTH:-4096}",
+        "-ngl", "0",
+        "--parallel", "${LOCAL_LLM_PARALLEL:-2}",
+        "--timeout",
         "${LOCAL_LLM_SERVER_TIMEOUT_S:-60}"
       ]
 

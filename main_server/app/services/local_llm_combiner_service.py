@@ -59,6 +59,7 @@ class LocalLlmCombinerService:
         payload = {
             "model": config.LOCAL_COMBINER_MODEL,
             "messages": self._build_messages(raw_text, answers),
+            "chat_template_kwargs": {"enable_thinking": False},
             "temperature": config.LOCAL_COMBINER_TEMPERATURE,
             "max_tokens": config.LOCAL_COMBINER_MAX_TOKENS,
         }
@@ -104,6 +105,7 @@ class LocalLlmCombinerService:
             {
                 "role": "system",
                 "content": (
+                    "/no_think\n"
                     "Combine all provided HeartBug answers into one natural reply. "
                     "Include all important details from every answer. "
                     "Do not add new information. "
@@ -115,6 +117,7 @@ class LocalLlmCombinerService:
             {
                 "role": "user",
                 "content": (
+                    "/no_think\n"
                     f"User question: {raw_text}\n\n"
                     "Provided answers:\n\n"
                     f"{chr(10).join(answer_blocks)}\n\n"
