@@ -68,14 +68,22 @@ class _FakePool:
 
 
 class _FakeConn:
-    def __init__(self, fetch_results: list[list[dict]]):
+    def __init__(self, fetch_results: list[list[dict]], fetchrow_results: list[dict | None] | None = None):
         self.fetch_results = list(fetch_results)
+        self.fetchrow_results = list(fetchrow_results or [])
         self.fetch_calls = []
+        self.fetchrow_calls = []
         self.executed = []
 
     async def fetch(self, sql, *args):
         self.fetch_calls.append((sql, args))
         return self.fetch_results.pop(0)
+
+    async def fetchrow(self, sql, *args):
+        self.fetchrow_calls.append((sql, args))
+        if self.fetchrow_results:
+            return self.fetchrow_results.pop(0)
+        return None
 
     async def execute(self, sql, *args):
         self.executed.append((sql, args))
@@ -341,6 +349,47 @@ class SemanticResponseCacheLookupTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(status, "partial_or_miss")
         self.assertEqual(len(candidates), 2)
         self.assertEqual(conn.executed, [])
+
+    async def test_single_lookup_exact_hit_skips_embedding(self):
+        cache_id = uuid.uuid4()
+        conn = _FakeConn(
+            [],
+            fetchrow_results=[{
+                "cache_id": cache_id,
+                "final_response_text": "You can shower with HeartBug.",
+                "kb_item_ids": ["kb-1"],
+            }],
+        )
+        pool = _FakePool(conn)
+
+        async def fake_get_pool():
+            return pool
+
+        def raising_embed(_query: str) -> list[float]:
+            raise AssertionError("embedding should not run for exact cache hit")
+
+        semantic_cache_module.get_pool = fake_get_pool
+        service = SemanticResponseCacheService(raising_embed)
+        llm_output = _clean_response(
+            normalized_text=["Can I shower with HeartBug?"],
+            classification=[
+                ClassificationItem(
+                    intent="QUESTION_INTENT",
+                    category="COMPANY_KB_Q",
+                    subcategory="GENERAL",
+                    confidence=0.95,
+                ),
+            ],
+        )
+
+        result, candidate, status = await service.lookup(llm_output)
+
+        self.assertEqual(status, "hit")
+        self.assertEqual(result.cache_id, cache_id)
+        self.assertEqual(candidate.normalized_query, "can i shower with heartbug?")
+        self.assertEqual(len(conn.fetchrow_calls), 1)
+        self.assertEqual(conn.fetch_calls, [])
+        self.assertEqual(len(conn.executed), 1)
 
 
 class LocalLlmCombinerServiceTests(unittest.IsolatedAsyncioTestCase):

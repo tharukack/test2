@@ -93,6 +93,35 @@ class SemanticResponseCacheService:
         ])
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
+    def _candidate_without_embedding(
+        self,
+        normalized_query: str,
+        item: ClassificationItem,
+    ) -> SemanticCacheCandidate:
+        return SemanticCacheCandidate(
+            normalized_query=normalized_query,
+            classification=item,
+            embedding=[],
+        )
+
+    async def _candidate_with_embedding(
+        self,
+        candidate: SemanticCacheCandidate,
+        perf_trace=None,
+        span_name: str = "semantic_cache_embed",
+    ) -> SemanticCacheCandidate:
+        if candidate.embedding:
+            return candidate
+
+        with self._span(perf_trace, span_name):
+            embedding = await self._embed_query_async(candidate.normalized_query)
+
+        return SemanticCacheCandidate(
+            normalized_query=candidate.normalized_query,
+            classification=candidate.classification,
+            embedding=embedding,
+        )
+
     def _coerce_kb_item_ids(self, value) -> Optional[list[str]]:
         if value is None:
             return None
@@ -144,10 +173,9 @@ class SemanticResponseCacheService:
             embedding=embedding,
         ), "cacheable"
 
-    async def build_candidate_async(
+    def build_candidate_shell(
         self,
         llm_output: OpenAICleanResponse,
-        perf_trace=None,
     ) -> tuple[Optional[SemanticCacheCandidate], str]:
         if not config.SEMANTIC_CACHE_ENABLED:
             return None, "disabled"
@@ -172,18 +200,28 @@ class SemanticResponseCacheService:
         if not normalized_query:
             return None, "empty_normalized_query"
 
+        return self._candidate_without_embedding(normalized_query, item), "cacheable"
+
+    async def build_candidate_async(
+        self,
+        llm_output: OpenAICleanResponse,
+        perf_trace=None,
+    ) -> tuple[Optional[SemanticCacheCandidate], str]:
+        candidate, reason = self.build_candidate_shell(llm_output)
+        if candidate is None:
+            return None, reason
+
         try:
-            with self._span(perf_trace, "semantic_cache_single_embed"):
-                embedding = await self._embed_query_async(normalized_query)
+            candidate = await self._candidate_with_embedding(
+                candidate,
+                perf_trace=perf_trace,
+                span_name="semantic_cache_single_embed",
+            )
         except Exception:
             logger.exception("Failed to embed semantic cache query")
             return None, "embed_failed"
 
-        return SemanticCacheCandidate(
-            normalized_query=normalized_query,
-            classification=item,
-            embedding=embedding,
-        ), "cacheable"
+        return candidate, "cacheable"
 
     def _is_cacheable_classification(self, item: ClassificationItem) -> bool:
         return (
@@ -284,6 +322,25 @@ class SemanticResponseCacheService:
         llm_output: OpenAICleanResponse,
         perf_trace=None,
     ) -> tuple[Optional[list[SemanticCacheCandidate]], str]:
+        candidates, reason = self.build_multi_candidate_shells(llm_output)
+        if candidates is None:
+            return None, reason
+
+        embedded_candidates: list[SemanticCacheCandidate] = []
+        try:
+            with self._span(perf_trace, "semantic_cache_multi_embed", candidate_count=len(candidates)):
+                for candidate in candidates:
+                    embedded_candidates.append(await self._candidate_with_embedding(candidate))
+        except Exception:
+            logger.exception("Failed to embed multi semantic cache query")
+            return None, "embed_failed"
+
+        return embedded_candidates, "cacheable"
+
+    def build_multi_candidate_shells(
+        self,
+        llm_output: OpenAICleanResponse,
+    ) -> tuple[Optional[list[SemanticCacheCandidate]], str]:
         can_lookup, reason = self.can_lookup_many(llm_output)
         if not can_lookup:
             return None, reason
@@ -292,21 +349,63 @@ class SemanticResponseCacheService:
         classifications = llm_output.classification or []
 
         candidates: list[SemanticCacheCandidate] = []
-        try:
-            with self._span(perf_trace, "semantic_cache_multi_embed", candidate_count=len(normalized)):
-                for normalized_text, item in zip(normalized, classifications):
-                    normalized_query = self._normalise_query(normalized_text)
-                    embedding = await self._embed_query_async(normalized_query)
-                    candidates.append(SemanticCacheCandidate(
-                        normalized_query=normalized_query,
-                        classification=item,
-                        embedding=embedding,
-                    ))
-        except Exception:
-            logger.exception("Failed to embed multi semantic cache query")
-            return None, "embed_failed"
+        for normalized_text, item in zip(normalized, classifications):
+            candidates.append(self._candidate_without_embedding(
+                self._normalise_query(normalized_text),
+                item,
+            ))
 
         return candidates, "cacheable"
+
+    async def _fetch_exact_candidate_hit(
+        self,
+        conn,
+        candidate: SemanticCacheCandidate,
+        perf_trace=None,
+        trace_prefix: str = "semantic_cache_exact_hit",
+    ) -> Optional[SemanticCacheLookupResult]:
+        item = candidate.classification
+        query_hash = self._query_hash(candidate)
+
+        with self._span(perf_trace, f"{trace_prefix}_execute"):
+            row = await conn.fetchrow("""
+                SELECT
+                    cache_id,
+                    final_response_text,
+                    kb_item_ids
+                FROM semantic_response_cache
+                WHERE active = TRUE
+                  AND expires_at > NOW()
+                  AND normalized_query_hash = $1
+                  AND intent = $2
+                  AND category = $3
+                  AND subcategory = $4
+                  AND embedding_model = $5
+                  AND cache_version = $6
+                  AND prompt_version = $7
+                  AND kb_version = $8
+                LIMIT 1
+            """,
+            query_hash,
+            item.intent,
+            item.category,
+            item.subcategory or "",
+            config.EMBEDDING_MODEL,
+            config.SEMANTIC_CACHE_VERSION,
+            config.SEMANTIC_CACHE_PROMPT_VERSION,
+            config.SEMANTIC_CACHE_KB_VERSION,
+            )
+
+        if row is None:
+            return None
+
+        return SemanticCacheLookupResult(
+            cache_id=row["cache_id"],
+            response_text=row["final_response_text"],
+            score=1.0,
+            kb_item_ids=self._coerce_kb_item_ids(row["kb_item_ids"]),
+            candidate=candidate,
+        )
 
     async def _fetch_candidate_hit(
         self,
@@ -388,12 +487,27 @@ class SemanticResponseCacheService:
         llm_output: OpenAICleanResponse,
         perf_trace=None,
     ) -> tuple[Optional[SemanticCacheLookupResult], Optional[SemanticCacheCandidate], str]:
-        candidate, reason = await self.build_candidate_async(llm_output, perf_trace=perf_trace)
+        candidate, reason = self.build_candidate_shell(llm_output)
         if candidate is None:
             return None, None, reason
 
         try:
             async with self._db_conn(perf_trace, "semantic_cache_single") as conn:
+                hit = await self._fetch_exact_candidate_hit(
+                    conn,
+                    candidate,
+                    perf_trace=perf_trace,
+                    trace_prefix="semantic_cache_single_exact_hit",
+                )
+                if hit is not None:
+                    await self._mark_hits(conn, [hit.cache_id], perf_trace=perf_trace)
+                    return hit, candidate, "hit"
+
+                candidate = await self._candidate_with_embedding(
+                    candidate,
+                    perf_trace=perf_trace,
+                    span_name="semantic_cache_single_embed",
+                )
                 hit = await self._fetch_candidate_hit(
                     conn,
                     candidate,
@@ -416,7 +530,7 @@ class SemanticResponseCacheService:
         mark_hits: bool = True,
         perf_trace=None,
     ) -> tuple[Optional[MultiSemanticCacheLookupResult], Optional[list[SemanticCacheCandidate]], str]:
-        candidates, reason = await self.build_multi_candidates_async(llm_output, perf_trace=perf_trace)
+        candidates, reason = self.build_multi_candidate_shells(llm_output)
         if candidates is None:
             return None, None, reason
 
@@ -424,6 +538,26 @@ class SemanticResponseCacheService:
             async with self._db_conn(perf_trace, "semantic_cache_multi") as conn:
                 hits: list[SemanticCacheLookupResult] = []
                 for candidate in candidates:
+                    hit = await self._fetch_exact_candidate_hit(
+                        conn,
+                        candidate,
+                        perf_trace=perf_trace,
+                        trace_prefix="semantic_cache_multi_exact_hit",
+                    )
+                    if hit is not None:
+                        hits.append(hit)
+                        continue
+
+                    try:
+                        candidate = await self._candidate_with_embedding(
+                            candidate,
+                            perf_trace=perf_trace,
+                            span_name="semantic_cache_multi_embed_one",
+                        )
+                    except Exception:
+                        logger.exception("Failed to embed multi semantic cache query")
+                        return None, candidates, "embed_failed"
+
                     hit = await self._fetch_candidate_hit(
                         conn,
                         candidate,
