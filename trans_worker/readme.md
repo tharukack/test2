@@ -103,7 +103,7 @@ Edit `.env` to adjust behavior:
 - LOCAL_LLM_GPU_LAYERS: GPU offload layers for llama.cpp CUDA mode
 - LOCAL_LLM_PARALLEL: number of llama.cpp request slots
 - LOCAL_LLM_SERVER_TIMEOUT_S: llama.cpp server request timeout
-- LOCAL_LLM_WARMUP_ENABLED: run a trans-worker side warmup request after llama.cpp is ready
+- LOCAL_LLM_WARMUP_ENABLED: run a same-container warmup request after llama.cpp is ready
 - LOCAL_LLM_WARMUP_RETRIES / LOCAL_LLM_WARMUP_INTERVAL_S: warmup readiness polling controls
 - LOCAL_LLM_WARMUP_TIMEOUT_S / LOCAL_LLM_WARMUP_MAX_TOKENS: warmup request controls
 - ASR_STREAM_KEY / ASR_GROUP / ASR_CONSUMER: Redis Streams settings

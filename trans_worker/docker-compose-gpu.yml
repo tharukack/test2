@@ -28,6 +28,8 @@ services:
       HUGGING_FACE_HUB_TOKEN: ${HF_TOKEN:-}
     volumes:
       - local_llm_cache:/root/.cache
+      - ./scripts/local-llm-entrypoint.sh:/app/local-llm-entrypoint.sh:ro
+    entrypoint: ["/bin/sh", "/app/local-llm-entrypoint.sh"]
     command:
       [
         "-hf", "${LOCAL_LLM_GGUF_MODEL:-unsloth/Qwen3.5-2B-GGUF:UD-Q4_K_XL}",
@@ -42,61 +44,6 @@ services:
     gpus: all
     ports:
       - "8000:8000"
-
-  local_llm_warmup:
-    image: curlimages/curl:8.11.1
-    container_name: local_llm_warmup
-    networks: [bugsy_net]
-    env_file: .env
-    depends_on:
-      - local_llm_combiner
-    entrypoint: ["/bin/sh", "-lc"]
-    command: |
-      set -u
-      if [ "$${LOCAL_LLM_WARMUP_ENABLED:-true}" != "true" ]; then
-        echo "Local LLM warmup skipped: disabled"
-        exit 0
-      fi
-
-      url="http://local_llm_combiner:8000"
-      retries="$${LOCAL_LLM_WARMUP_RETRIES:-60}"
-      interval="$${LOCAL_LLM_WARMUP_INTERVAL_S:-2}"
-      timeout="$${LOCAL_LLM_WARMUP_TIMEOUT_S:-20}"
-      tokens="$${LOCAL_LLM_WARMUP_MAX_TOKENS:-8}"
-
-      echo "Local LLM warmup waiting url=$${url} retries=$${retries} interval_s=$${interval}"
-      ready=0
-      for attempt in $$(seq 1 "$${retries}"); do
-        if curl -fsS --max-time "$${timeout}" "$${url}/health" >/dev/null 2>&1 ||
-           curl -fsS --max-time "$${timeout}" "$${url}/v1/models" >/dev/null 2>&1; then
-          ready=1
-          break
-        fi
-        echo "Local LLM warmup waiting attempt=$${attempt}/$${retries}"
-        sleep "$${interval}"
-      done
-
-      if [ "$${ready}" != "1" ]; then
-        echo "Local LLM warmup failed: server not ready"
-        exit 1
-      fi
-
-      model="$${LOCAL_LLM_WARMUP_MODEL:-$${LOCAL_LLM_GGUF_MODEL:-local}}"
-      payload=$$(printf '{"model":"%s","messages":[{"role":"system","content":"/no_think\nYou are warming up the local HeartBug response combiner."},{"role":"user","content":"/no_think\nReply with only: OK"}],"chat_template_kwargs":{"enable_thinking":false},"temperature":0.0,"max_tokens":%s}' "$${model}" "$${tokens}")
-      start=$$(date +%s)
-      echo "Local LLM warmup started model=$${model} max_tokens=$${tokens}"
-
-      if response=$$(curl -fsS --max-time "$${timeout}" -H "Content-Type: application/json" -X POST "$${url}/v1/chat/completions" -d "$${payload}"); then
-        end=$$(date +%s)
-        elapsed=$$((end - start))
-        bytes=$$(printf "%s" "$${response}" | wc -c | tr -d " ")
-        echo "Local LLM warmup done elapsed_s=$${elapsed} response_bytes=$${bytes}"
-      else
-        code=$$?
-        echo "Local LLM warmup failed: chat request failed exit_code=$${code}"
-        exit "$${code}"
-      fi
-    restart: "no"
 
 volumes:
   local_llm_cache:
