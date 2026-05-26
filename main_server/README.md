@@ -111,3 +111,4 @@ python3 main_server/app/scripts/export_performance_traces.py \
 ```
 
 The default export is a focused performance report. Use `--all-columns` when you need every raw span column.
+Add `--delete-input` to remove the JSONL trace file after a successful CSV export.

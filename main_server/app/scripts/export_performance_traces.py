@@ -176,10 +176,18 @@ def main() -> None:
         action="store_true",
         help="Export every metadata and span column instead of the focused performance report.",
     )
+    parser.add_argument(
+        "--delete-input",
+        action="store_true",
+        help="Delete the input JSONL file after a successful CSV export.",
+    )
     args = parser.parse_args()
 
     count = export_jsonl_to_csv(args.input, args.output, all_columns=args.all_columns)
     print(f"Exported {count} traces to {args.output}")
+    if args.delete_input:
+        args.input.unlink()
+        print(f"Deleted input trace file {args.input}")
 
 
 if __name__ == "__main__":
