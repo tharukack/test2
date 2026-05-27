@@ -23,10 +23,13 @@ services:
     image: redis:7
     container_name: bugsy_app_redis
     restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
     networks:
       - bugsy_net
     ports:
       - "127.0.0.1:${APP_REDIS_PORT_LOCAL:-6379}:6379"
+    volumes:
+      - redis_data:/data
 
   app:
     image: ${DOCKER_IMAGE:?DOCKER_IMAGE is required}:${IMAGE_TAG:?IMAGE_TAG is required}
@@ -59,6 +62,31 @@ services:
       retries: 5
       start_period: 60s
 
+  db_writer:
+    image: ${DOCKER_IMAGE:?DOCKER_IMAGE is required}:${IMAGE_TAG:?IMAGE_TAG is required}
+    container_name: bugsy_db_writer
+    restart: unless-stopped
+    networks:
+      - bugsy_net
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      app:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      APP_REDIS_HOST: redis
+      APP_REDIS_PORT: 6379
+    volumes:
+      - hf_cache:/root/.cache/huggingface
+      - ./performance_logs:/app/performance_logs:rw
+    command: ["python", "-m", "app.workers.db_write_worker"]
+
   pgadmin:
     image: dpage/pgadmin4:8
     container_name: bugsy_pgadmin
@@ -80,6 +108,7 @@ services:
 volumes:
   pgdata:
   hf_cache:
+  redis_data:
   pgadmin_data:
 
 networks:

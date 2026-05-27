@@ -43,6 +43,12 @@ class QueryLoggerService:
             return {k: self.to_jsonable(v) for k, v in obj.items()}
         return obj
 
+    def build_norm_pairs(self, normalized_list: List[str]) -> List[Tuple[uuid.UUID, str]]:
+        return [
+            (uuid.uuid4(), norm_text)
+            for norm_text in normalized_list
+        ]
+
     async def start_session(
         self,
         session_id: uuid.UUID,
@@ -82,17 +88,56 @@ class QueryLoggerService:
         text: str,
         turn_id: Optional[uuid.UUID] = None,
         synced_with_hb: bool = False,
+        message_id: Optional[uuid.UUID] = None,
     ) -> uuid.UUID:
-        message_id = uuid.uuid4()
+        message_id = message_id or uuid.uuid4()
         pool = await get_pool()
         async with pool.acquire() as conn:
-            await conn.execute("""
-                INSERT INTO conversation_messages(
-                    message_id, session_id, turn_id, patient_id, role, text, synced_with_hb
-                )
-                VALUES ($1,$2,$3,$4,$5,$6,$7)
-            """, message_id, session_id, turn_id, patient_id, role, text, synced_with_hb)
+            await self._add_messages_conn(conn, [{
+                "message_id": message_id,
+                "session_id": session_id,
+                "turn_id": turn_id,
+                "patient_id": patient_id,
+                "role": role,
+                "text": text,
+                "synced_with_hb": synced_with_hb,
+            }])
         return message_id
+
+    async def _add_messages_conn(self, conn, messages: List[Dict[str, Any]]) -> None:
+        if not messages:
+            return
+
+        rows = []
+        for item in messages:
+            message_id = item.get("message_id") or uuid.uuid4()
+            session_id = item.get("session_id")
+            turn_id = item.get("turn_id")
+            rows.append((
+                message_id if isinstance(message_id, uuid.UUID) else uuid.UUID(str(message_id)),
+                session_id if isinstance(session_id, uuid.UUID) else uuid.UUID(str(session_id)),
+                uuid.UUID(str(turn_id)) if turn_id else None,
+                str(item["patient_id"]),
+                str(item["role"]),
+                str(item["text"]),
+                bool(item.get("synced_with_hb", False)),
+            ))
+
+        await conn.executemany("""
+            INSERT INTO conversation_messages(
+                message_id, session_id, turn_id, patient_id, role, text, synced_with_hb
+            )
+            VALUES ($1,$2,$3,$4,$5,$6,$7)
+            ON CONFLICT (message_id) DO NOTHING
+        """, rows)
+
+    async def add_messages(self, messages: List[Dict[str, Any]]) -> None:
+        if not messages:
+            return
+
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._add_messages_conn(conn, messages)
 
     async def start_turn(
         self,
@@ -132,33 +177,53 @@ class QueryLoggerService:
         """
         async with self._db_conn(perf_trace, "db_save_cleaning_classification") as conn:
             with self._span(perf_trace, "db_save_cleaning_classification_execute"):
-                await conn.execute("""
-                    UPDATE conversation_turns
-                    SET cleaned_queries=$2::jsonb,
-                        normalized_queries=$3::jsonb,
-                        is_small_talk=$4,
-                        calming_response=$5,
-                        small_talk_response=$6,
-                        classification =$7::jsonb,
-                        needs_web_search=$8,
-                        updated_at=NOW()
-                    WHERE turn_id=$1
-                """,
-                turn_id,
-                cleaned_list,
-                normalized_list,
-                is_small_talk,
-                calming_response,
-                small_talk_response,
-                self.to_jsonable(classification),
-                needs_web_search
+                await self._save_cleaning_and_classification_conn(
+                    conn,
+                    turn_id=turn_id,
+                    cleaned_list=cleaned_list,
+                    normalized_list=normalized_list,
+                    is_small_talk=is_small_talk,
+                    needs_web_search=needs_web_search,
+                    calming_response=calming_response,
+                    small_talk_response=small_talk_response,
+                    classification=classification,
                 )
 
-        norm_pairs: List[Tuple[uuid.UUID, str]] = [
-            (uuid.uuid4(), norm_text)
-            for norm_text in normalized_list
-        ]
-        return norm_pairs
+        return self.build_norm_pairs(normalized_list)
+
+    async def _save_cleaning_and_classification_conn(
+        self,
+        conn,
+        turn_id: uuid.UUID,
+        cleaned_list: List[str],
+        normalized_list: List[str],
+        is_small_talk: bool,
+        needs_web_search: bool,
+        calming_response: str,
+        small_talk_response: str,
+        classification: Optional[List[Dict]] = None,
+    ) -> None:
+        await conn.execute("""
+            UPDATE conversation_turns
+            SET cleaned_queries=$2::jsonb,
+                normalized_queries=$3::jsonb,
+                is_small_talk=$4,
+                calming_response=$5,
+                small_talk_response=$6,
+                classification =$7::jsonb,
+                needs_web_search=$8,
+                updated_at=NOW()
+            WHERE turn_id=$1
+        """,
+        turn_id if isinstance(turn_id, uuid.UUID) else uuid.UUID(str(turn_id)),
+        cleaned_list,
+        normalized_list,
+        is_small_talk,
+        calming_response,
+        small_talk_response,
+        self.to_jsonable(classification),
+        needs_web_search
+        )
 
     async def finish_turn(
         self,
@@ -179,38 +244,72 @@ class QueryLoggerService:
     ):
         async with self._db_conn(perf_trace, "db_finish_turn") as conn:
             with self._span(perf_trace, "db_finish_turn_execute"):
-                await conn.execute("""
-                    UPDATE conversation_turns
-                    SET final_response_text=$2,
-                        kb_item_ids=$3::jsonb,
-                        status=$4,
-                        semantic_cache_hit=$5,
-                        semantic_cache_id=$6,
-                        semantic_cache_score=$7,
-                        semantic_cache_mode=$8,
-                        semantic_cache_ids=$9::jsonb,
-                        semantic_cache_combiner_model=$10,
-                        small_talk_cache_hit=$11,
-                        small_talk_cache_id=$12,
-                        small_talk_cache_score=$13,
-                        updated_at=NOW(),
-                        completed_at=NOW()
-                    WHERE turn_id=$1
-                """,
-                turn_id,
-                llm_response,
-                self.to_jsonable(kb_item_ids),
-                status,
-                semantic_cache_hit,
-                semantic_cache_id,
-                semantic_cache_score,
-                semantic_cache_mode,
-                self.to_jsonable([str(cache_id) for cache_id in semantic_cache_ids] if semantic_cache_ids else None),
-                semantic_cache_combiner_model,
-                small_talk_cache_hit,
-                small_talk_cache_id,
-                small_talk_cache_score,
+                await self._finish_turn_conn(
+                    conn,
+                    turn_id=turn_id,
+                    llm_response=llm_response,
+                    kb_item_ids=kb_item_ids,
+                    status=status,
+                    semantic_cache_hit=semantic_cache_hit,
+                    semantic_cache_id=semantic_cache_id,
+                    semantic_cache_score=semantic_cache_score,
+                    semantic_cache_mode=semantic_cache_mode,
+                    semantic_cache_ids=semantic_cache_ids,
+                    semantic_cache_combiner_model=semantic_cache_combiner_model,
+                    small_talk_cache_hit=small_talk_cache_hit,
+                    small_talk_cache_id=small_talk_cache_id,
+                    small_talk_cache_score=small_talk_cache_score,
                 )
+
+    async def _finish_turn_conn(
+        self,
+        conn,
+        turn_id: uuid.UUID,
+        llm_response: str,
+        kb_item_ids: Optional[List[str]] = None,
+        status: str = "completed",
+        semantic_cache_hit: bool = False,
+        semantic_cache_id: Optional[uuid.UUID] = None,
+        semantic_cache_score: Optional[float] = None,
+        semantic_cache_mode: Optional[str] = None,
+        semantic_cache_ids: Optional[List[uuid.UUID]] = None,
+        semantic_cache_combiner_model: Optional[str] = None,
+        small_talk_cache_hit: bool = False,
+        small_talk_cache_id: Optional[uuid.UUID] = None,
+        small_talk_cache_score: Optional[float] = None,
+    ) -> None:
+        await conn.execute("""
+            UPDATE conversation_turns
+            SET final_response_text=$2,
+                kb_item_ids=$3::jsonb,
+                status=$4,
+                semantic_cache_hit=$5,
+                semantic_cache_id=$6,
+                semantic_cache_score=$7,
+                semantic_cache_mode=$8,
+                semantic_cache_ids=$9::jsonb,
+                semantic_cache_combiner_model=$10,
+                small_talk_cache_hit=$11,
+                small_talk_cache_id=$12,
+                small_talk_cache_score=$13,
+                updated_at=NOW(),
+                completed_at=NOW()
+            WHERE turn_id=$1
+        """,
+        turn_id if isinstance(turn_id, uuid.UUID) else uuid.UUID(str(turn_id)),
+        llm_response,
+        self.to_jsonable(kb_item_ids),
+        status,
+        semantic_cache_hit,
+        uuid.UUID(str(semantic_cache_id)) if semantic_cache_id else None,
+        semantic_cache_score,
+        semantic_cache_mode,
+        self.to_jsonable([str(cache_id) for cache_id in semantic_cache_ids] if semantic_cache_ids else None),
+        semantic_cache_combiner_model,
+        small_talk_cache_hit,
+        uuid.UUID(str(small_talk_cache_id)) if small_talk_cache_id else None,
+        small_talk_cache_score,
+        )
 
     async def upsert_user_data(
         self,

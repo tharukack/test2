@@ -48,6 +48,7 @@ class Config:
     PERFORMANCE_TRACE_DIR = os.getenv("PERFORMANCE_TRACE_DIR", "performance_logs")
     PERFORMANCE_TRACE_FILE = os.getenv("PERFORMANCE_TRACE_FILE", "turn_performance.jsonl")
     PERFORMANCE_TRACE_INCLUDE_TEXT = os.getenv("PERFORMANCE_TRACE_INCLUDE_TEXT", "false").lower() == "true"
+    DB_WRITE_FLUSH_MS = int(os.getenv("DB_WRITE_FLUSH_MS", "500"))
 
     SMALL_TALK_CACHE_ENABLED = os.getenv("SMALL_TALK_CACHE_ENABLED", "true").lower() == "true"
     SMALL_TALK_CACHE_MAX_WORDS = int(os.getenv("SMALL_TALK_CACHE_MAX_WORDS", "8"))

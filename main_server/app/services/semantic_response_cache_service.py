@@ -676,6 +676,7 @@ class SemanticResponseCacheService:
     async def lookup(
         self,
         llm_output: OpenAICleanResponse,
+        mark_hits: bool = True,
         perf_trace=None,
     ) -> tuple[Optional[SemanticCacheLookupResult], Optional[SemanticCacheCandidate], str]:
         candidate, reason = self.build_candidate_shell(llm_output)
@@ -696,7 +697,8 @@ class SemanticResponseCacheService:
                 trace_prefix="semantic_cache_single",
             )
             if hit is not None:
-                await self.mark_cache_hits([hit.cache_id], perf_trace=perf_trace)
+                if mark_hits:
+                    await self.mark_cache_hits([hit.cache_id], perf_trace=perf_trace)
                 return hit, hit.candidate or candidate, "hit"
 
         except Exception:

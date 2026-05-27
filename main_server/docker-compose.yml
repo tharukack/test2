@@ -22,8 +22,11 @@ services:
     image: redis:7
     networks: [bugsy_net]
     container_name: bugsy_app_redis
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
     ports:
       - "${APP_REDIS_PORT_LOCAL:-6379}:6379"
+    volumes:
+      - redis_data:/data
 
   app:
     build:
@@ -62,6 +65,31 @@ services:
 
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8091", "--reload"]
 
+  db_writer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    networks: [bugsy_net]
+    container_name: bugsy_db_writer
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      app:
+        condition: service_started
+    env_file:
+      - .env
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      APP_REDIS_HOST: redis
+      APP_REDIS_PORT: 6379
+    volumes:
+      - hf_cache:/root/.cache/huggingface
+      - ./performance_logs:/app/performance_logs:rw
+    command: ["python", "-m", "app.workers.db_write_worker"]
+
   pgadmin:
     image: dpage/pgadmin4:8
     networks: [bugsy_net]
@@ -80,6 +108,7 @@ services:
 volumes:
   pgdata:
   hf_cache:
+  redis_data:
   pgadmin_data:
 
 networks:

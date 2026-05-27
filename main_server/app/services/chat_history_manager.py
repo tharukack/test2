@@ -85,7 +85,9 @@ class ChatHistoryManager:
     ):
         self._ensure_client()
         key = self._temp_key(session.patientId) if use_temp_history else self._history_key(session.patientId)
+        message_id = uuid.uuid4()
         payload = json.dumps({
+            "message_id": str(message_id),
             "session_id": session.sessionId,
             "turn_id": str(turn_id) if turn_id is not None else None,
             "role": role,
@@ -99,6 +101,7 @@ class ChatHistoryManager:
 
         if not use_temp_history and self._logger is not None and session.sessionId is not None:
             await self._logger.add_message(
+                message_id=message_id,
                 session_id=uuid.UUID(session.sessionId),
                 turn_id=turn_id,
                 patient_id=session.patientId,
@@ -125,19 +128,31 @@ class ChatHistoryManager:
             return
 
         messages = [json.loads(item) for item in payloads]
+        db_messages = []
         for item in messages:
             session_id = item.get("session_id") or session.sessionId
             if session_id is None:
                 continue
             turn_id = item.get("turn_id")
-            await self._logger.add_message(
-                session_id=uuid.UUID(session_id),
-                turn_id=uuid.UUID(turn_id) if turn_id else None,
-                patient_id=session.patientId,
-                role=item["role"],
-                text=item["content"],
-                synced_with_hb=item.get("synced_with_hb", False),
-            )
+            db_messages.append({
+                "message_id": uuid.UUID(item["message_id"]) if item.get("message_id") else uuid.uuid4(),
+                "session_id": uuid.UUID(session_id),
+                "turn_id": uuid.UUID(turn_id) if turn_id else None,
+                "patient_id": session.patientId,
+                "role": item["role"],
+                "text": item["content"],
+                "synced_with_hb": item.get("synced_with_hb", False),
+            })
+
+        if not db_messages:
+            return
+
+        if hasattr(self._logger, "add_messages"):
+            await self._logger.add_messages(db_messages)
+            return
+
+        for item in db_messages:
+            await self._logger.add_message(**item)
 
     async def get_history(self, device_id: str) -> List[Dict[str, str]]:
         return await self._load_messages(self._history_key(device_id))

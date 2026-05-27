@@ -18,6 +18,7 @@ from app.services.kb_service_hybrid import KnowledgeBaseService
 from app.types.enum_types import MainIntentGroup, QuestionIntent, SmallTalkQSub, InformIntent, CommandIntent, BugsyControlCmdSub, SocialIntent, BugsyControlQSub, ContactMobileCmdSub
 from app.types.output_llm_type import OpenAICleanResponse, OpenAIWebSearchResponse, OpenAIAgreementDecision
 from app.services.chat_history_manager import ChatHistoryManager
+from app.services.db_write_event_service import DbWriteEventPublisher
 from app.utils.intent_utils import *
 from app.services.query_logger_service import QueryLoggerService
 from app.utils.text_templates import SHORT_FILLER, WEB_SEARCH_FILLER_LONG
@@ -53,11 +54,12 @@ small_talk_cache = SmallTalkCacheService(kb_service.embed_query)
 performance_traces = PerformanceTraceService(config)
 chat_history = ChatHistoryManager()
 logger_db = QueryLoggerService()
+db_write_events = DbWriteEventPublisher(logger_db)
 query_manager = QueryManager()
 auth_service = AuthService()
 keywordCorrector = KeywordCorrector( max_k_safe=1, max_k_agg=2)
 session_manager.set_drop_hook(chat_history.drop)
-chat_history.set_message_logger(logger_db)
+chat_history.set_message_logger(db_write_events)
 
 
 def _extract_bearer_token(authorization_header: str | None) -> str | None:
@@ -274,7 +276,7 @@ async def websocket_endpoint(ws: WebSocket):
                         )
 
                         await chat_history.add_assistant_message(session, assistant_message, turn_id=turn_id)
-                        await logger_db.finish_turn(
+                        await db_write_events.finish_turn(
                             turn_id=turn_id,
                             llm_response=assistant_message,
                         )
@@ -408,12 +410,11 @@ async def await_final_and_process(ws: WebSocket, session: BugsySession, msg: WSM
                     await chat_history.add_user_message(session, user_reply, turn_id=turn_id)
 
             logger.debug(f"Agreement resp: {llmAgreementResp.decision}")
-            with perf_trace.span("db_finish_turn"):
-                await logger_db.finish_turn(
-                    turn_id=turn_id,
-                    llm_response=llmAgreementResp.decision,
-                    perf_trace=perf_trace,
-                )
+            await db_write_events.finish_turn(
+                turn_id=turn_id,
+                llm_response=llmAgreementResp.decision,
+                perf_trace=perf_trace,
+            )
 
             response_msg = WSResponse(
                 type= MessageType.PROCESS_AGREEMENT,
@@ -612,23 +613,22 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
             semantic_cache_mode=semantic_cache_mode,
             small_talk_cache_hit=small_talk_cache_hit,
         )
-        with trace.span("db_finish_turn"):
-            await logger_db.finish_turn(
-                turn_id=turn_id,
-                llm_response=response_text,
-                kb_item_ids=kb_item_ids or None,
-                status=status,
-                semantic_cache_hit=semantic_cache_hit,
-                semantic_cache_id=semantic_cache_id,
-                semantic_cache_score=semantic_cache_score,
-                semantic_cache_mode=semantic_cache_mode,
-                semantic_cache_ids=semantic_cache_ids,
-                semantic_cache_combiner_model=semantic_cache_combiner_model,
-                small_talk_cache_hit=small_talk_cache_hit,
-                small_talk_cache_id=small_talk_cache_id,
-                small_talk_cache_score=small_talk_cache_score,
-                perf_trace=trace,
-            )
+        await db_write_events.finish_turn(
+            turn_id=turn_id,
+            llm_response=response_text,
+            kb_item_ids=kb_item_ids or None,
+            status=status,
+            semantic_cache_hit=semantic_cache_hit,
+            semantic_cache_id=semantic_cache_id,
+            semantic_cache_score=semantic_cache_score,
+            semantic_cache_mode=semantic_cache_mode,
+            semantic_cache_ids=semantic_cache_ids,
+            semantic_cache_combiner_model=semantic_cache_combiner_model,
+            small_talk_cache_hit=small_talk_cache_hit,
+            small_talk_cache_id=small_talk_cache_id,
+            small_talk_cache_score=small_talk_cache_score,
+            perf_trace=trace,
+        )
 
     async def startManualRecording():
         # symptomList = extract_symptoms(llmCleanResponse.classification)
@@ -825,19 +825,18 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
             await chat_history.add_user_message_temp(session, transcription, turn_id=turn_id)
         logger.info(llmCleanResponse)
 
-        ## DB update 2
-        with trace.span("db_save_cleaning_classification"):
-            norm_pairs = await logger_db.save_cleaning_and_classification(
-                turn_id = turn_id,
-                cleaned_list = llmCleanResponse.clean_text,
-                normalized_list = llmCleanResponse.normalized_text,
-                is_small_talk = llmCleanResponse.is_small_talk,
-                calming_response = llmCleanResponse.calming_response,
-                small_talk_response = llmCleanResponse.small_talk_response,
-                classification = llmCleanResponse.classification,
-                needs_web_search = llmCleanResponse.needs_web_search,
-                perf_trace=trace,
-            )
+        ## DB update 2 is queued after start_turn; fallback writes synchronously if Redis fails.
+        norm_pairs = await db_write_events.save_cleaning_and_classification(
+            turn_id=turn_id,
+            cleaned_list=llmCleanResponse.clean_text,
+            normalized_list=llmCleanResponse.normalized_text,
+            is_small_talk=llmCleanResponse.is_small_talk,
+            calming_response=llmCleanResponse.calming_response,
+            small_talk_response=llmCleanResponse.small_talk_response,
+            classification=llmCleanResponse.classification,
+            needs_web_search=llmCleanResponse.needs_web_search,
+            perf_trace=trace,
+        )
         trace.set_metadata(
             clean_items=len(llmCleanResponse.clean_text or []),
             classification_items=len(llmCleanResponse.classification or []),
@@ -1138,7 +1137,11 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
 
         if combined_response is not None:
             with trace.span("semantic_cache_mark_multi_hits"):
-                await semantic_cache.mark_cache_hits(multi_cache_result.cache_ids, perf_trace=trace)
+                await db_write_events.mark_semantic_cache_hits(
+                    multi_cache_result.cache_ids,
+                    fallback=lambda: semantic_cache.mark_cache_hits(multi_cache_result.cache_ids, perf_trace=trace),
+                    perf_trace=trace,
+                )
 
             response_msg = WSResponseStream(
                 requestId=msg.requestId,
@@ -1173,7 +1176,11 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
             return
 
     with trace.span("semantic_cache_lookup_single"):
-        cache_result, cache_candidate, cache_status = await semantic_cache.lookup(llmCleanResponse, perf_trace=trace)
+        cache_result, cache_candidate, cache_status = await semantic_cache.lookup(
+            llmCleanResponse,
+            mark_hits=False,
+            perf_trace=trace,
+        )
     trace.set_metadata(
         semantic_cache_status=cache_status,
         semantic_cache_hit=cache_result is not None,
@@ -1181,6 +1188,11 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
     logger.info("Semantic cache status: %s", cache_status)
 
     if cache_result is not None:
+        await db_write_events.mark_semantic_cache_hits(
+            [cache_result.cache_id],
+            fallback=lambda: semantic_cache.mark_cache_hits([cache_result.cache_id], perf_trace=trace),
+            perf_trace=trace,
+        )
         response_msg = WSResponseStream(
             requestId=msg.requestId,
             data=StreamData(
@@ -1355,21 +1367,25 @@ async def handleGeneralIntent(
     with trace.span("chat_history_add_assistant_temp"):
         await chat_history.add_assistant_message_temp(session, llmResponse, turn_id=turn_id)
 
-    ## DB update 3
-    with trace.span("db_finish_turn"):
-        await logger_db.finish_turn(
-            turn_id=turn_id,
-            llm_response=llmResponse,
-            kb_item_ids=kb_item_ids or None,
-            perf_trace=trace,
-        )
+    ## DB update 3 is queued after start_turn; fallback writes synchronously if Redis fails.
+    await db_write_events.finish_turn(
+        turn_id=turn_id,
+        llm_response=llmResponse,
+        kb_item_ids=kb_item_ids or None,
+        perf_trace=trace,
+    )
 
-    with trace.span("semantic_cache_save"):
-        await semantic_cache.save(
+    await db_write_events.save_semantic_cache(
+        candidate=semantic_cache_candidate,
+        response_text=llmResponse,
+        kb_item_ids=kb_item_ids or None,
+        fallback=lambda: semantic_cache.save(
             candidate=semantic_cache_candidate,
             response_text=llmResponse,
             kb_item_ids=kb_item_ids or None,
             perf_trace=trace,
-        )
+        ),
+        perf_trace=trace,
+    )
     trace.set_metadata(response_chars=len(llmResponse or ""))
     return
