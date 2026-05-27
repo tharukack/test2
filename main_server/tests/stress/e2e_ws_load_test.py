@@ -24,7 +24,7 @@ SAMPLE_WIDTH_BYTES = 2
 SUPPORTED_AUDIO_SUFFIXES = {".wav", ".mp3", ".m4a", ".aac", ".flac", ".ogg", ".webm"}
 
 # Edit these for quick local/server runs. CLI flags and environment variables still override them.
-DEFAULT_WS_URL = "wss://enlisted-entwine-scarring.ngrok-free.dev/ws"
+DEFAULT_WS_URL = "wss://bugsy.staging.heartbug.com.au/ws"
 DEFAULT_WS_TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiJiZTAyZmQxZi00YWE3LTRmOTUtYjA1My05ODdiNjBlODE5ZTciLCJhdXRoUHJvdmlkZXIiOiJwYXRpZW50IiwiaWF0IjoxNzczODkxNzY0LCJleHAiOjE3NzM4OTE3NzR9.this_is_a_mock_token_for_testing_purposes_only"
 DEFAULT_CHUNK_MS = 5000
 

@@ -113,6 +113,15 @@ class LLMService:
             return perf_trace.span(name)
         return nullcontext()
 
+    def _record_duration_ms(self, perf_trace, name: str, duration_ms: float, **metadata) -> None:
+        if perf_trace is not None and getattr(perf_trace, "enabled", False):
+            perf_trace.record_duration_ms(name, duration_ms, **metadata)
+
+    def _openai_span_prefix(self, wait_span_name: str) -> str:
+        if wait_span_name.endswith("_wait"):
+            return wait_span_name[:-5]
+        return wait_span_name
+
     async def _acquire(self, semaphore: asyncio.Semaphore, perf_trace, wait_span_name: str) -> None:
         with self._span(perf_trace, wait_span_name):
             await semaphore.acquire()
@@ -149,11 +158,12 @@ class LLMService:
         try:
             await self._acquire(self._chat_semaphore, perf_trace, "openai_clean_wait")
             try:
-                response = await self.client.chat.completions.create(
-                    model=self.model,
-                    response_format=BUGSY_RESPONSE_FORMAT,
-                    messages= messages
-                )
+                with self._span(perf_trace, "openai_clean_request"):
+                    response = await self.client.chat.completions.create(
+                        model=self.model,
+                        response_format=BUGSY_RESPONSE_FORMAT,
+                        messages= messages
+                    )
             finally:
                 self._chat_semaphore.release()
 
@@ -189,24 +199,39 @@ class LLMService:
             *chat_history
             ]
 
-        request_started_at = time.perf_counter()
+        span_prefix = self._openai_span_prefix(wait_span_name)
+        request_span_name = f"{span_prefix}_request"
+        create_span_name = f"{span_prefix}_create_request"
+        stream_read_span_name = f"{span_prefix}_stream_read"
+        request_started_at = 0.0
+        stream_read_ms = 0.0
         first_token_recorded = False
-        first_token_span_name = (
-            f"{wait_span_name[:-5]}_first_token"
-            if wait_span_name.endswith("_wait")
-            else f"{wait_span_name}_first_token"
-        )
+        first_token_span_name = f"{span_prefix}_first_token"
 
         await self._acquire(self._chat_semaphore, perf_trace, wait_span_name)
         try:
-            stream = await self.client.chat.completions.create(
-                model=self.model,
-                temperature=temperature,
-                messages=messages,
-                stream=True,
-            )
+            request_started_at = time.perf_counter()
+            with self._span(perf_trace, create_span_name):
+                stream = await self.client.chat.completions.create(
+                    model=self.model,
+                    temperature=temperature,
+                    messages=messages,
+                    stream=True,
+                )
 
-            async for event in stream:
+            stream_iter = stream.__aiter__()
+            while True:
+                read_started_at = time.perf_counter()
+                try:
+                    event = await stream_iter.__anext__()
+                except StopAsyncIteration:
+                    stream_read_ms += (time.perf_counter() - read_started_at) * 1000
+                    break
+                except Exception:
+                    stream_read_ms += (time.perf_counter() - read_started_at) * 1000
+                    raise
+
+                stream_read_ms += (time.perf_counter() - read_started_at) * 1000
                 delta = event.choices[0].delta
                 if delta and delta.content:
                     if (
@@ -221,6 +246,17 @@ class LLMService:
                         first_token_recorded = True
                     yield delta.content
         finally:
+            if request_started_at:
+                self._record_duration_ms(
+                    perf_trace,
+                    request_span_name,
+                    (time.perf_counter() - request_started_at) * 1000,
+                )
+                self._record_duration_ms(
+                    perf_trace,
+                    stream_read_span_name,
+                    stream_read_ms,
+                )
             self._chat_semaphore.release()
 
 
@@ -287,15 +323,16 @@ class LLMService:
         messages = self._build_cached_answer_combiner_messages(raw_text, answers)
 
         try:
-            request_started_at = time.perf_counter()
             await self._acquire(self._chat_semaphore, perf_trace, "openai_cache_combiner_wait")
             try:
-                response = await self.client.chat.completions.create(
-                    model=self.model,
-                    messages=messages,
-                    temperature=OPENAI_CACHE_COMBINER_TEMPERATURE,
-                    max_tokens=OPENAI_CACHE_COMBINER_MAX_TOKENS,
-                )
+                request_started_at = time.perf_counter()
+                with self._span(perf_trace, "openai_cache_combiner_openai_request"):
+                    response = await self.client.chat.completions.create(
+                        model=self.model,
+                        messages=messages,
+                        temperature=OPENAI_CACHE_COMBINER_TEMPERATURE,
+                        max_tokens=OPENAI_CACHE_COMBINER_MAX_TOKENS,
+                    )
             finally:
                 self._chat_semaphore.release()
 
@@ -363,26 +400,27 @@ class LLMService:
         
         await self._acquire(self._web_search_semaphore, perf_trace, "openai_web_wait")
         try:
-            response = await self.client.responses.create(
-                model=self.model,
-                temperature= temperature,
-                input=messages,
-                include=["web_search_call.action.sources"],
-                max_output_tokens=2048,
-                text= BUGSY_RESPONSE_FORMAT_WEB,
-                tools=[
-                        {
-                            "type": "web_search",
-                            "user_location": {
-                                "type": "approximate",
-                                "country": "AU",
-                                "region": "NSW",
-                                "city": "Sydney"
+            with self._span(perf_trace, "openai_web_search_request"):
+                response = await self.client.responses.create(
+                    model=self.model,
+                    temperature= temperature,
+                    input=messages,
+                    include=["web_search_call.action.sources"],
+                    max_output_tokens=2048,
+                    text= BUGSY_RESPONSE_FORMAT_WEB,
+                    tools=[
+                            {
+                                "type": "web_search",
+                                "user_location": {
+                                    "type": "approximate",
+                                    "country": "AU",
+                                    "region": "NSW",
+                                    "city": "Sydney"
+                                },
+                                "search_context_size": "medium"
                             },
-                            "search_context_size": "medium"
-                        },
-                    ],
-            )
+                        ],
+                )
         finally:
             self._web_search_semaphore.release()
 
@@ -420,11 +458,12 @@ class LLMService:
         try:
             await self._acquire(self._chat_semaphore, perf_trace, "openai_agreement_wait")
             try:
-                resp = await self.client.chat.completions.create(
-                    model=self.model,
-                    response_format=AGREEMENT_RESPONSE_FORMAT,
-                    messages=messages,
-                )
+                with self._span(perf_trace, "openai_agreement_request"):
+                    resp = await self.client.chat.completions.create(
+                        model=self.model,
+                        response_format=AGREEMENT_RESPONSE_FORMAT,
+                        messages=messages,
+                    )
             finally:
                 self._chat_semaphore.release()
 

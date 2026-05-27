@@ -78,6 +78,10 @@ async def _send_json_response(ws: WebSocket, payload: dict, perf_trace, response
         perf_trace.record_first_response(response_type)
         if final:
             perf_trace.record_final_response(response_type)
+        with perf_trace.span("websocket_send", response_type=response_type, final=final):
+            await ws.send_json(payload)
+        return
+
     await ws.send_json(payload)
 
 

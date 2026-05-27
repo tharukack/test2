@@ -121,6 +121,13 @@ python3 main_server/app/scripts/summarize_performance_traces.py \
   --output main_server/performance_logs/turn_performance_report.md
 ```
 
+OpenAI timing columns use this naming:
+
+- `*_wait_ms`: semaphore wait before the OpenAI request starts.
+- `*_request_ms`: actual OpenAI request/lifecycle time.
+- `*_first_token_ms`: time from OpenAI request start to first streamed token.
+- `*_stream_read_ms`: time spent waiting for streamed OpenAI chunks, excluding most caller-side work.
+
 
 ## export logs
 python3 main_server/app/scripts/export_performance_traces.py   --input main_server/performance_logs/turn_performance.jsonl   --output main_server/performance_logs/turn_performance.csv   --delete-input
@@ -128,7 +135,8 @@ python3 main_server/app/scripts/export_performance_traces.py   --input main_serv
 python main_server/app/scripts/export_performance_traces.py   --input main_server/performance_logs/turn_performance.jsonl   --output main_server/performance_logs/turn_performance.csv   --delete-input
 
 ## download
-scp ubuntu@bugsy.staging.heartbug.com.au:/home/ubuntu/bugsy-mcp-server/main_server/performance_logs/turn_performance.csv
+scp ubuntu@bugsy.staging.heartbug.com.au:/home/ubuntu/bugsy-mcp-server/main_server/performance_logs/turn_performance.csv .
+scp ubuntu@bugsy.staging.heartbug.com.au:/home/ubuntu/bugsy-mcp-server/main_server/performance_logs/turn_performance_report.md .
 
 
 ## openai load test

@@ -105,18 +105,36 @@ def phase_turn_start(row: Row) -> Optional[float]:
     return value(row, "turn_setup_pipeline_ms")
 
 
+def phase_turn_start_wait(row: Row) -> Optional[float]:
+    return value(row, "db_start_turn_pool_acquire_ms")
+
+
+def phase_turn_start_execute(row: Row) -> Optional[float]:
+    return value(row, "db_start_turn_execute_ms")
+
+
 def phase_asr(row: Row) -> Optional[float]:
     return value(row, "asr_await_final_ms")
 
 
 def phase_clean_openai(row: Row) -> Optional[float]:
-    # This is the full clean/classification call span. The similarly named
-    # openai_clean_wait_ms column only measures semaphore wait.
-    return value(row, "clean_classification_ms")
+    return value(row, "openai_clean_request_ms") or value(row, "clean_classification_ms")
+
+
+def phase_clean_openai_wait(row: Row) -> Optional[float]:
+    return value(row, "openai_clean_wait_ms")
 
 
 def phase_clean_enqueue(row: Row) -> Optional[float]:
     return value(row, "db_event_enqueue_cleaning_ms")
+
+
+def phase_clean_db_wait(row: Row) -> Optional[float]:
+    return value(row, "db_save_cleaning_classification_pool_acquire_ms")
+
+
+def phase_clean_db_execute(row: Row) -> Optional[float]:
+    return value(row, "db_save_cleaning_classification_execute_ms")
 
 
 def phase_semantic_lookup(row: Row) -> Optional[float]:
@@ -139,10 +157,28 @@ def phase_history_for_response(row: Row) -> Optional[float]:
 def phase_response_openai(row: Row) -> Optional[float]:
     route = row.get("route")
     if route == "semantic_cache_multi_combined":
-        return value(row, "openai_cache_combiner_request_ms")
+        return (
+            value(row, "openai_cache_combiner_openai_request_ms")
+            or value(row, "openai_cache_combiner_request_ms")
+        )
     if route == "general_web_search":
-        return value(row, "openai_web_stream_ms")
-    return value(row, "openai_general_stream_ms")
+        return sum_columns(
+            row,
+            [
+                "openai_web_search_request_ms",
+                "openai_web_response_request_ms",
+            ],
+        ) or value(row, "openai_web_stream_ms")
+    return value(row, "openai_general_request_ms") or value(row, "openai_general_stream_ms")
+
+
+def phase_response_openai_wait(row: Row) -> Optional[float]:
+    route = row.get("route")
+    if route == "semantic_cache_multi_combined":
+        return value(row, "openai_cache_combiner_wait_ms")
+    if route == "general_web_search":
+        return sum_columns(row, ["openai_web_wait_ms", "openai_web_response_wait_ms"])
+    return value(row, "openai_general_wait_ms")
 
 
 def phase_response_first_token(row: Row) -> Optional[float]:
@@ -165,17 +201,65 @@ def phase_post_response_save(row: Row) -> Optional[float]:
     )
 
 
+def phase_post_response_wait(row: Row) -> Optional[float]:
+    return value(row, "db_finish_turn_pool_acquire_ms")
+
+
+def phase_post_response_execute(row: Row) -> Optional[float]:
+    return value(row, "db_finish_turn_execute_ms")
+
+
+def phase_websocket_send(row: Row) -> Optional[float]:
+    return value(row, "websocket_send_ms")
+
+
 PHASES: list[tuple[str, Callable[[Row], Optional[float]]]] = [
     ("query_prepare_redis_session", phase_query_prepare),
     ("turn_start_db", phase_turn_start),
+    ("turn_start_db_pool_wait", phase_turn_start_wait),
+    ("turn_start_db_execute", phase_turn_start_execute),
     ("asr_wait", phase_asr),
+    ("clean_openai_semaphore_wait", phase_clean_openai_wait),
     ("clean_openai_full", phase_clean_openai),
+    ("clean_db_pool_wait", phase_clean_db_wait),
+    ("clean_db_execute", phase_clean_db_execute),
     ("clean_db_event_enqueue", phase_clean_enqueue),
     ("semantic_cache_lookup", phase_semantic_lookup),
     ("kb_search", phase_kb_search),
     ("history_for_response", phase_history_for_response),
+    ("response_openai_semaphore_wait", phase_response_openai_wait),
     ("response_first_token", phase_response_first_token),
     ("response_openai_stream_or_combiner", phase_response_openai),
+    ("websocket_send", phase_websocket_send),
+    ("post_response_save", phase_post_response_save),
+    ("finish_turn_db_pool_wait", phase_post_response_wait),
+    ("finish_turn_db_execute", phase_post_response_execute),
+]
+
+WAIT_METRICS: list[tuple[str, Callable[[Row], Optional[float]]]] = [
+    ("query_manager_queue_wait", lambda row: value(row, "query_manager_queue_wait_ms")),
+    ("asr_wait_final", phase_asr),
+    ("openai_clean_semaphore_wait", phase_clean_openai_wait),
+    ("openai_response_semaphore_wait", phase_response_openai_wait),
+    ("db_start_turn_pool_wait", phase_turn_start_wait),
+    ("db_clean_pool_wait", phase_clean_db_wait),
+    ("db_finish_turn_pool_wait", phase_post_response_wait),
+    ("semantic_cache_embed_wait", lambda row: value(row, "semantic_cache_embed_wait_ms")),
+]
+
+PROCESSING_METRICS: list[tuple[str, Callable[[Row], Optional[float]]]] = [
+    ("openai_clean_request", phase_clean_openai),
+    ("openai_response_request", phase_response_openai),
+    ("openai_response_first_token", phase_response_first_token),
+    ("db_start_turn_execute", phase_turn_start_execute),
+    ("db_clean_execute", phase_clean_db_execute),
+    ("db_finish_turn_execute", phase_post_response_execute),
+    ("redis_session_query_prepare", phase_query_prepare),
+    ("redis_clean_event_enqueue", phase_clean_enqueue),
+    ("redis_history_for_response", phase_history_for_response),
+    ("semantic_cache_lookup", phase_semantic_lookup),
+    ("kb_search", phase_kb_search),
+    ("websocket_send", phase_websocket_send),
     ("post_response_save", phase_post_response_save),
 ]
 
@@ -252,6 +336,20 @@ def build_global_bottlenecks(rows: list[Row]) -> list[str]:
     return lines
 
 
+def build_metric_group(
+    title: str,
+    rows: list[Row],
+    metrics: list[tuple[str, Callable[[Row], Optional[float]]]],
+) -> list[str]:
+    lines = [f"## {title}", ""]
+    lines.append("| metric | n | avg ms | p50 ms | p90 ms | p95 ms | max ms |")
+    lines.append("|---|---:|---:|---:|---:|---:|---:|")
+    for name, extractor in metrics:
+        lines.append(stat_line(name, rows, extractor))
+    lines.append("")
+    return lines
+
+
 def build_openai_comparison(clean_path: Path, response_path: Path) -> list[str]:
     lines = ["## Direct OpenAI Baselines", ""]
     lines.append("| test | n | avg ms | p50 ms | p90 ms | p95 ms | max ms |")
@@ -307,14 +405,20 @@ def build_report(
         "## How To Read This",
         "",
         "- `first_response_ms` is from the start of the server turn, so it includes ASR, cleaning, cache, KB, and response generation.",
-        "- `openai_clean_wait_ms` and `openai_general_wait_ms` are semaphore wait times only, not OpenAI request time.",
-        "- `clean_openai_full` is the useful clean/classification timing.",
-        "- `response_openai_stream_or_combiner` is the useful response generation timing.",
+        "- `*_wait_ms` OpenAI columns are semaphore wait times only.",
+        "- `*_request_ms` OpenAI columns are actual OpenAI request/lifecycle timings.",
+        "- DB pool wait and DB execute are shown separately where the server records both.",
+        "- Redis and websocket metrics are operation timings; there is no separate app semaphore for them.",
+        "- ASR is measured as server wait-for-final time. Worker-side ASR processing is outside this main-server trace.",
+        "- `clean_openai_full` uses `openai_clean_request_ms` when available, otherwise it falls back to the older `clean_classification_ms` span.",
+        "- `response_openai_stream_or_combiner` uses route-aware OpenAI request spans when available.",
         "- Some raw CSV spans are nested. This report uses route-aware phase columns to avoid the worst double-counting.",
         "",
     ]
 
     lines.extend(build_global_bottlenecks(completed))
+    lines.extend(build_metric_group("Wait Times", completed, WAIT_METRICS))
+    lines.extend(build_metric_group("Actual Processing And IO Times", completed, PROCESSING_METRICS))
 
     if clean_path is not None and response_path is not None:
         lines.extend(build_openai_comparison(clean_path, response_path))
