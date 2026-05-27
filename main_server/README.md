@@ -112,3 +112,35 @@ python3 main_server/app/scripts/export_performance_traces.py \
 
 The default export is a focused performance report. Use `--all-columns` when you need every raw span column.
 Add `--delete-input` to remove the JSONL trace file after a successful CSV export.
+
+Create a readable route/phase summary from the CSV:
+
+```bash
+python3 main_server/app/scripts/summarize_performance_traces.py \
+  --input main_server/performance_logs/turn_performance.csv \
+  --output main_server/performance_logs/turn_performance_report.md
+```
+
+
+## export logs
+python3 main_server/app/scripts/export_performance_traces.py   --input main_server/performance_logs/turn_performance.jsonl   --output main_server/performance_logs/turn_performance.csv   --delete-input
+
+python main_server/app/scripts/export_performance_traces.py   --input main_server/performance_logs/turn_performance.jsonl   --output main_server/performance_logs/turn_performance.csv   --delete-input
+
+## download
+scp ubuntu@bugsy.staging.heartbug.com.au:/home/ubuntu/bugsy-mcp-server/main_server/performance_logs/turn_performance.csv
+
+
+## openai load test
+
+python3 main_server/tests/stress/openai_clean_load_test.py \
+  --concurrent-users 25 \
+  --rounds 2
+
+python3 main_server/tests/stress/openai_clean_load_test.py \
+  --concurrent-users 25 \
+  --requests 100
+
+python3 main_server/tests/stress/openai_response_stream_load_test.py \
+  --concurrent-users 25 \
+  --rounds 2
