@@ -17,37 +17,6 @@ services:
       - redis
     gpus: all
 
-  local_llm_combiner:
-    image: ghcr.io/ggml-org/llama.cpp:server-cuda
-    container_name: local_llm_combiner
-    networks: [bugsy_net]
-    env_file: .env
-    environment:
-      CUDA_VISIBLE_DEVICES: ${LOCAL_LLM_CUDA_VISIBLE_DEVICES:-0}
-      HF_TOKEN: ${HF_TOKEN:-}
-      HUGGING_FACE_HUB_TOKEN: ${HF_TOKEN:-}
-    volumes:
-      - local_llm_cache:/root/.cache
-      - ./scripts/local-llm-entrypoint.sh:/app/local-llm-entrypoint.sh:ro
-    entrypoint: ["/bin/sh", "/app/local-llm-entrypoint.sh"]
-    command:
-      [
-        "-hf", "${LOCAL_LLM_GGUF_MODEL:-unsloth/Qwen3.5-2B-GGUF:UD-Q4_K_XL}",
-        "--host", "0.0.0.0",
-        "--port", "8000",
-        "-c", "${LOCAL_LLM_CONTEXT_LENGTH:-4096}",
-        "-ngl", "${LOCAL_LLM_GPU_LAYERS:-99}",
-        "--parallel", "${LOCAL_LLM_PARALLEL:-2}",
-        "--timeout",
-        "${LOCAL_LLM_SERVER_TIMEOUT_S:-60}"
-      ]
-    gpus: all
-    ports:
-      - "8000:8000"
-
-volumes:
-  local_llm_cache:
-
 networks:
   bugsy_net:
     external: true
