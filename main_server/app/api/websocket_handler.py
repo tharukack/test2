@@ -4,7 +4,7 @@ from app.services.classifier_service import classifier
 from app.services.router_service import IntentRouter
 from app.services.session.session_service import SessionManager
 from app.services.session.bugsy_session import BugsySession
-from app.services.llm_service_open_ai import LLMService
+from app.services.llm_service_open_ai import CachedAnswerForOpenAICombiner, LLMService
 from app.utils.text_utils import (
     clean_and_split_text,
     normalize_fillers,
@@ -28,10 +28,6 @@ from app.services.semantic_response_cache_service import (
     SemanticResponseCacheService,
 )
 from app.services.small_talk_cache_service import SmallTalkCacheService
-from app.services.local_llm_combiner_service import (
-    CachedAnswerForCombiner,
-    LocalLlmCombinerService,
-)
 from app.services.performance_trace_service import PerformanceTraceService
 from app.core.config import Config
 from app.utils.keyword_corrector import KeywordCorrector
@@ -54,8 +50,6 @@ llm = LLMService()
 kb_service = KnowledgeBaseService()
 semantic_cache = SemanticResponseCacheService(kb_service.embed_query)
 small_talk_cache = SmallTalkCacheService(kb_service.embed_query)
-local_combiner = LocalLlmCombinerService()
-local_combiner_semaphore = asyncio.Semaphore(max(1, config.LOCAL_COMBINER_MAX_CONCURRENCY))
 performance_traces = PerformanceTraceService(config)
 chat_history = ChatHistoryManager()
 logger_db = QueryLoggerService()
@@ -1050,7 +1044,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
 
     if multi_cache_result is not None:
         cached_answers = [
-            CachedAnswerForCombiner(
+            CachedAnswerForOpenAICombiner(
                 query=hit.candidate.normalized_query if hit.candidate is not None else "",
                 response_text=hit.response_text,
                 cache_id=str(hit.cache_id),
@@ -1058,18 +1052,14 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
             )
             for hit in multi_cache_result.hits
         ]
-        with trace.span("local_combiner_semaphore_wait"):
-            await local_combiner_semaphore.acquire()
-        try:
-            with trace.span("local_combiner_request", cached_answer_count=len(cached_answers)):
-                combined_response, combiner_status = await local_combiner.combine_cached_answers(
-                    raw_text=transcription,
-                    cached_answers=cached_answers,
-                )
-        finally:
-            local_combiner_semaphore.release()
-        trace.set_metadata(local_combiner_status=combiner_status)
-        logger.info("Local LLM combiner status: %s", combiner_status)
+        with trace.span("openai_cache_combiner_request", cached_answer_count=len(cached_answers)):
+            combined_response, combiner_status = await llm.combine_cached_answers(
+                raw_text=transcription,
+                cached_answers=cached_answers,
+                perf_trace=trace,
+            )
+        trace.set_metadata(openai_cache_combiner_status=combiner_status)
+        logger.info("OpenAI cache combiner status: %s", combiner_status)
 
         if combined_response is not None:
             with trace.span("semantic_cache_mark_multi_hits"):
@@ -1094,7 +1084,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
                 semantic_cache_score=multi_cache_result.min_score,
                 semantic_cache_mode="multi_combined",
                 semantic_cache_ids=multi_cache_result.cache_ids,
-                semantic_cache_combiner_model=config.LOCAL_COMBINER_MODEL,
+                semantic_cache_combiner_model=config.OPEN_AI_MODEL,
                 route="semantic_cache_multi_combined",
             )
             return

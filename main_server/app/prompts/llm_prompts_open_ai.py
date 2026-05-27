@@ -1134,3 +1134,21 @@ Assistant question:
 User reply:
 {user_reply}
 """
+
+CACHE_COMBINER_SYSTEM_PROMPT = """
+You combine approved HeartBug answers into one short spoken reply.
+Use only the supplied answers. Include the important details from every answer.
+Do not add facts, guesses, headings, bullet points, markdown, or source labels.
+Remove repeated offer-to-help endings. Preserve the meaning exactly.
+If you cannot safely combine them, reply exactly: FALLBACK_OPENAI
+"""
+
+CACHE_COMBINER_USER_PROMPT = """
+User question: {raw_text}
+
+Approved answers:
+{answer_blocks}
+
+Write one natural TTS-friendly reply.
+End with: Let me know if you have any other questions.
+"""

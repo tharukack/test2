@@ -3,11 +3,20 @@ import asyncio
 import httpx
 import json
 import logging
-from typing import Optional
+from dataclasses import dataclass
+from typing import Optional, Sequence
 from typing import AsyncGenerator
 import re
 from contextlib import nullcontext
-from app.prompts.llm_prompts_open_ai import CLEAN_PROMPT, RESPONSE_PROMPT, RESPONSE_PROMPT_WEB_SEARCH, RESPONSE_PROMPT_WEB_RESULTS, AGREEMENT_PROMPT
+from app.prompts.llm_prompts_open_ai import (
+    AGREEMENT_PROMPT,
+    CACHE_COMBINER_SYSTEM_PROMPT,
+    CACHE_COMBINER_USER_PROMPT,
+    CLEAN_PROMPT,
+    RESPONSE_PROMPT,
+    RESPONSE_PROMPT_WEB_RESULTS,
+    RESPONSE_PROMPT_WEB_SEARCH,
+)
 from app.types.output_llm_type import *
 from openai import OpenAI, AsyncOpenAI
 from app.core.config import Config
@@ -20,6 +29,9 @@ from zoneinfo import ZoneInfo
 logger = logging.getLogger(__name__)
 config = Config()
 chat_history_manager = ChatHistoryManager()
+OPENAI_CACHE_COMBINER_TEMPERATURE = 0.1
+OPENAI_CACHE_COMBINER_MAX_TOKENS = 160
+OPENAI_CACHE_COMBINER_MAX_RESPONSE_CHARS = 1600
 
 BUGSY_RESPONSE_FORMAT = {
     "type": "json_schema",
@@ -68,6 +80,14 @@ current_datetime_msg = {
   "role": "system",
   "content": f'Current datetime (Australia/Sydney): {datetime.now(ZoneInfo("Australia/Sydney"))}. Treat this as factual ground truth.'
 }
+
+
+@dataclass(frozen=True)
+class CachedAnswerForOpenAICombiner:
+    query: str
+    response_text: str
+    cache_id: str
+    score: float
 
 
 class LLMService:
@@ -226,6 +246,82 @@ class LLMService:
         ):
             yield token
 
+    async def combine_cached_answers(
+        self,
+        raw_text: str,
+        cached_answers: Sequence[CachedAnswerForOpenAICombiner],
+        perf_trace=None,
+    ) -> tuple[Optional[str], str]:
+        if not config.MULTI_INTENT_CACHE_COMBINE_ENABLED:
+            return None, "disabled"
+
+        answers = list(cached_answers)
+        if len(answers) < 2:
+            return None, "not_multi"
+
+        if len(answers) > config.MULTI_INTENT_CACHE_MAX_ITEMS:
+            return None, "too_many_items"
+
+        if any(not answer.response_text.strip() for answer in answers):
+            return None, "empty_cached_answer"
+
+        messages = self._build_cached_answer_combiner_messages(raw_text, answers)
+
+        try:
+            await self._acquire(self._chat_semaphore, perf_trace, "openai_cache_combiner_wait")
+            try:
+                response = await self.client.chat.completions.create(
+                    model=self.model,
+                    messages=messages,
+                    temperature=OPENAI_CACHE_COMBINER_TEMPERATURE,
+                    max_tokens=OPENAI_CACHE_COMBINER_MAX_TOKENS,
+                )
+            finally:
+                self._chat_semaphore.release()
+
+            text = response.choices[0].message.content
+        except Exception:
+            logger.exception("OpenAI cache combiner request failed")
+            return None, "request_failed"
+
+        if not isinstance(text, str):
+            return None, "invalid_response"
+
+        normalized = text.strip()
+        if not normalized:
+            return None, "empty_response"
+
+        if normalized.upper() == "FALLBACK_OPENAI":
+            return None, "model_fallback"
+
+        if len(normalized) > OPENAI_CACHE_COMBINER_MAX_RESPONSE_CHARS:
+            return None, "overlong_response"
+
+        return normalized, "combined"
+
+    def _build_cached_answer_combiner_messages(
+        self,
+        raw_text: str,
+        cached_answers: Sequence[CachedAnswerForOpenAICombiner],
+    ) -> list[dict]:
+        answer_blocks = []
+        for index, answer in enumerate(cached_answers, start=1):
+            answer_blocks.append(f"{index}. {answer.response_text.strip()}")
+
+        return [
+            {
+                "role": "system",
+                "content": CACHE_COMBINER_SYSTEM_PROMPT.strip(),
+            },
+            {
+                "role": "user",
+                "content": CACHE_COMBINER_USER_PROMPT.format(
+                    raw_text=raw_text.strip(),
+                    answer_blocks=chr(10).join(answer_blocks),
+                ).strip(),
+            },
+        ]
+
 
     async def web_search_response(
         self,
@@ -312,4 +408,3 @@ class LLMService:
         except Exception as e:
             logger.exception(f"Agreement classification failed: {e}")
             return None
-
