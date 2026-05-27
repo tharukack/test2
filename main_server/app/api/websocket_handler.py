@@ -1012,9 +1012,8 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
 
     # check of only general small talk
     isGeneralSmallTalk = check_only_general_small_talk(llmCleanResponse.classification)
-    isPureSmallTalk, _ = small_talk_cache.is_pure_small_talk(llmCleanResponse)
 
-    if((isGeneralSmallTalk or isPureSmallTalk) and llmCleanResponse.is_small_talk):
+    if(isGeneralSmallTalk and llmCleanResponse.is_small_talk):
         response_msg = WSResponseStream(
             requestId=msg.requestId,
             data=StreamData(

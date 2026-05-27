@@ -83,6 +83,10 @@ class SemanticResponseCacheService:
             return perf_trace.span(name, **metadata)
         return nullcontext()
 
+    def _set_trace_metadata(self, perf_trace, **metadata: Any) -> None:
+        if perf_trace is not None and getattr(perf_trace, "enabled", False):
+            perf_trace.set_metadata(**metadata)
+
     @asynccontextmanager
     async def _db_conn(self, perf_trace, prefix: str):
         pool = await get_pool()
@@ -100,7 +104,7 @@ class SemanticResponseCacheService:
 
     async def _embed_query_traced(self, query: str, perf_trace=None) -> list[float]:
         with self._span(perf_trace, "semantic_cache_embed_execute"):
-            return await asyncio.to_thread(self.embed_query, query)
+            return self.embed_query(query)
 
     def _vector_literal(self, embedding: list[float]) -> str:
         return "[" + ",".join(f"{float(value):.8f}" for value in embedding) + "]"
@@ -707,46 +711,86 @@ class SemanticResponseCacheService:
         mark_hits: bool = True,
         perf_trace=None,
     ) -> tuple[Optional[MultiSemanticCacheLookupResult], Optional[list[SemanticCacheCandidate]], str]:
-        candidates, reason = self.build_multi_candidate_shells(llm_output)
+        with self._span(perf_trace, "semantic_cache_multi_validate"):
+            candidates, reason = self.build_multi_candidate_shells(llm_output)
         if candidates is None:
+            self._set_trace_metadata(
+                perf_trace,
+                semantic_cache_multi_validation_status=reason,
+            )
             return None, None, reason
 
+        self._set_trace_metadata(
+            perf_trace,
+            semantic_cache_multi_validation_status=reason,
+            semantic_cache_multi_candidate_count=len(candidates),
+        )
+
         try:
-            if self._index_size() == 0:
+            with self._span(perf_trace, "semantic_cache_multi_index_check"):
+                index_size = self._index_size()
+            self._set_trace_metadata(
+                perf_trace,
+                semantic_cache_multi_index_size=index_size,
+            )
+            if index_size == 0:
                 return None, candidates, "partial_or_miss"
 
             hits: list[SemanticCacheLookupResult] = []
             resolved_candidates: list[SemanticCacheCandidate] = []
-            for candidate in candidates:
+            for candidate_index, candidate in enumerate(candidates, start=1):
                 try:
-                    candidate = await self._candidate_with_embedding(
-                        candidate,
-                        perf_trace=perf_trace,
-                        span_name="semantic_cache_multi_embed_one",
-                    )
-                    hit = await self._search_index(
-                        candidate,
-                        perf_trace=perf_trace,
-                        trace_prefix="semantic_cache_multi",
-                    )
+                    with self._span(
+                        perf_trace,
+                        "semantic_cache_multi_candidate_total",
+                        candidate_index=candidate_index,
+                        query_chars=len(candidate.normalized_query or ""),
+                    ):
+                        candidate = await self._candidate_with_embedding(
+                            candidate,
+                            perf_trace=perf_trace,
+                            span_name="semantic_cache_multi_embed_one",
+                        )
+                        hit = await self._search_index(
+                            candidate,
+                            perf_trace=perf_trace,
+                            trace_prefix="semantic_cache_multi",
+                        )
                 except Exception:
                     logger.exception("Failed to search multi semantic cache")
+                    self._set_trace_metadata(
+                        perf_trace,
+                        semantic_cache_multi_checked_count=len(resolved_candidates),
+                        semantic_cache_multi_error_index=candidate_index,
+                    )
                     return None, candidates, "lookup_failed"
 
                 if hit is None:
+                    self._set_trace_metadata(
+                        perf_trace,
+                        semantic_cache_multi_checked_count=len(resolved_candidates) + 1,
+                        semantic_cache_multi_miss_index=candidate_index,
+                    )
                     return None, resolved_candidates or candidates, "partial_or_miss"
 
                 hits.append(hit)
                 resolved_candidates.append(hit.candidate or candidate)
 
-            cache_ids = [hit.cache_id for hit in hits]
-            if mark_hits:
-                await self.mark_cache_hits(cache_ids, perf_trace=perf_trace)
+            with self._span(perf_trace, "semantic_cache_multi_collect_results", hit_count=len(hits)):
+                cache_ids = [hit.cache_id for hit in hits]
+                kb_item_ids: set[str] = set()
+                for hit in hits:
+                    for kb_item_id in hit.kb_item_ids or []:
+                        kb_item_ids.add(str(kb_item_id))
 
-            kb_item_ids: set[str] = set()
-            for hit in hits:
-                for kb_item_id in hit.kb_item_ids or []:
-                    kb_item_ids.add(str(kb_item_id))
+            if mark_hits:
+                with self._span(perf_trace, "semantic_cache_multi_mark_hits", hit_count=len(cache_ids)):
+                    await self.mark_cache_hits(cache_ids, perf_trace=perf_trace)
+
+            self._set_trace_metadata(
+                perf_trace,
+                semantic_cache_multi_checked_count=len(resolved_candidates),
+            )
 
             return MultiSemanticCacheLookupResult(
                 hits=hits,

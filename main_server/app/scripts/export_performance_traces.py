@@ -30,6 +30,12 @@ BASE_METADATA_COLUMNS = [
     "local_combiner_status",
     "kb_item_count",
     "kb_context_count",
+    "semantic_cache_multi_validation_status",
+    "semantic_cache_multi_candidate_count",
+    "semantic_cache_multi_index_size",
+    "semantic_cache_multi_checked_count",
+    "semantic_cache_multi_miss_index",
+    "semantic_cache_multi_error_index",
 ]
 FOCUSED_COLUMNS = [
     "timestamp",
@@ -69,9 +75,14 @@ FOCUSED_COLUMNS = [
     "semantic_cache_single_embed_ms",
     "semantic_cache_single_search_ms",
     "semantic_cache_lookup_multi_ms",
+    "semantic_cache_multi_validate_ms",
+    "semantic_cache_multi_index_check_ms",
+    "semantic_cache_multi_candidate_total_ms",
     "semantic_cache_multi_embed_ms",
     "semantic_cache_multi_embed_one_ms",
     "semantic_cache_multi_search_ms",
+    "semantic_cache_multi_collect_results_ms",
+    "semantic_cache_multi_mark_hits_ms",
     "semantic_cache_mark_multi_hits_ms",
     "kb_search_ms",
     "chat_history_get_full_ms",
@@ -99,6 +110,12 @@ FOCUSED_COLUMNS = [
     "semantic_cache_hit",
     "semantic_cache_mode",
     "local_combiner_status",
+    "semantic_cache_multi_validation_status",
+    "semantic_cache_multi_candidate_count",
+    "semantic_cache_multi_index_size",
+    "semantic_cache_multi_checked_count",
+    "semantic_cache_multi_miss_index",
+    "semantic_cache_multi_error_index",
 ]
 
 
