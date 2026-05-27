@@ -477,17 +477,18 @@ async def handle_process_query_submit(msg, ws, session, transcription: str = Non
         source="unknown",
     )
     perf_trace.set_query(transcription)
-    if session.isPreviousRespSpoken:
-        with perf_trace.span("chat_history_commit_previous_temp"):
-            await chat_history.add_to_history_from_temp(session)
+    with perf_trace.span("query_submit_prepare"):
+        if session.isPreviousRespSpoken:
+            with perf_trace.span("chat_history_commit_previous_temp"):
+                await chat_history.add_to_history_from_temp(session)
 
-    session.isPreviousRespSpoken = False
-    with perf_trace.span("chat_history_clear_temp"):
-        await chat_history.clear_temp_history(session.patientId)
-    with perf_trace.span("session_update_previous_response"):
-        await session_manager.update_fields(session.patientId, {
-            "isPreviousRespSpoken": session.isPreviousRespSpoken,
-        })
+        session.isPreviousRespSpoken = False
+        with perf_trace.span("chat_history_clear_temp"):
+            await chat_history.clear_temp_history(session.patientId)
+        with perf_trace.span("session_update_previous_response"):
+            await session_manager.update_fields(session.patientId, {
+                "isPreviousRespSpoken": session.isPreviousRespSpoken,
+            })
 
     # transcription = transcription or msg.data.transcription
     submitted_at_ms = perf_trace.elapsed_ms() if perf_trace.enabled else None
@@ -545,6 +546,34 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
     logger.debug("Start handling query")
 
     kb_item_ids: list[str] = []
+    direct_routing_started_ms: Optional[float] = None
+    direct_routing_recorded = False
+    semantic_cache_pipeline_started_ms: Optional[float] = None
+    semantic_cache_pipeline_recorded = False
+
+    def record_direct_routing_pipeline() -> None:
+        nonlocal direct_routing_recorded
+        if not trace.enabled or direct_routing_started_ms is None or direct_routing_recorded:
+            return
+        trace.record_duration_ms(
+            "direct_routing_pipeline",
+            max(0.0, trace.elapsed_ms() - direct_routing_started_ms),
+        )
+        direct_routing_recorded = True
+
+    def record_semantic_cache_pipeline() -> None:
+        nonlocal semantic_cache_pipeline_recorded
+        if (
+            not trace.enabled
+            or semantic_cache_pipeline_started_ms is None
+            or semantic_cache_pipeline_recorded
+        ):
+            return
+        trace.record_duration_ms(
+            "semantic_cache_pipeline",
+            max(0.0, trace.elapsed_ms() - semantic_cache_pipeline_started_ms),
+        )
+        semantic_cache_pipeline_recorded = True
 
     ### Command set #####
     async def finalize_turn(
@@ -560,6 +589,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
             small_talk_cache_id: Optional[uuid.UUID] = None,
             small_talk_cache_score: Optional[float] = None,
             route: Optional[str] = None):
+        record_direct_routing_pipeline()
         trace.set_route(route or trace.route or "direct_return")
         trace.set_metadata(
             turn_status=status,
@@ -703,23 +733,24 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
         return
     
 
-    ## DB update 1
-    with trace.span("db_start_turn"):
-        turn_id = await logger_db.start_turn(
-            session_id=uuid.UUID(session.sessionId),
-            request_id=msg.requestId,
-            patient_id=session.patientId,
-            raw_query=transcription,
-            perf_trace=trace,
-            )
-    trace.set_metadata(turn_id=turn_id)
+    with trace.span("turn_setup_pipeline"):
+        ## DB update 1
+        with trace.span("db_start_turn"):
+            turn_id = await logger_db.start_turn(
+                session_id=uuid.UUID(session.sessionId),
+                request_id=msg.requestId,
+                patient_id=session.patientId,
+                raw_query=transcription,
+                perf_trace=trace,
+                )
+        trace.set_metadata(turn_id=turn_id)
 
-    ##trimming it because it is too long
-    transcription = " ".join(transcription.split()[-250:])
-    trace.set_query(transcription)
+        ##trimming it because it is too long
+        transcription = " ".join(transcription.split()[-250:])
+        trace.set_query(transcription)
 
-    with trace.span("small_talk_cache_lookup"):
-        small_talk_cache_result, small_talk_cache_status = await small_talk_cache.lookup(transcription)
+        with trace.span("small_talk_cache_lookup"):
+            small_talk_cache_result, small_talk_cache_status = await small_talk_cache.lookup(transcription)
     trace.set_metadata(
         small_talk_cache_lookup_status=small_talk_cache_status,
         small_talk_cache_lookup_hit=small_talk_cache_result is not None,
@@ -752,41 +783,42 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
         )
         return
 
-    with trace.span("chat_history_get_history"):
-        history = await chat_history.get_history(session.patientId)
-    with trace.span("clean_classification"):
-        llmCleanResponse: OpenAICleanResponse = await llm.clean_transcription(
-            raw_text=transcription,
-            chat_history=history,
-            perf_trace=trace,
+    with trace.span("classification_pipeline"):
+        with trace.span("chat_history_get_history"):
+            history = await chat_history.get_history(session.patientId)
+        with trace.span("clean_classification"):
+            llmCleanResponse: OpenAICleanResponse = await llm.clean_transcription(
+                raw_text=transcription,
+                chat_history=history,
+                perf_trace=trace,
+            )
+
+        ### History update 1: user query
+        with trace.span("chat_history_add_user_temp"):
+            await chat_history.add_user_message_temp(session, transcription, turn_id=turn_id)
+        logger.info(llmCleanResponse)
+
+        ## DB update 2
+        with trace.span("db_save_cleaning_classification"):
+            norm_pairs = await logger_db.save_cleaning_and_classification(
+                turn_id = turn_id,
+                cleaned_list = llmCleanResponse.clean_text,
+                normalized_list = llmCleanResponse.normalized_text,
+                is_small_talk = llmCleanResponse.is_small_talk,
+                calming_response = llmCleanResponse.calming_response,
+                small_talk_response = llmCleanResponse.small_talk_response,
+                classification = llmCleanResponse.classification,
+                needs_web_search = llmCleanResponse.needs_web_search,
+                perf_trace=trace,
+            )
+        trace.set_metadata(
+            clean_items=len(llmCleanResponse.clean_text or []),
+            classification_items=len(llmCleanResponse.classification or []),
+            needs_web_search=llmCleanResponse.needs_web_search,
+            is_small_talk=llmCleanResponse.is_small_talk,
         )
-    
-    ### History update 1: user query
-    with trace.span("chat_history_add_user_temp"):
-        await chat_history.add_user_message_temp(session, transcription, turn_id=turn_id)
-    logger.info(llmCleanResponse)
 
-    ## DB update 2
-    with trace.span("db_save_cleaning_classification"):
-        norm_pairs = await logger_db.save_cleaning_and_classification(
-            turn_id = turn_id,
-            cleaned_list = llmCleanResponse.clean_text,
-            normalized_list = llmCleanResponse.normalized_text,
-            is_small_talk = llmCleanResponse.is_small_talk,
-            calming_response = llmCleanResponse.calming_response,
-            small_talk_response = llmCleanResponse.small_talk_response,
-            classification = llmCleanResponse.classification,
-            needs_web_search = llmCleanResponse.needs_web_search,
-            perf_trace=trace,
-        )
-    trace.set_metadata(
-        clean_items=len(llmCleanResponse.clean_text or []),
-        classification_items=len(llmCleanResponse.classification or []),
-        needs_web_search=llmCleanResponse.needs_web_search,
-        is_small_talk=llmCleanResponse.is_small_talk,
-    )
-
-
+    direct_routing_started_ms = trace.elapsed_ms() if trace.enabled else None
     with trace.span("direct_return_checks"):
         mainClassification = get_priority_intent(llmCleanResponse.classification, session=session)
 
@@ -949,6 +981,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
             "lastTurnId": session.lastTurnId,
         })
 
+        record_direct_routing_pipeline()
         trace.set_route("connectivity_wait")
         trace.set_status("waiting_connectivity")
         return
@@ -999,6 +1032,8 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
         await finalize_turn(llmCleanResponse.small_talk_response, route="small_talk_openai")
         return
 
+    record_direct_routing_pipeline()
+    semantic_cache_pipeline_started_ms = trace.elapsed_ms() if trace.enabled else None
     multi_cache_result = None
     can_multi_lookup, multi_cache_status = semantic_cache.can_lookup_many(llmCleanResponse)
     if can_multi_lookup:
@@ -1053,6 +1088,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
 
             kb_item_ids = multi_cache_result.kb_item_ids
             await chat_history.add_assistant_message_temp(session, combined_response, turn_id=turn_id)
+            record_semantic_cache_pipeline()
             await finalize_turn(
                 combined_response,
                 semantic_cache_hit=True,
@@ -1085,6 +1121,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
 
         await chat_history.add_assistant_message_temp(session, cache_result.response_text, turn_id=turn_id)
         kb_item_ids = cache_result.kb_item_ids or []
+        record_semantic_cache_pipeline()
         await finalize_turn(
             cache_result.response_text,
             semantic_cache_hit=True,
@@ -1097,6 +1134,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
         return
 
     ### Anythig not under priority list or small talk
+    record_semantic_cache_pipeline()
     with trace.span("handle_general_intent"):
         await handleGeneralIntent(
             requestId= msg.requestId,
