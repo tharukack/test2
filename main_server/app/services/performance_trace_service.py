@@ -43,6 +43,12 @@ class NoopPerformanceTrace:
     def record_duration_ms(self, name: str, duration_ms: float, **metadata: Any) -> None:
         return None
 
+    def record_first_response(self, response_type: str) -> None:
+        return None
+
+    def record_final_response(self, response_type: str) -> None:
+        return None
+
     async def write_once(self) -> None:
         return None
 
@@ -134,6 +140,21 @@ class PerformanceTrace:
             "duration_ms": round(duration_ms, 2),
             "metadata": clean_metadata,
         })
+
+    def record_first_response(self, response_type: str) -> None:
+        if "first_response_ms" in self.metadata:
+            return
+
+        duration_ms = round(self.elapsed_ms(), 2)
+        self.metadata["first_response_ms"] = duration_ms
+        self.metadata["first_response_type"] = response_type
+        self.record_duration_ms("first_response", duration_ms, response_type=response_type)
+
+    def record_final_response(self, response_type: str) -> None:
+        duration_ms = round(self.elapsed_ms(), 2)
+        self.metadata["final_response_ms"] = duration_ms
+        self.metadata["final_response_type"] = response_type
+        self.record_duration_ms("final_response", duration_ms, response_type=response_type)
 
     async def write_once(self) -> None:
         if self._written:

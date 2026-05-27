@@ -71,6 +71,14 @@ def _extract_bearer_token(authorization_header: str | None) -> str | None:
     return credentials.strip()
 
 
+async def _send_json_response(ws: WebSocket, payload: dict, perf_trace, response_type: str, *, final: bool = False):
+    if perf_trace is not None and getattr(perf_trace, "enabled", False):
+        perf_trace.record_first_response(response_type)
+        if final:
+            perf_trace.record_final_response(response_type)
+    await ws.send_json(payload)
+
+
 @router.websocket("/ws")
 async def websocket_endpoint(ws: WebSocket):
     pending_audio_meta = None
@@ -415,7 +423,13 @@ async def await_final_and_process(ws: WebSocket, session: BugsySession, msg: WSM
                 )
             )
 
-            await ws.send_json(response_msg.model_dump())
+            await _send_json_response(
+                ws,
+                response_msg.model_dump(),
+                perf_trace,
+                "agreement",
+                final=True,
+            )
             perf_trace.set_route("agreement")
             return
 
@@ -427,7 +441,13 @@ async def await_final_and_process(ws: WebSocket, session: BugsySession, msg: WSM
                 requestId=msg.requestId,
             )
 
-            await ws.send_json(response_msg.model_dump())
+            await _send_json_response(
+                ws,
+                response_msg.model_dump(),
+                perf_trace,
+                "false_speech",
+                final=True,
+            )
             perf_trace.set_route("false_speech")
             return
 
@@ -621,7 +641,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
             )
         )
 
-        await ws.send_json(response_msg.model_dump())
+        await _send_json_response(ws, response_msg.model_dump(), trace, "manual_recording", final=True)
 
         ### History update 2:
         # await chat_history.add_assistant_message_temp(session, f"I started manual recording for you.", turn_id=turn_id)
@@ -634,7 +654,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
             requestId=msg.requestId,
         )
 
-        await ws.send_json(response_msg.model_dump())
+        await _send_json_response(ws, response_msg.model_dump(), trace, "sticker_order", final=True)
 
         ### History update 2:
         # await chat_history.add_assistant_message_temp(session, f"I started sticker order flow!", turn_id=turn_id)
@@ -647,7 +667,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
             requestId=msg.requestId,
         )
 
-        await ws.send_json(response_msg.model_dump())
+        await _send_json_response(ws, response_msg.model_dump(), trace, "show_heart", final=True)
         await finalize_turn("Going to show heart trace on screen.")
         return
 
@@ -672,7 +692,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
             )
         )
 
-        await ws.send_json(response_msg.model_dump())
+        await _send_json_response(ws, response_msg.model_dump(), trace, "reconnect_reminder", final=True)
         await chat_history.add_assistant_message_temp(session, response_text, turn_id=turn_id)
         await finalize_turn(response_text)
         return
@@ -696,7 +716,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
             )
         )
 
-        await ws.send_json(response_msg.model_dump())
+        await _send_json_response(ws, response_msg.model_dump(), trace, "open_dialer", final=True)
         await finalize_turn("Going to open dialer on screen.")
         return
     
@@ -709,7 +729,13 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
             )
         )
 
-        await ws.send_json(response_msg.model_dump())
+        await _send_json_response(
+            ws,
+            response_msg.model_dump(),
+            trace,
+            "connect_human",
+            final=finalize,
+        )
         if(finalize):
             await finalize_turn("Asked for human assistance")
         return
@@ -719,7 +745,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
             type= MessageType.PROCESS_END_TALK,
             requestId=msg.requestId,
         )
-        await ws.send_json(response_msg.model_dump())
+        await _send_json_response(ws, response_msg.model_dump(), trace, "end_talk", final=True)
 
         ### History update 2:
         await chat_history.add_assistant_message_temp(session, f"I stopped talking.", turn_id=turn_id)
@@ -760,14 +786,21 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
                 isFinal=False
             )
         )
-        await ws.send_json(response_msg.model_dump())
-        await ws.send_json(WSResponseStreamFinal(requestId=msg.requestId).model_dump())
-
-        await chat_history.add_assistant_message_temp(
-            session,
-            small_talk_cache_result.response_text,
-            turn_id=turn_id,
+        await _send_json_response(ws, response_msg.model_dump(), trace, "small_talk_cache_chunk")
+        await _send_json_response(
+            ws,
+            WSResponseStreamFinal(requestId=msg.requestId).model_dump(),
+            trace,
+            "small_talk_cache_final",
+            final=True,
         )
+
+        with trace.span("chat_history_add_assistant_temp"):
+            await chat_history.add_assistant_message_temp(
+                session,
+                small_talk_cache_result.response_text,
+                turn_id=turn_id,
+            )
         await finalize_turn(
             small_talk_cache_result.response_text,
             small_talk_cache_hit=True,
@@ -829,11 +862,18 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
                             isFinal=False
                         )
                     )
-                    await ws.send_json(response_msg.model_dump())
-                    await ws.send_json(WSResponseStreamFinal(requestId= msg.requestId).model_dump())
+                    await _send_json_response(ws, response_msg.model_dump(), trace, "symptom_calming_chunk")
+                    await _send_json_response(
+                        ws,
+                        WSResponseStreamFinal(requestId=msg.requestId).model_dump(),
+                        trace,
+                        "symptom_calming_final",
+                        final=True,
+                    )
 
                     ### History update 2:
-                    await chat_history.add_assistant_message_temp(session, llmCleanResponse.calming_response, turn_id=turn_id)
+                    with trace.span("chat_history_add_assistant_temp"):
+                        await chat_history.add_assistant_message_temp(session, llmCleanResponse.calming_response, turn_id=turn_id)
                     await session_manager.update_fields(session.patientId, {
                         "symptomList": session.symptomList,
                     })
@@ -871,11 +911,18 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
                                         isFinal=False
                                     )
                                 )
-                                await ws.send_json(response_msg.model_dump())
-                                await ws.send_json(WSResponseStreamFinal(requestId= msg.requestId).model_dump())
+                                await _send_json_response(ws, response_msg.model_dump(), trace, "repeat_talk_chunk")
+                                await _send_json_response(
+                                    ws,
+                                    WSResponseStreamFinal(requestId=msg.requestId).model_dump(),
+                                    trace,
+                                    "repeat_talk_final",
+                                    final=True,
+                                )
 
                                 ### History update 2:
-                                await chat_history.add_assistant_message_temp(session, lastMessage, turn_id=turn_id)
+                                with trace.span("chat_history_add_assistant_temp"):
+                                    await chat_history.add_assistant_message_temp(session, lastMessage, turn_id=turn_id)
                                 await finalize_turn(lastMessage)
                                 return
 
@@ -921,11 +968,18 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
                                     isFinal=False
                                 )
                             )
-                        await ws.send_json(response_msg.model_dump())
-                        await ws.send_json(WSResponseStreamFinal(requestId= msg.requestId).model_dump())
+                        await _send_json_response(ws, response_msg.model_dump(), trace, "bugsy_control_question_chunk")
+                        await _send_json_response(
+                            ws,
+                            WSResponseStreamFinal(requestId=msg.requestId).model_dump(),
+                            trace,
+                            "bugsy_control_question_final",
+                            final=True,
+                        )
 
                         ### History update 2:
-                        await chat_history.add_assistant_message_temp(session, questionCommandResp, turn_id=turn_id)
+                        with trace.span("chat_history_add_assistant_temp"):
+                            await chat_history.add_assistant_message_temp(session, questionCommandResp, turn_id=turn_id)
                         await finalize_turn(questionCommandResp)
                         return
                 elif(mainClassification.category == QuestionIntent.ASKING_HUMAN_Q):
@@ -941,10 +995,17 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
                             isFinal=False
                         )
                     )
-                    await ws.send_json(response_msg.model_dump())
-                    await ws.send_json(WSResponseStreamFinal(requestId=msg.requestId).model_dump())
+                    await _send_json_response(ws, response_msg.model_dump(), trace, "reconnect_question_chunk")
+                    await _send_json_response(
+                        ws,
+                        WSResponseStreamFinal(requestId=msg.requestId).model_dump(),
+                        trace,
+                        "reconnect_question_final",
+                        final=True,
+                    )
 
-                    await chat_history.add_assistant_message_temp(session, reconnectReminderResp, turn_id=turn_id)
+                    with trace.span("chat_history_add_assistant_temp"):
+                        await chat_history.add_assistant_message_temp(session, reconnectReminderResp, turn_id=turn_id)
                     await finalize_turn(reconnectReminderResp)
                     return
 
@@ -959,7 +1020,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
                 message= ""
             )
         )
-        await ws.send_json(response_msg.model_dump())
+        await _send_json_response(ws, response_msg.model_dump(), trace, "connectivity_filler")
 
         #Only set in this path because we are expecting another message from device
         session.lastRequestId = msg.requestId
@@ -990,11 +1051,18 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
                 isFinal=False
             )
         )
-        await ws.send_json(response_msg.model_dump())
-        await ws.send_json(WSResponseStreamFinal(requestId= msg.requestId).model_dump())
+        await _send_json_response(ws, response_msg.model_dump(), trace, "cancel_command_chunk")
+        await _send_json_response(
+            ws,
+            WSResponseStreamFinal(requestId=msg.requestId).model_dump(),
+            trace,
+            "cancel_command_final",
+            final=True,
+        )
 
         ### History update 2:
-        await chat_history.add_assistant_message_temp(session, resp, turn_id=turn_id)
+        with trace.span("chat_history_add_assistant_temp"):
+            await chat_history.add_assistant_message_temp(session, resp, turn_id=turn_id)
         await finalize_turn(resp)
         return
                         
@@ -1015,11 +1083,18 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
                 isFinal=False
             )
         )
-        await ws.send_json(response_msg.model_dump())
-        await ws.send_json(WSResponseStreamFinal(requestId= msg.requestId).model_dump())
+        await _send_json_response(ws, response_msg.model_dump(), trace, "small_talk_openai_chunk")
+        await _send_json_response(
+            ws,
+            WSResponseStreamFinal(requestId=msg.requestId).model_dump(),
+            trace,
+            "small_talk_openai_final",
+            final=True,
+        )
 
         ### History update 2:
-        await chat_history.add_assistant_message_temp(session, llmCleanResponse.small_talk_response, turn_id=turn_id)
+        with trace.span("chat_history_add_assistant_temp"):
+            await chat_history.add_assistant_message_temp(session, llmCleanResponse.small_talk_response, turn_id=turn_id)
         with trace.span("small_talk_cache_save"):
             await small_talk_cache.save_from_openai(transcription, llmCleanResponse)
         await finalize_turn(llmCleanResponse.small_talk_response, route="small_talk_openai")
@@ -1072,11 +1147,19 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
                     isFinal=False
                 )
             )
-            await ws.send_json(response_msg.model_dump())
-            await ws.send_json(WSResponseStreamFinal(requestId=msg.requestId).model_dump())
+            with trace.span("semantic_cache_multi_response_send"):
+                await _send_json_response(ws, response_msg.model_dump(), trace, "semantic_cache_multi_chunk")
+                await _send_json_response(
+                    ws,
+                    WSResponseStreamFinal(requestId=msg.requestId).model_dump(),
+                    trace,
+                    "semantic_cache_multi_final",
+                    final=True,
+                )
 
             kb_item_ids = multi_cache_result.kb_item_ids
-            await chat_history.add_assistant_message_temp(session, combined_response, turn_id=turn_id)
+            with trace.span("chat_history_add_assistant_temp"):
+                await chat_history.add_assistant_message_temp(session, combined_response, turn_id=turn_id)
             record_semantic_cache_pipeline()
             await finalize_turn(
                 combined_response,
@@ -1105,10 +1188,18 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
                 isFinal=False
             )
         )
-        await ws.send_json(response_msg.model_dump())
-        await ws.send_json(WSResponseStreamFinal(requestId=msg.requestId).model_dump())
+        with trace.span("semantic_cache_single_response_send"):
+            await _send_json_response(ws, response_msg.model_dump(), trace, "semantic_cache_single_chunk")
+            await _send_json_response(
+                ws,
+                WSResponseStreamFinal(requestId=msg.requestId).model_dump(),
+                trace,
+                "semantic_cache_single_final",
+                final=True,
+            )
 
-        await chat_history.add_assistant_message_temp(session, cache_result.response_text, turn_id=turn_id)
+        with trace.span("chat_history_add_assistant_temp"):
+            await chat_history.add_assistant_message_temp(session, cache_result.response_text, turn_id=turn_id)
         kb_item_ids = cache_result.kb_item_ids or []
         record_semantic_cache_pipeline()
         await finalize_turn(
@@ -1209,7 +1300,7 @@ async def handleGeneralIntent(
                 message= webFiller
             )
         )
-        await ws.send_json(response_msg.model_dump())
+        await _send_json_response(ws, response_msg.model_dump(), trace, "web_filler")
 
         logger.error("STARTED WEB SEARCH")
         
@@ -1223,7 +1314,9 @@ async def handleGeneralIntent(
                         isFinal=False,
                     )
                 )
-                await ws.send_json(response_msg.model_dump())
+                await _send_json_response(ws, response_msg.model_dump(), trace, "openai_web_chunk")
+        if trace.enabled:
+            trace.record_final_response("openai_web_stream_complete")
     else:
         trace.set_route("general_llm")
         logger.info("📂 General NON-Web Search Path")
@@ -1247,11 +1340,16 @@ async def handleGeneralIntent(
                         isFinal=False
                     )
                 )
-                await ws.send_json(response_msg.model_dump())
+                await _send_json_response(ws, response_msg.model_dump(), trace, "openai_general_chunk")
 
 
-        await ws.send_json(WSResponseStreamFinal(
-            requestId= requestId).model_dump())
+        await _send_json_response(
+            ws,
+            WSResponseStreamFinal(requestId=requestId).model_dump(),
+            trace,
+            "openai_general_final",
+            final=True,
+        )
 
     ### History update 2:
     with trace.span("chat_history_add_assistant_temp"):

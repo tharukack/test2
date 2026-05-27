@@ -3,6 +3,7 @@ import asyncio
 import httpx
 import json
 import logging
+import time
 from dataclasses import dataclass
 from typing import Optional, Sequence
 from typing import AsyncGenerator
@@ -188,6 +189,14 @@ class LLMService:
             *chat_history
             ]
 
+        request_started_at = time.perf_counter()
+        first_token_recorded = False
+        first_token_span_name = (
+            f"{wait_span_name[:-5]}_first_token"
+            if wait_span_name.endswith("_wait")
+            else f"{wait_span_name}_first_token"
+        )
+
         await self._acquire(self._chat_semaphore, perf_trace, wait_span_name)
         try:
             stream = await self.client.chat.completions.create(
@@ -200,6 +209,16 @@ class LLMService:
             async for event in stream:
                 delta = event.choices[0].delta
                 if delta and delta.content:
+                    if (
+                        not first_token_recorded
+                        and perf_trace is not None
+                        and getattr(perf_trace, "enabled", False)
+                    ):
+                        perf_trace.record_duration_ms(
+                            first_token_span_name,
+                            (time.perf_counter() - request_started_at) * 1000,
+                        )
+                        first_token_recorded = True
                     yield delta.content
         finally:
             self._chat_semaphore.release()
@@ -268,6 +287,7 @@ class LLMService:
         messages = self._build_cached_answer_combiner_messages(raw_text, answers)
 
         try:
+            request_started_at = time.perf_counter()
             await self._acquire(self._chat_semaphore, perf_trace, "openai_cache_combiner_wait")
             try:
                 response = await self.client.chat.completions.create(
@@ -280,6 +300,11 @@ class LLMService:
                 self._chat_semaphore.release()
 
             text = response.choices[0].message.content
+            if perf_trace is not None and getattr(perf_trace, "enabled", False):
+                perf_trace.record_duration_ms(
+                    "openai_cache_combiner_first_response",
+                    (time.perf_counter() - request_started_at) * 1000,
+                )
         except Exception:
             logger.exception("OpenAI cache combiner request failed")
             return None, "request_failed"
