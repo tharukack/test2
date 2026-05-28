@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS semantic_response_cache (
   normalized_query       TEXT NOT NULL,
   normalized_query_hash  TEXT NOT NULL,
   final_response_text    TEXT NOT NULL,
+  combinable_answer      TEXT,
   embedding              vector(1024) NOT NULL,
   intent                 TEXT NOT NULL,
   category               TEXT NOT NULL,

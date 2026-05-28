@@ -139,7 +139,7 @@ def phase_clean_db_execute(row: Row) -> Optional[float]:
 
 def phase_semantic_lookup(row: Row) -> Optional[float]:
     route = row.get("route")
-    if route == "semantic_cache_multi_combined":
+    if route in {"semantic_cache_multi_combined", "semantic_cache_multi_deterministic_combined"}:
         return value(row, "semantic_cache_lookup_multi_ms")
     if route == "semantic_cache_single":
         return value(row, "semantic_cache_lookup_single_ms")
@@ -156,6 +156,8 @@ def phase_history_for_response(row: Row) -> Optional[float]:
 
 def phase_response_openai(row: Row) -> Optional[float]:
     route = row.get("route")
+    if route == "semantic_cache_multi_deterministic_combined":
+        return value(row, "semantic_cache_deterministic_combine_ms")
     if route == "semantic_cache_multi_combined":
         return (
             value(row, "openai_cache_combiner_openai_request_ms")
@@ -174,6 +176,8 @@ def phase_response_openai(row: Row) -> Optional[float]:
 
 def phase_response_openai_wait(row: Row) -> Optional[float]:
     route = row.get("route")
+    if route == "semantic_cache_multi_deterministic_combined":
+        return None
     if route == "semantic_cache_multi_combined":
         return value(row, "openai_cache_combiner_wait_ms")
     if route == "general_web_search":
@@ -183,6 +187,8 @@ def phase_response_openai_wait(row: Row) -> Optional[float]:
 
 def phase_response_first_token(row: Row) -> Optional[float]:
     route = row.get("route")
+    if route == "semantic_cache_multi_deterministic_combined":
+        return None
     if route == "semantic_cache_multi_combined":
         return value(row, "openai_cache_combiner_first_response_ms")
     if route == "general_web_search":
@@ -245,12 +251,14 @@ WAIT_METRICS: list[tuple[str, Callable[[Row], Optional[float]]]] = [
     ("db_clean_pool_wait", phase_clean_db_wait),
     ("db_finish_turn_pool_wait", phase_post_response_wait),
     ("semantic_cache_embed_wait", lambda row: value(row, "semantic_cache_embed_wait_ms")),
+    ("openai_combinable_answer_wait", lambda row: value(row, "openai_combinable_answer_wait_ms")),
 ]
 
 PROCESSING_METRICS: list[tuple[str, Callable[[Row], Optional[float]]]] = [
     ("openai_clean_request", phase_clean_openai),
     ("openai_response_request", phase_response_openai),
     ("openai_response_first_token", phase_response_first_token),
+    ("openai_combinable_answer_request", lambda row: value(row, "openai_combinable_answer_request_ms")),
     ("db_start_turn_execute", phase_turn_start_execute),
     ("db_clean_execute", phase_clean_db_execute),
     ("db_finish_turn_execute", phase_post_response_execute),
@@ -258,6 +266,8 @@ PROCESSING_METRICS: list[tuple[str, Callable[[Row], Optional[float]]]] = [
     ("redis_clean_event_enqueue", phase_clean_enqueue),
     ("redis_history_for_response", phase_history_for_response),
     ("semantic_cache_lookup", phase_semantic_lookup),
+    ("semantic_cache_deterministic_combine", lambda row: value(row, "semantic_cache_deterministic_combine_ms")),
+    ("semantic_cache_deterministic_dedupe", lambda row: value(row, "semantic_cache_deterministic_dedupe_ms")),
     ("kb_search", phase_kb_search),
     ("websocket_send", phase_websocket_send),
     ("post_response_save", phase_post_response_save),
@@ -411,7 +421,7 @@ def build_report(
         "- Redis and websocket metrics are operation timings; there is no separate app semaphore for them.",
         "- ASR is measured as server wait-for-final time. Worker-side ASR processing is outside this main-server trace.",
         "- `clean_openai_full` uses `openai_clean_request_ms` when available, otherwise it falls back to the older `clean_classification_ms` span.",
-        "- `response_openai_stream_or_combiner` uses route-aware OpenAI request spans when available.",
+        "- `response_openai_stream_or_combiner` uses route-aware OpenAI spans, or deterministic combine time for deterministic cache routes.",
         "- Some raw CSV spans are nested. This report uses route-aware phase columns to avoid the worst double-counting.",
         "",
     ]

@@ -14,6 +14,8 @@ from app.prompts.llm_prompts_open_ai import (
     CACHE_COMBINER_SYSTEM_PROMPT,
     CACHE_COMBINER_USER_PROMPT,
     CLEAN_PROMPT,
+    COMBINABLE_ANSWER_SYSTEM_PROMPT,
+    COMBINABLE_ANSWER_USER_PROMPT,
     RESPONSE_PROMPT,
     RESPONSE_PROMPT_WEB_RESULTS,
     RESPONSE_PROMPT_WEB_SEARCH,
@@ -33,6 +35,8 @@ chat_history_manager = ChatHistoryManager()
 OPENAI_CACHE_COMBINER_TEMPERATURE = 0.1
 OPENAI_CACHE_COMBINER_MAX_TOKENS = 160
 OPENAI_CACHE_COMBINER_MAX_RESPONSE_CHARS = 1600
+OPENAI_COMBINABLE_ANSWER_MAX_TOKENS = 120
+OPENAI_COMBINABLE_ANSWER_MAX_CHARS = 1200
 
 BUGSY_RESPONSE_FORMAT = {
     "type": "json_schema",
@@ -383,6 +387,57 @@ class LLMService:
                 ).strip(),
             },
         ]
+
+    async def generate_combinable_answer(
+        self,
+        response_text: str,
+        perf_trace=None,
+    ) -> tuple[Optional[str], str]:
+        response_text = (response_text or "").strip()
+        if not response_text:
+            return None, "empty_response_text"
+
+        messages = [
+            {
+                "role": "system",
+                "content": COMBINABLE_ANSWER_SYSTEM_PROMPT.strip(),
+            },
+            {
+                "role": "user",
+                "content": COMBINABLE_ANSWER_USER_PROMPT.format(
+                    response_text=response_text,
+                ).strip(),
+            },
+        ]
+
+        try:
+            await self._acquire(self._chat_semaphore, perf_trace, "openai_combinable_answer_wait")
+            try:
+                with self._span(perf_trace, "openai_combinable_answer_request"):
+                    response = await self.client.chat.completions.create(
+                        model=self.model,
+                        messages=messages,
+                        temperature=0.0,
+                        max_tokens=OPENAI_COMBINABLE_ANSWER_MAX_TOKENS,
+                    )
+            finally:
+                self._chat_semaphore.release()
+        except Exception:
+            logger.exception("OpenAI combinable answer generation failed")
+            return None, "request_failed"
+
+        text = response.choices[0].message.content
+        if not isinstance(text, str):
+            return None, "invalid_response"
+
+        normalized = text.strip().strip('"').strip("'").strip()
+        if not normalized:
+            return None, "empty_response"
+
+        if len(normalized) > OPENAI_COMBINABLE_ANSWER_MAX_CHARS:
+            return None, "overlong_response"
+
+        return normalized, "generated"
 
 
     async def web_search_response(

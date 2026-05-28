@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import random
 import sys
 import threading
 import uuid
@@ -17,6 +18,7 @@ import numpy as np
 from app.core.config import Config
 from app.db.pool import get_pool
 from app.types.output_llm_type import ClassificationItem, OpenAICleanResponse
+from app.utils.text_templates import DETERMINISTIC_HELPER_PHRASES
 
 try:
     import faiss
@@ -26,6 +28,8 @@ except ModuleNotFoundError:
 
 logger = logging.getLogger(__name__)
 config = Config()
+DETERMINISTIC_COMBINER_MODEL = "deterministic-v1"
+DETERMINISTIC_SIMILARITY_THRESHOLD = 0.94
 
 
 @dataclass(frozen=True)
@@ -39,6 +43,7 @@ class SemanticCacheCandidate:
 class SemanticCacheLookupResult:
     cache_id: uuid.UUID
     response_text: str
+    combinable_answer: Optional[str]
     score: float
     kb_item_ids: Optional[list[str]]
     candidate: Optional[SemanticCacheCandidate] = None
@@ -57,6 +62,7 @@ class SemanticCacheIndexEntry:
     cache_id: uuid.UUID
     normalized_query: str
     response_text: str
+    combinable_answer: Optional[str]
     embedding: list[float]
     intent: str
     category: str
@@ -274,6 +280,7 @@ class SemanticResponseCacheService:
                             cache_id,
                             normalized_query,
                             final_response_text,
+                            combinable_answer,
                             embedding::text AS embedding_text,
                             intent,
                             category,
@@ -306,6 +313,7 @@ class SemanticResponseCacheService:
                     cache_id=row["cache_id"],
                     normalized_query=row["normalized_query"],
                     response_text=row["final_response_text"],
+                    combinable_answer=row["combinable_answer"],
                     embedding=embedding,
                     intent=row["intent"] or "",
                     category=row["category"] or "",
@@ -385,6 +393,7 @@ class SemanticResponseCacheService:
                 return SemanticCacheLookupResult(
                     cache_id=entry.cache_id,
                     response_text=entry.response_text,
+                    combinable_answer=entry.combinable_answer,
                     score=score,
                     kb_item_ids=entry.kb_item_ids,
                     candidate=candidate,
@@ -397,6 +406,7 @@ class SemanticResponseCacheService:
         cache_id: uuid.UUID,
         candidate: SemanticCacheCandidate,
         response_text: str,
+        combinable_answer: Optional[str],
         kb_item_ids: Optional[list[str]],
         expires_at: datetime,
         perf_trace=None,
@@ -413,6 +423,7 @@ class SemanticResponseCacheService:
             cache_id=cache_id,
             normalized_query=candidate.normalized_query,
             response_text=response_text,
+            combinable_answer=(combinable_answer or "").strip() or None,
             embedding=candidate.embedding,
             intent=item.intent or "",
             category=item.category or "",
@@ -805,10 +816,84 @@ class SemanticResponseCacheService:
             logger.exception("Multi semantic cache lookup failed")
             return None, candidates, "lookup_failed"
 
+    def _cosine_similarity(self, left: list[float], right: list[float]) -> float:
+        if not left or not right:
+            return 0.0
+
+        left_vector = np.asarray(left, dtype="float32")
+        right_vector = np.asarray(right, dtype="float32")
+        left_norm = float(np.linalg.norm(left_vector))
+        right_norm = float(np.linalg.norm(right_vector))
+        if left_norm == 0.0 or right_norm == 0.0:
+            return 0.0
+
+        return float(np.dot(left_vector, right_vector) / (left_norm * right_norm))
+
+    def _clean_combinable_answer(self, text: str) -> str:
+        cleaned = " ".join((text or "").strip().split())
+        return cleaned.rstrip()
+
+    def _append_helper_phrase(self, body: str) -> str:
+        helper = random.choice(DETERMINISTIC_HELPER_PHRASES)
+        body = body.strip()
+        if not body:
+            return helper
+
+        if body[-1] not in ".!?":
+            body = f"{body}."
+
+        return f"{body} {helper}"
+
+    def combine_many_deterministically(
+        self,
+        result: MultiSemanticCacheLookupResult,
+        perf_trace=None,
+    ) -> tuple[Optional[str], str, int, int]:
+        if result is None or len(result.hits) < 2:
+            return None, "not_multi", 0, 0
+
+        with self._span(perf_trace, "semantic_cache_deterministic_combine", hit_count=len(result.hits)):
+            if any(not (hit.combinable_answer or "").strip() for hit in result.hits):
+                return None, "missing_combinable_answer", 0, 0
+
+            selected: list[SemanticCacheLookupResult] = []
+            skipped_similar_count = 0
+
+            with self._span(perf_trace, "semantic_cache_deterministic_dedupe", threshold=DETERMINISTIC_SIMILARITY_THRESHOLD):
+                for hit in result.hits:
+                    embedding = hit.candidate.embedding if hit.candidate is not None else []
+                    is_similar = any(
+                        self._cosine_similarity(
+                            embedding,
+                            selected_hit.candidate.embedding if selected_hit.candidate is not None else [],
+                        ) >= DETERMINISTIC_SIMILARITY_THRESHOLD
+                        for selected_hit in selected
+                    )
+                    if is_similar:
+                        skipped_similar_count += 1
+                        continue
+
+                    selected.append(hit)
+
+            if len(selected) < 2:
+                return None, "not_enough_distinct_answers", len(selected), skipped_similar_count
+
+            bodies = [
+                self._clean_combinable_answer(hit.combinable_answer or "")
+                for hit in selected
+            ]
+            bodies = [body for body in bodies if body]
+            if len(bodies) < 2:
+                return None, "not_enough_answer_bodies", len(bodies), skipped_similar_count
+
+            combined = self._append_helper_phrase(" ".join(bodies))
+            return combined, "combined", len(bodies), skipped_similar_count
+
     async def save(
         self,
         candidate: Optional[SemanticCacheCandidate],
         response_text: str,
+        combinable_answer: Optional[str] = None,
         kb_item_ids: Optional[list[str]] = None,
         perf_trace=None,
     ) -> Optional[uuid.UUID]:
@@ -845,6 +930,7 @@ class SemanticResponseCacheService:
                             normalized_query,
                             normalized_query_hash,
                             final_response_text,
+                            combinable_answer,
                             embedding,
                             intent,
                             category,
@@ -859,7 +945,7 @@ class SemanticResponseCacheService:
                             updated_at
                         )
                         VALUES (
-                            $1,$2,$3,$4,$5::vector,$6,$7,$8,$9::jsonb,$10,$11,$12,$13,TRUE,$14,NOW()
+                            $1,$2,$3,$4,$5,$6::vector,$7,$8,$9,$10::jsonb,$11,$12,$13,$14,TRUE,$15,NOW()
                         )
                         ON CONFLICT (
                             normalized_query_hash,
@@ -874,6 +960,10 @@ class SemanticResponseCacheService:
                         DO UPDATE SET
                             normalized_query = EXCLUDED.normalized_query,
                             final_response_text = EXCLUDED.final_response_text,
+                            combinable_answer = COALESCE(
+                                EXCLUDED.combinable_answer,
+                                semantic_response_cache.combinable_answer
+                            ),
                             embedding = EXCLUDED.embedding,
                             kb_item_ids = EXCLUDED.kb_item_ids,
                             active = TRUE,
@@ -885,6 +975,7 @@ class SemanticResponseCacheService:
                     candidate.normalized_query,
                     query_hash,
                     response_text,
+                    (combinable_answer or "").strip() or None,
                     vector,
                     item.intent,
                     item.category,
@@ -903,6 +994,7 @@ class SemanticResponseCacheService:
                         saved_id,
                         candidate,
                         response_text,
+                        combinable_answer,
                         kb_item_ids,
                         expires_at,
                         perf_trace=perf_trace,

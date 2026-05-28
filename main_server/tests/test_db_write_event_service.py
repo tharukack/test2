@@ -2,6 +2,7 @@ import sys
 import types
 import unittest
 import uuid
+import json
 from pathlib import Path
 
 
@@ -19,9 +20,12 @@ except ModuleNotFoundError:
 
 from app.services.db_write_event_service import (  # noqa: E402
     DB_WRITE_STREAM_KEY,
+    EVENT_SEMANTIC_CACHE_SAVE,
     EVENT_TURN_CLEANED,
     DbWriteEventPublisher,
 )
+from app.services.semantic_response_cache_service import SemanticCacheCandidate  # noqa: E402
+from app.types.output_llm_type import ClassificationItem  # noqa: E402
 
 
 class _FakeRedis:
@@ -95,6 +99,36 @@ class DbWriteEventPublisherTests(unittest.IsolatedAsyncioTestCase):
             logger_db.saved_cleaning[0]["normalized_list"],
             ["can i wear heartbug swimming?"],
         )
+
+    async def test_save_semantic_cache_enqueues_combinable_answer(self):
+        logger_db = _FakeLoggerDb()
+        redis = _FakeRedis()
+        publisher = DbWriteEventPublisher(logger_db)
+        publisher.set_client(redis)
+        candidate = SemanticCacheCandidate(
+            normalized_query="can i shower with heartbug?",
+            classification=ClassificationItem(
+                intent="QUESTION_INTENT",
+                category="COMPANY_KB_Q",
+                subcategory="GENERAL",
+                confidence=0.95,
+            ),
+            embedding=[1.0] + [0.0] * 1023,
+        )
+
+        await publisher.save_semantic_cache(
+            candidate=candidate,
+            response_text="Good question! You can shower with HeartBug.",
+            combinable_answer="You can shower with HeartBug.",
+            kb_item_ids=["kb-1"],
+        )
+
+        self.assertEqual(len(redis.xadd_calls), 1)
+        stream, fields = redis.xadd_calls[0]
+        self.assertEqual(stream, DB_WRITE_STREAM_KEY)
+        self.assertEqual(fields["event_type"], EVENT_SEMANTIC_CACHE_SAVE)
+        payload = json.loads(fields["payload"])["payload"]
+        self.assertEqual(payload["combinable_answer"], "You can shower with HeartBug.")
 
 
 if __name__ == "__main__":

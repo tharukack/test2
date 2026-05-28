@@ -63,3 +63,26 @@ WEB_SEARCH_FILLER_LONG = [
     "Hold on, I’m looking that up and I’ll tell you soon.",
     "Just a sec, I’m on it and I’ll come right back with the details."
 ]
+
+DETERMINISTIC_HELPER_PHRASES = [
+    "Let me know if you have any other questions.",
+    "I'm here if you need anything else.",
+    "Happy to help if anything else comes up.",
+    "I'm here if you want to check anything else.",
+    "Let me know if you want me to explain anything else.",
+    "I can help if another question comes up.",
+    "I'm here if you need a hand with anything else.",
+    "Let me know if anything else is unclear.",
+    "I'm happy to help with any other HeartBug questions.",
+    "Just let me know if you need anything else.",
+    "I'm here if you want help with another question.",
+    "Let me know if you would like me to go over anything else.",
+    "I can help with anything else about HeartBug.",
+    "I'm here if you need more help.",
+    "Let me know if there's anything else you'd like to ask.",
+    "I'm happy to explain anything else if needed.",
+    "Let me know if another HeartBug question comes up.",
+    "I'm here if you want to ask anything else.",
+    "Happy to help with anything else you need.",
+    "Let me know if you need a hand with anything else.",
+]

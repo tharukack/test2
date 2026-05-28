@@ -9,11 +9,30 @@ from contextlib import asynccontextmanager
 from app.db.create_db import create_database_if_missing
 from app.db.pool import init_pool, get_pool
 from app.db.init_db import init_tables
+from app.scripts.backfill_semantic_cache_combinable_answers import backfill_combinable_answers
 from app.services.transcription.redis_service import initRedis, closeRedis
 
 
 setup_logging(logging.DEBUG)
 logger = logging.getLogger(__name__)
+STARTUP_COMBINABLE_BACKFILL_LIMIT = 100
+STARTUP_COMBINABLE_BACKFILL_CONCURRENCY = 2
+
+
+async def _backfill_combinable_answers_on_startup() -> None:
+    try:
+        counts = await backfill_combinable_answers(
+            limit=STARTUP_COMBINABLE_BACKFILL_LIMIT,
+            dry_run=False,
+            concurrency=STARTUP_COMBINABLE_BACKFILL_CONCURRENCY,
+        )
+        if counts.get("updated", 0) > 0:
+            await semantic_cache.reload_faiss_index()
+            logger.info("Semantic cache FAISS reloaded after combinable answer backfill")
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        logger.exception("Startup semantic cache combinable answer backfill failed")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -27,11 +46,19 @@ async def lifespan(app: FastAPI):
     session_manager.set_client(app.state.app_redis)
     db_write_events.set_client(app.state.app_redis)
     app.state.session_cleanup_task = asyncio.create_task(session_manager.cleanup_loop())
+    app.state.semantic_cache_combinable_backfill_task = asyncio.create_task(
+        _backfill_combinable_answers_on_startup()
+    )
 
     yield  # app runs here
 
     # ---- shutdown ----
     app.state.session_cleanup_task.cancel()
+    app.state.semantic_cache_combinable_backfill_task.cancel()
+    try:
+        await app.state.semantic_cache_combinable_backfill_task
+    except asyncio.CancelledError:
+        pass
     await semantic_cache.stop()
 
     try:

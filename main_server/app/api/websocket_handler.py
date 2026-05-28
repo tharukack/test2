@@ -4,7 +4,7 @@ from app.services.classifier_service import classifier
 from app.services.router_service import IntentRouter
 from app.services.session.session_service import SessionManager
 from app.services.session.bugsy_session import BugsySession
-from app.services.llm_service_open_ai import CachedAnswerForOpenAICombiner, LLMService
+from app.services.llm_service_open_ai import LLMService
 from app.utils.text_utils import (
     clean_and_split_text,
     normalize_fillers,
@@ -25,6 +25,7 @@ from app.utils.text_templates import SHORT_FILLER, WEB_SEARCH_FILLER_LONG
 from app.services.query_manager import QueryManager
 from app.services.auth_service import AuthService
 from app.services.semantic_response_cache_service import (
+    DETERMINISTIC_COMBINER_MODEL,
     SemanticCacheCandidate,
     SemanticResponseCacheService,
 )
@@ -1121,23 +1122,18 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
     logger.info("Multi semantic cache status: %s", multi_cache_status)
 
     if multi_cache_result is not None:
-        cached_answers = [
-            CachedAnswerForOpenAICombiner(
-                query=hit.candidate.normalized_query if hit.candidate is not None else "",
-                response_text=hit.response_text,
-                cache_id=str(hit.cache_id),
-                score=hit.score,
-            )
-            for hit in multi_cache_result.hits
-        ]
-        with trace.span("openai_cache_combiner_request", cached_answer_count=len(cached_answers)):
-            combined_response, combiner_status = await llm.combine_cached_answers(
-                raw_text=transcription,
-                cached_answers=cached_answers,
+        combined_response, combiner_status, selected_count, skipped_similar_count = (
+            semantic_cache.combine_many_deterministically(
+                multi_cache_result,
                 perf_trace=trace,
             )
-        trace.set_metadata(openai_cache_combiner_status=combiner_status)
-        logger.info("OpenAI cache combiner status: %s", combiner_status)
+        )
+        trace.set_metadata(
+            deterministic_combiner_status=combiner_status,
+            deterministic_combiner_selected_count=selected_count,
+            deterministic_combiner_skipped_similar_count=skipped_similar_count,
+        )
+        logger.info("Deterministic cache combiner status: %s", combiner_status)
 
         if combined_response is not None:
             with trace.span("semantic_cache_mark_multi_hits"):
@@ -1172,10 +1168,10 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
                 combined_response,
                 semantic_cache_hit=True,
                 semantic_cache_score=multi_cache_result.min_score,
-                semantic_cache_mode="multi_combined",
+                semantic_cache_mode="multi_deterministic_combined",
                 semantic_cache_ids=multi_cache_result.cache_ids,
-                semantic_cache_combiner_model=config.OPEN_AI_MODEL,
-                route="semantic_cache_multi_combined",
+                semantic_cache_combiner_model=DETERMINISTIC_COMBINER_MODEL,
+                route="semantic_cache_multi_deterministic_combined",
             )
             return
 
@@ -1379,13 +1375,23 @@ async def handleGeneralIntent(
         perf_trace=trace,
     )
 
+    combinable_answer = None
+    if semantic_cache_candidate is not None:
+        combinable_answer, combinable_status = await llm.generate_combinable_answer(
+            llmResponse,
+            perf_trace=trace,
+        )
+        trace.set_metadata(combinable_answer_status=combinable_status)
+
     await db_write_events.save_semantic_cache(
         candidate=semantic_cache_candidate,
         response_text=llmResponse,
+        combinable_answer=combinable_answer,
         kb_item_ids=kb_item_ids or None,
         fallback=lambda: semantic_cache.save(
             candidate=semantic_cache_candidate,
             response_text=llmResponse,
+            combinable_answer=combinable_answer,
             kb_item_ids=kb_item_ids or None,
             perf_trace=trace,
         ),

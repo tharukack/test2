@@ -281,6 +281,7 @@ class DbWriteWorker:
                 normalized_query,
                 normalized_query_hash,
                 final_response_text,
+                combinable_answer,
                 embedding,
                 intent,
                 category,
@@ -295,7 +296,7 @@ class DbWriteWorker:
                 updated_at
             )
             VALUES (
-                $1,$2,$3,$4,$5::vector,$6,$7,$8,$9::jsonb,$10,$11,$12,$13,TRUE,$14,NOW()
+                $1,$2,$3,$4,$5,$6::vector,$7,$8,$9,$10::jsonb,$11,$12,$13,$14,TRUE,$15,NOW()
             )
             ON CONFLICT (
                 normalized_query_hash,
@@ -310,6 +311,10 @@ class DbWriteWorker:
             DO UPDATE SET
                 normalized_query = EXCLUDED.normalized_query,
                 final_response_text = EXCLUDED.final_response_text,
+                combinable_answer = COALESCE(
+                    EXCLUDED.combinable_answer,
+                    semantic_response_cache.combinable_answer
+                ),
                 embedding = EXCLUDED.embedding,
                 kb_item_ids = EXCLUDED.kb_item_ids,
                 active = TRUE,
@@ -321,6 +326,7 @@ class DbWriteWorker:
         payload["normalized_query"],
         payload["normalized_query_hash"],
         payload["final_response_text"],
+        payload.get("combinable_answer"),
         vector_literal(payload["embedding"]),
         payload["intent"],
         payload["category"],

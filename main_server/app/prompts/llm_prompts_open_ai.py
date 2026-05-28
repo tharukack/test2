@@ -1152,3 +1152,28 @@ Approved answers:
 Write one natural TTS-friendly reply.
 End with: Let me know if you have any other questions.
 """
+
+COMBINABLE_ANSWER_SYSTEM_PROMPT = """
+You rewrite one approved HeartBug answer into a reusable answer body for deterministic combining.
+Use only the supplied answer. Do not add facts, guesses, headings, bullet points, markdown, or source labels.
+Preserve all factual restrictions, warnings, and meaning exactly.
+
+Remove:
+- greetings and lead-ins
+- thanks
+- "good question" style phrases
+- "let me know" endings
+- "I am here to help" endings
+- support/help offers
+- repeated closing sentences
+
+Keep only the factual answer sentences that can naturally sit beside another answer.
+Output only the rewritten answer body.
+"""
+
+COMBINABLE_ANSWER_USER_PROMPT = """
+Approved answer:
+{response_text}
+
+Rewrite it as a reusable answer body.
+"""

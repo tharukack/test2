@@ -123,6 +123,7 @@ def _cache_entry(
     response_text: str,
     embedding: list[float],
     kb_item_ids: list[str],
+    combinable_answer: str | None = None,
     intent: str = "QUESTION_INTENT",
     category: str = "COMPANY_KB_Q",
     subcategory: str = "GENERAL",
@@ -131,6 +132,7 @@ def _cache_entry(
         cache_id=cache_id,
         normalized_query=normalized_query,
         response_text=response_text,
+        combinable_answer=combinable_answer if combinable_answer is not None else response_text,
         embedding=embedding,
         intent=intent,
         category=category,
@@ -488,6 +490,7 @@ class SemanticResponseCacheLookupTests(unittest.IsolatedAsyncioTestCase):
                 "cache_id": cache_id,
                 "normalized_query": "can i shower with heartbug?",
                 "final_response_text": "You can shower with HeartBug.",
+                "combinable_answer": "You can shower with HeartBug.",
                 "embedding_text": "[" + ",".join(str(value) for value in _embed_stub("shower")) + "]",
                 "intent": "QUESTION_INTENT",
                 "category": "COMPANY_KB_Q",
@@ -531,12 +534,164 @@ class SemanticResponseCacheLookupTests(unittest.IsolatedAsyncioTestCase):
         saved_id = await self.service.save(
             candidate,
             "You can shower with HeartBug.",
+            combinable_answer="You can shower with HeartBug.",
             kb_item_ids=["kb-1"],
         )
 
         self.assertEqual(saved_id, cache_id)
         self.assertEqual(len(conn.fetchrow_calls), 1)
+        self.assertEqual(conn.fetchrow_calls[0][1][4], "You can shower with HeartBug.")
         self.assertEqual(self.service._index_size(), 1)
+
+    async def test_deterministic_multi_combine_returns_ordered_answer(self):
+        first_cache_id = uuid.uuid4()
+        second_cache_id = uuid.uuid4()
+        self.service._swap_index([
+            _cache_entry(
+                cache_id=first_cache_id,
+                normalized_query="can i shower with heartbug?",
+                response_text="Good question! You can shower with HeartBug. Let me know if you need anything.",
+                combinable_answer="You can shower with HeartBug.",
+                embedding=_embed_stub("shower"),
+                kb_item_ids=["kb-1"],
+            ),
+            _cache_entry(
+                cache_id=second_cache_id,
+                normalized_query="can i travel with heartbug?",
+                response_text="You can travel with HeartBug. Let me know if you need anything.",
+                combinable_answer="You can travel with HeartBug.",
+                embedding=_embed_stub("travel"),
+                kb_item_ids=["kb-2"],
+            ),
+        ])
+        conn = _FakeConn([])
+        pool = _FakePool(conn)
+
+        async def fake_get_pool():
+            return pool
+
+        semantic_cache_module.get_pool = fake_get_pool
+        llm_output = _clean_response(
+            normalized_text=["Can I shower with HeartBug?", "Can I travel with HeartBug?"],
+            classification=[
+                ClassificationItem(
+                    intent="QUESTION_INTENT",
+                    category="COMPANY_KB_Q",
+                    subcategory="GENERAL",
+                    confidence=0.95,
+                ),
+                ClassificationItem(
+                    intent="QUESTION_INTENT",
+                    category="COMPANY_KB_Q",
+                    subcategory="GENERAL",
+                    confidence=0.95,
+                ),
+            ],
+        )
+
+        result, _candidates, status = await self.service.lookup_many(llm_output, mark_hits=False)
+        combined, combine_status, selected_count, skipped_count = self.service.combine_many_deterministically(result)
+
+        self.assertEqual(status, "hit")
+        self.assertEqual(combine_status, "combined")
+        self.assertEqual(selected_count, 2)
+        self.assertEqual(skipped_count, 0)
+        self.assertTrue(combined.startswith("You can shower with HeartBug. You can travel with HeartBug."))
+        self.assertNotIn("Good question", combined)
+
+    async def test_deterministic_multi_combine_rejects_missing_combinable_answer(self):
+        result = semantic_cache_module.MultiSemanticCacheLookupResult(
+            hits=[
+                semantic_cache_module.SemanticCacheLookupResult(
+                    cache_id=uuid.uuid4(),
+                    response_text="You can shower with HeartBug.",
+                    combinable_answer="You can shower with HeartBug.",
+                    score=1.0,
+                    kb_item_ids=[],
+                    candidate=self.service._candidate_without_embedding(
+                        "can i shower with heartbug?",
+                        ClassificationItem(
+                            intent="QUESTION_INTENT",
+                            category="COMPANY_KB_Q",
+                            subcategory="GENERAL",
+                            confidence=0.95,
+                        ),
+                    ),
+                ),
+                semantic_cache_module.SemanticCacheLookupResult(
+                    cache_id=uuid.uuid4(),
+                    response_text="You can travel with HeartBug.",
+                    combinable_answer=None,
+                    score=1.0,
+                    kb_item_ids=[],
+                    candidate=self.service._candidate_without_embedding(
+                        "can i travel with heartbug?",
+                        ClassificationItem(
+                            intent="QUESTION_INTENT",
+                            category="COMPANY_KB_Q",
+                            subcategory="GENERAL",
+                            confidence=0.95,
+                        ),
+                    ),
+                ),
+            ],
+            min_score=1.0,
+            cache_ids=[],
+            kb_item_ids=[],
+        )
+
+        combined, status, selected_count, skipped_count = self.service.combine_many_deterministically(result)
+
+        self.assertIsNone(combined)
+        self.assertEqual(status, "missing_combinable_answer")
+        self.assertEqual(selected_count, 0)
+        self.assertEqual(skipped_count, 0)
+
+    async def test_deterministic_multi_combine_dedupes_similar_answers(self):
+        classification = ClassificationItem(
+            intent="QUESTION_INTENT",
+            category="COMPANY_KB_Q",
+            subcategory="GENERAL",
+            confidence=0.95,
+        )
+        result = semantic_cache_module.MultiSemanticCacheLookupResult(
+            hits=[
+                semantic_cache_module.SemanticCacheLookupResult(
+                    cache_id=uuid.uuid4(),
+                    response_text="You can shower with HeartBug.",
+                    combinable_answer="You can shower with HeartBug.",
+                    score=1.0,
+                    kb_item_ids=[],
+                    candidate=semantic_cache_module.SemanticCacheCandidate(
+                        normalized_query="can i shower with heartbug?",
+                        classification=classification,
+                        embedding=_embed_stub("shower"),
+                    ),
+                ),
+                semantic_cache_module.SemanticCacheLookupResult(
+                    cache_id=uuid.uuid4(),
+                    response_text="You can wear HeartBug in the shower.",
+                    combinable_answer="You can wear HeartBug in the shower.",
+                    score=1.0,
+                    kb_item_ids=[],
+                    candidate=semantic_cache_module.SemanticCacheCandidate(
+                        normalized_query="can i wear heartbug in the shower?",
+                        classification=classification,
+                        embedding=_embed_stub("shower"),
+                    ),
+                ),
+            ],
+            min_score=1.0,
+            cache_ids=[],
+            kb_item_ids=[],
+        )
+
+        combined, status, selected_count, skipped_count = self.service.combine_many_deterministically(result)
+
+        self.assertIsNone(combined)
+        self.assertEqual(status, "not_enough_distinct_answers")
+        self.assertEqual(selected_count, 1)
+        self.assertEqual(skipped_count, 1)
 
 
 class LocalLlmCombinerServiceTests(unittest.IsolatedAsyncioTestCase):
@@ -681,6 +836,20 @@ class OpenAICacheCombinerTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertIsNone(response)
         self.assertEqual(status, "model_fallback")
+
+    async def test_generate_combinable_answer_uses_dedicated_prompt(self):
+        completions = _FakeOpenAICompletions("You can shower with HeartBug.")
+        service = LLMService(model="test-model", client=_FakeOpenAIClient(completions))
+
+        response, status = await service.generate_combinable_answer(
+            "Good question! You can shower with HeartBug. Let me know if you need anything."
+        )
+
+        self.assertEqual(status, "generated")
+        self.assertEqual(response, "You can shower with HeartBug.")
+        call = completions.calls[0]
+        self.assertEqual(call["temperature"], 0.0)
+        self.assertIn("reusable answer body", call["messages"][0]["content"])
 
 
 class QueryLoggerSemanticCacheMetadataTests(unittest.IsolatedAsyncioTestCase):
