@@ -276,19 +276,28 @@ class DbWriteEventPublisher:
         kb_item_ids: Optional[list[str]] = None,
         fallback: Optional[Fallback] = None,
         perf_trace=None,
-    ) -> None:
-        if candidate is None or not config.SEMANTIC_CACHE_ENABLED:
-            return
+    ) -> bool:
+        if candidate is None:
+            logger.info("Semantic cache save skipped: missing candidate")
+            return False
+
+        if not config.SEMANTIC_CACHE_ENABLED:
+            logger.info("Semantic cache save skipped: semantic cache disabled")
+            return False
 
         response_text = (response_text or "").strip()
         if not response_text:
-            return
+            logger.info(
+                "Semantic cache save skipped: empty response normalized_query=%r",
+                candidate.normalized_query,
+            )
+            return False
 
         if not candidate.embedding:
             logger.warning("Semantic cache save event skipped queue because candidate has no embedding; running fallback")
             if fallback is not None:
                 await fallback()
-            return
+            return False
 
         item = candidate.classification
         expires_at = datetime.now(timezone.utc) + timedelta(days=config.SEMANTIC_CACHE_TTL_DAYS)
@@ -299,7 +308,7 @@ class DbWriteEventPublisher:
             subcategory=item.subcategory or "",
         )
 
-        await self._enqueue(
+        queued = await self._enqueue(
             event_type=EVENT_SEMANTIC_CACHE_SAVE,
             payload={
                 "cache_id": uuid.uuid4(),
@@ -322,6 +331,16 @@ class DbWriteEventPublisher:
             perf_trace=perf_trace,
             fallback=fallback,
         )
+        if queued:
+            logger.info(
+                "Semantic cache save event queued normalized_query=%r intent=%s category=%s subcategory=%s combinable=%s",
+                candidate.normalized_query,
+                item.intent,
+                item.category,
+                item.subcategory,
+                bool((combinable_answer or "").strip()),
+            )
+        return queued
 
 
 def semantic_cache_query_hash(

@@ -1382,8 +1382,10 @@ async def handleGeneralIntent(
             perf_trace=trace,
         )
         trace.set_metadata(combinable_answer_status=combinable_status)
+    else:
+        logger.info("Semantic cache save skipped before enqueue: candidate missing")
 
-    await db_write_events.save_semantic_cache(
+    cache_save_queued = await db_write_events.save_semantic_cache(
         candidate=semantic_cache_candidate,
         response_text=llmResponse,
         combinable_answer=combinable_answer,
@@ -1397,5 +1399,6 @@ async def handleGeneralIntent(
         ),
         perf_trace=trace,
     )
+    logger.info("Semantic cache save queue result: %s", cache_save_queued)
     trace.set_metadata(response_chars=len(llmResponse or ""))
     return
