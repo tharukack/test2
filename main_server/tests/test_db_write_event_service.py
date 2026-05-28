@@ -1,8 +1,10 @@
+import asyncio
 import sys
 import types
 import unittest
 import uuid
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 
@@ -21,10 +23,13 @@ except ModuleNotFoundError:
 from app.services.db_write_event_service import (  # noqa: E402
     DB_WRITE_STREAM_KEY,
     EVENT_SEMANTIC_CACHE_SAVE,
+    EVENT_SMALL_TALK_CACHE_HITS,
+    EVENT_SMALL_TALK_CACHE_SAVE,
     EVENT_TURN_CLEANED,
     DbWriteEventPublisher,
 )
 from app.services.semantic_response_cache_service import SemanticCacheCandidate  # noqa: E402
+from app.services.small_talk_cache_service import SmallTalkCacheEntry  # noqa: E402
 from app.types.output_llm_type import ClassificationItem  # noqa: E402
 
 
@@ -69,6 +74,8 @@ class DbWriteEventPublisherTests(unittest.IsolatedAsyncioTestCase):
             classification=[{"intent": "QUESTION_INTENT"}],
         )
 
+        await publisher.drain_background_tasks()
+
         self.assertEqual(len(norm_pairs), 1)
         self.assertEqual(len(redis.xadd_calls), 1)
         stream, fields = redis.xadd_calls[0]
@@ -82,23 +89,62 @@ class DbWriteEventPublisherTests(unittest.IsolatedAsyncioTestCase):
         publisher = DbWriteEventPublisher(logger_db)
         publisher.set_client(redis)
 
+        await publisher.save_cleaning_and_classification(
+            turn_id=uuid.uuid4(),
+            cleaned_list=["Can I wear it swimming?"],
+            normalized_list=["can i wear heartbug swimming?"],
+            is_small_talk=False,
+            needs_web_search=False,
+            calming_response="",
+            small_talk_response="",
+            classification=[],
+        )
+
         with self.assertLogs("app.services.db_write_event_service", level="ERROR"):
-            await publisher.save_cleaning_and_classification(
-                turn_id=uuid.uuid4(),
-                cleaned_list=["Can I wear it swimming?"],
-                normalized_list=["can i wear heartbug swimming?"],
-                is_small_talk=False,
-                needs_web_search=False,
-                calming_response="",
-                small_talk_response="",
-                classification=[],
-            )
+            await publisher.drain_background_tasks()
 
         self.assertEqual(len(logger_db.saved_cleaning), 1)
         self.assertEqual(
             logger_db.saved_cleaning[0]["normalized_list"],
             ["can i wear heartbug swimming?"],
         )
+
+    async def test_save_cleaning_returns_norm_pairs_before_background_enqueue_finishes(self):
+        class BlockingRedis(_FakeRedis):
+            def __init__(self):
+                super().__init__()
+                self.started = asyncio.Event()
+                self.release = asyncio.Event()
+
+            async def xadd(self, stream, fields):
+                self.started.set()
+                await self.release.wait()
+                return await super().xadd(stream, fields)
+
+        logger_db = _FakeLoggerDb()
+        redis = BlockingRedis()
+        publisher = DbWriteEventPublisher(logger_db)
+        publisher.set_client(redis)
+
+        norm_pairs = await publisher.save_cleaning_and_classification(
+            turn_id=uuid.uuid4(),
+            cleaned_list=["Can I wear it swimming?"],
+            normalized_list=["can i wear heartbug swimming?"],
+            is_small_talk=False,
+            needs_web_search=False,
+            calming_response="",
+            small_talk_response="",
+            classification=[],
+        )
+
+        self.assertEqual(len(norm_pairs), 1)
+        self.assertEqual(redis.xadd_calls, [])
+
+        await redis.started.wait()
+        redis.release.set()
+        await publisher.drain_background_tasks()
+
+        self.assertEqual(len(redis.xadd_calls), 1)
 
     async def test_save_semantic_cache_enqueues_combinable_answer(self):
         logger_db = _FakeLoggerDb()
@@ -129,6 +175,54 @@ class DbWriteEventPublisherTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(fields["event_type"], EVENT_SEMANTIC_CACHE_SAVE)
         payload = json.loads(fields["payload"])["payload"]
         self.assertEqual(payload["combinable_answer"], "You can shower with HeartBug.")
+
+    async def test_mark_small_talk_cache_hits_enqueues_event(self):
+        logger_db = _FakeLoggerDb()
+        redis = _FakeRedis()
+        publisher = DbWriteEventPublisher(logger_db)
+        publisher.set_client(redis)
+        cache_id = uuid.uuid4()
+
+        await publisher.mark_small_talk_cache_hits([cache_id])
+
+        self.assertEqual(len(redis.xadd_calls), 1)
+        stream, fields = redis.xadd_calls[0]
+        self.assertEqual(stream, DB_WRITE_STREAM_KEY)
+        self.assertEqual(fields["event_type"], EVENT_SMALL_TALK_CACHE_HITS)
+        payload = json.loads(fields["payload"])["payload"]
+        self.assertEqual(payload["cache_ids"], [str(cache_id)])
+
+    async def test_save_small_talk_cache_entries_enqueues_event(self):
+        logger_db = _FakeLoggerDb()
+        redis = _FakeRedis()
+        publisher = DbWriteEventPublisher(logger_db)
+        publisher.set_client(redis)
+        entry = SmallTalkCacheEntry(
+            query_text="Hey, can you hear me?",
+            normalized_query="hey can you hear me",
+            query_hash="small-talk-hash",
+            response_text="Yes, I can hear you.",
+            small_talk_type="greeting",
+            classification=ClassificationItem(
+                intent="QUESTION_INTENT",
+                category="SMALL_TALK_Q",
+                subcategory="GENERAL",
+                confidence=0.95,
+            ),
+            embedding=[1.0] + [0.0] * 1023,
+            expires_at=datetime.now(timezone.utc),
+        )
+
+        queued = await publisher.save_small_talk_cache_entries([entry])
+
+        self.assertTrue(queued)
+        self.assertEqual(len(redis.xadd_calls), 1)
+        stream, fields = redis.xadd_calls[0]
+        self.assertEqual(stream, DB_WRITE_STREAM_KEY)
+        self.assertEqual(fields["event_type"], EVENT_SMALL_TALK_CACHE_SAVE)
+        payload = json.loads(fields["payload"])["payload"]
+        self.assertEqual(payload["entries"][0]["normalized_query_hash"], "small-talk-hash")
+        self.assertEqual(payload["entries"][0]["response_text"], "Yes, I can hear you.")
 
 
 if __name__ == "__main__":

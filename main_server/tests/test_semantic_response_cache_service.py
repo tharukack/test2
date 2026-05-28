@@ -1,3 +1,4 @@
+import asyncio
 import sys
 import types
 import unittest
@@ -41,7 +42,7 @@ from app.services.llm_service_open_ai import CachedAnswerForOpenAICombiner, LLMS
 from app.services.query_logger_service import QueryLoggerService
 from app.services.semantic_response_cache_service import SemanticResponseCacheService
 from app.services.semantic_response_cache_service import SemanticCacheIndexEntry
-from app.services.small_talk_cache_service import SmallTalkCacheService
+from app.services.small_talk_cache_service import SmallTalkCacheEntry, SmallTalkCacheService
 from app.types.output_llm_type import ClassificationItem, OpenAICleanResponse
 
 
@@ -893,11 +894,119 @@ class SmallTalkCacheServiceTests(unittest.TestCase):
     def setUp(self):
         self.service = SmallTalkCacheService(_embed_stub)
 
+    def _entry(
+        self,
+        normalized_query: str,
+        *,
+        response_text: str = "Cached small talk.",
+        small_talk_type: str = "greeting",
+        cache_id: uuid.UUID | None = None,
+        persisted: bool = True,
+        expires_at: datetime | None = None,
+    ) -> SmallTalkCacheEntry:
+        return SmallTalkCacheEntry(
+            cache_id=cache_id if persisted else None,
+            query_text=normalized_query,
+            normalized_query=normalized_query,
+            query_hash=self.service._query_hash(normalized_query, small_talk_type),
+            response_text=response_text,
+            small_talk_type=small_talk_type,
+            classification=ClassificationItem(
+                intent="QUESTION_INTENT",
+                category="SMALL_TALK_Q",
+                subcategory="GENERAL",
+                confidence=0.95,
+            ),
+            embedding=_embed_stub(normalized_query),
+            expires_at=expires_at or (datetime.now(timezone.utc) + timedelta(days=1)),
+            persisted=persisted,
+        )
+
     def test_short_greeting_is_safe_for_lookup(self):
         safe, status = self.service.is_safe_lookup_text("hello bugsy")
 
         self.assertTrue(safe)
         self.assertEqual(status, "greeting")
+
+    def test_small_talk_exact_lookup_uses_memory(self):
+        cache_id = uuid.uuid4()
+        asyncio.run(self.service.upsert_entries([
+            self._entry("hello bugsy", response_text="Hello.", cache_id=cache_id)
+        ]))
+
+        result, status = asyncio.run(self.service.lookup("hello bugsy"))
+
+        self.assertEqual(status, "exact_hit")
+        self.assertEqual(result.cache_id, cache_id)
+        self.assertEqual(result.response_text, "Hello.")
+
+    def test_small_talk_fuzzy_lookup_uses_memory(self):
+        cache_id = uuid.uuid4()
+        asyncio.run(self.service.upsert_entries([
+            self._entry("hello bugsy", response_text="Hello.", cache_id=cache_id)
+        ]))
+
+        result, status = asyncio.run(self.service.lookup("hello bugs"))
+
+        self.assertEqual(status, "fuzzy_hit")
+        self.assertEqual(result.cache_id, cache_id)
+
+    def test_small_talk_semantic_lookup_is_filtered_by_type(self):
+        asyncio.run(self.service.upsert_entries([
+            self._entry("hello", response_text="Wrong type.", small_talk_type="greeting", cache_id=uuid.uuid4()),
+            self._entry("how are you", response_text="I'm doing well.", small_talk_type="casual", cache_id=uuid.uuid4()),
+        ]))
+
+        result, status = asyncio.run(self.service.lookup("are you with me"))
+
+        self.assertEqual(status, "semantic_hit")
+        self.assertEqual(result.response_text, "I'm doing well.")
+
+    def test_small_talk_expired_entry_is_ignored(self):
+        asyncio.run(self.service.upsert_entries([
+            self._entry("hello", response_text="Hello.", small_talk_type="greeting", cache_id=uuid.uuid4()),
+            self._entry(
+                "how are you",
+                response_text="Expired.",
+                small_talk_type="casual",
+                cache_id=uuid.uuid4(),
+                expires_at=datetime.now(timezone.utc) - timedelta(seconds=1),
+            ),
+        ]))
+
+        result, status = asyncio.run(self.service.lookup("how are you"))
+
+        self.assertIsNone(result)
+        self.assertEqual(status, "miss")
+
+    def test_small_talk_pending_entry_returns_no_cache_id(self):
+        asyncio.run(self.service.upsert_entries([
+            self._entry("hello bugsy", response_text="Hello.", persisted=False)
+        ]))
+
+        result, status = asyncio.run(self.service.lookup("hello bugsy"))
+
+        self.assertEqual(status, "exact_hit")
+        self.assertIsNone(result.cache_id)
+        self.assertEqual(result.response_text, "Hello.")
+
+    def test_hearing_check_is_safe_for_lookup(self):
+        safe, status = self.service.is_safe_lookup_text("Uh, can you hear me?")
+
+        self.assertTrue(safe)
+        self.assertEqual(status, "greeting")
+
+    def test_presence_check_is_safe_for_lookup(self):
+        safe, status = self.service.is_safe_lookup_text("Are you still there?")
+
+        self.assertTrue(safe)
+        self.assertEqual(status, "casual")
+
+    def test_listening_check_is_safe_for_lookup(self):
+        safe, status = self.service.is_safe_lookup_text("Can you understand me?")
+
+        self.assertTrue(safe)
+        self.assertEqual(status, "casual")
 
     def test_symptom_message_is_blocked_before_lookup(self):
         safe, status = self.service.is_safe_lookup_text("hi I feel dizzy")

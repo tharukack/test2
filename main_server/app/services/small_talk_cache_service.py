@@ -1,17 +1,26 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 import re
+import threading
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
+
+import numpy as np
 
 from app.core.config import Config
 from app.db.pool import get_pool
 from app.types.output_llm_type import ClassificationItem, OpenAICleanResponse
+
+try:
+    import faiss
+except ModuleNotFoundError:
+    faiss = None
 
 try:
     from rapidfuzz import fuzz
@@ -21,6 +30,7 @@ except ModuleNotFoundError:
 
 logger = logging.getLogger(__name__)
 config = Config()
+SMALL_TALK_CACHE_REFRESH_INTERVAL_S = 300
 
 
 _WORD_RE = re.compile(r"[a-zA-Z']+")
@@ -48,11 +58,32 @@ _BLOCKED_RE = re.compile(
     r")\b",
     re.IGNORECASE,
 )
+_HEARING_CHECK_RE = re.compile(
+    r"\b("
+    r"can you hear me|can you hear me now|can you still hear me|"
+    r"do you hear me|are you able to hear me|you hear me"
+    r")\b",
+    re.IGNORECASE,
+)
+_PRESENCE_CHECK_RE = re.compile(
+    r"\b("
+    r"are you still there|are you there|you still there|"
+    r"are you with me|you there"
+    r")\b",
+    re.IGNORECASE,
+)
+_LISTENING_CHECK_RE = re.compile(
+    r"\b("
+    r"are you listening|can you listen|can you understand me|"
+    r"do you understand me|did you understand me"
+    r")\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
 class SmallTalkCacheLookupResult:
-    cache_id: uuid.UUID
+    cache_id: Optional[uuid.UUID]
     response_text: str
     score: float
     match_type: str
@@ -66,11 +97,59 @@ class SmallTalkCacheEntry:
     small_talk_type: str
     classification: ClassificationItem
     embedding: list[float]
+    cache_id: Optional[uuid.UUID] = None
+    query_hash: str = ""
+    expires_at: Optional[datetime] = None
+    persisted: bool = False
+
+
+@dataclass(frozen=True)
+class _SmallTalkTypeIndex:
+    entries: list[SmallTalkCacheEntry]
+    faiss_index: Any = None
+    numpy_index: Optional[np.ndarray] = None
 
 
 class SmallTalkCacheService:
     def __init__(self, embed_query: Callable[[str], list[float]]):
         self.embed_query = embed_query
+        self._index_lock = threading.RLock()
+        self._entries: list[SmallTalkCacheEntry] = []
+        self._exact_index: dict[tuple[str, str], SmallTalkCacheEntry] = {}
+        self._entries_by_type: dict[str, list[SmallTalkCacheEntry]] = {}
+        self._semantic_by_type: dict[str, _SmallTalkTypeIndex] = {}
+        self._refresh_task: Optional[asyncio.Task] = None
+
+    async def start(self) -> None:
+        if not config.SMALL_TALK_CACHE_ENABLED:
+            return
+
+        await self.reload_index()
+
+        if self._refresh_task is None:
+            self._refresh_task = asyncio.create_task(
+                self._refresh_loop(SMALL_TALK_CACHE_REFRESH_INTERVAL_S)
+            )
+
+    async def stop(self) -> None:
+        if self._refresh_task is None:
+            return
+
+        self._refresh_task.cancel()
+        try:
+            await self._refresh_task
+        except asyncio.CancelledError:
+            pass
+        finally:
+            self._refresh_task = None
+
+    async def _refresh_loop(self, refresh_interval_s: int) -> None:
+        while True:
+            await asyncio.sleep(refresh_interval_s)
+            try:
+                await self.reload_index()
+            except Exception:
+                logger.exception("Small-talk cache refresh failed")
 
     def normalize_query(self, text: str) -> str:
         words = _WORD_RE.findall((text or "").lower())
@@ -145,6 +224,12 @@ class SmallTalkCacheService:
             return "identity"
         if re.search(r"\b(that's all right|thats all right|that's alright|thats alright|no worries|all good)\b", normalized):
             return "acknowledgement"
+        if _HEARING_CHECK_RE.search(normalized):
+            return "greeting"
+        if _PRESENCE_CHECK_RE.search(normalized):
+            return "casual"
+        if _LISTENING_CHECK_RE.search(normalized):
+            return "casual"
         if re.search(r"\b(how are you|how's it going|hows it going|how s it going|are you there)\b", normalized):
             return "casual"
         if re.search(r"\b(hi|hello|hey|morning|afternoon|evening)\b", normalized):
@@ -224,6 +309,284 @@ class SmallTalkCacheService:
             return float(fuzz.WRatio(left, right))
         return SequenceMatcher(None, left, right).ratio() * 100.0
 
+    def _coerce_cache_id(self, value: Any) -> Optional[uuid.UUID]:
+        if value is None:
+            return None
+        if isinstance(value, uuid.UUID):
+            return value
+        return uuid.UUID(str(value))
+
+    def _parse_vector_text(self, value: Any) -> list[float]:
+        if value is None:
+            return []
+
+        if isinstance(value, list):
+            return [float(item) for item in value]
+
+        text = str(value).strip()
+        if text.startswith("[") and text.endswith("]"):
+            text = text[1:-1]
+
+        if not text:
+            return []
+
+        return [float(item) for item in text.split(",")]
+
+    def _normalise_vectors(self, vectors: np.ndarray) -> np.ndarray:
+        if vectors.size == 0:
+            return vectors
+
+        norms = np.linalg.norm(vectors, axis=1, keepdims=True)
+        norms[norms == 0] = 1.0
+        return vectors / norms
+
+    def _entry_identity(self, entry: SmallTalkCacheEntry) -> tuple[str, str]:
+        query_hash = entry.query_hash or self._query_hash(entry.normalized_query, entry.small_talk_type)
+        return entry.small_talk_type, query_hash
+
+    def _is_entry_live(self, entry: SmallTalkCacheEntry) -> bool:
+        expires_at = entry.expires_at
+        if expires_at is None:
+            return True
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=timezone.utc)
+        return expires_at > datetime.now(timezone.utc)
+
+    def _build_type_index(self, entries: list[SmallTalkCacheEntry]) -> _SmallTalkTypeIndex:
+        if not entries:
+            return _SmallTalkTypeIndex(entries=[])
+
+        vectors = np.asarray([entry.embedding for entry in entries], dtype="float32")
+        vectors = self._normalise_vectors(vectors)
+
+        if faiss is not None:
+            index = faiss.IndexFlatIP(vectors.shape[1])
+            index.add(vectors)
+            return _SmallTalkTypeIndex(entries=entries, faiss_index=index)
+
+        return _SmallTalkTypeIndex(entries=entries, numpy_index=vectors)
+
+    def _build_indexes(
+        self,
+        entries: list[SmallTalkCacheEntry],
+    ) -> tuple[
+        dict[tuple[str, str], SmallTalkCacheEntry],
+        dict[str, list[SmallTalkCacheEntry]],
+        dict[str, _SmallTalkTypeIndex],
+    ]:
+        exact_index: dict[tuple[str, str], SmallTalkCacheEntry] = {}
+        entries_by_type: dict[str, list[SmallTalkCacheEntry]] = {}
+
+        for entry in entries:
+            if not self._is_entry_live(entry):
+                continue
+
+            entries_by_type.setdefault(entry.small_talk_type, []).append(entry)
+            exact_index.setdefault((entry.small_talk_type, entry.normalized_query), entry)
+
+        semantic_by_type = {
+            small_talk_type: self._build_type_index(type_entries)
+            for small_talk_type, type_entries in entries_by_type.items()
+        }
+        return exact_index, entries_by_type, semantic_by_type
+
+    def _swap_index(self, entries: list[SmallTalkCacheEntry]) -> None:
+        live_entries = [entry for entry in entries if self._is_entry_live(entry)]
+        exact_index, entries_by_type, semantic_by_type = self._build_indexes(live_entries)
+        with self._index_lock:
+            self._entries = live_entries
+            self._exact_index = exact_index
+            self._entries_by_type = entries_by_type
+            self._semantic_by_type = semantic_by_type
+
+    def _upsert_entries_sync(self, entries: list[SmallTalkCacheEntry]) -> None:
+        with self._index_lock:
+            by_identity = {
+                self._entry_identity(entry): entry
+                for entry in self._entries
+                if self._is_entry_live(entry)
+            }
+
+            for entry in entries:
+                by_identity[self._entry_identity(entry)] = entry
+
+            live_entries = [
+                entry
+                for entry in by_identity.values()
+                if self._is_entry_live(entry)
+            ]
+            exact_index, entries_by_type, semantic_by_type = self._build_indexes(live_entries)
+            self._entries = live_entries
+            self._exact_index = exact_index
+            self._entries_by_type = entries_by_type
+            self._semantic_by_type = semantic_by_type
+
+    def _index_size(self) -> int:
+        with self._index_lock:
+            return len(self._entries)
+
+    async def reload_index(self) -> None:
+        if not config.SMALL_TALK_CACHE_ENABLED:
+            return
+
+        try:
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch("""
+                    SELECT
+                        cache_id,
+                        query_text,
+                        normalized_query,
+                        normalized_query_hash,
+                        response_text,
+                        embedding::text AS embedding_text,
+                        small_talk_type,
+                        intent,
+                        category,
+                        subcategory,
+                        expires_at
+                    FROM small_talk_response_cache
+                    WHERE active = TRUE
+                      AND expires_at > NOW()
+                      AND embedding_model = $1
+                      AND cache_version = $2
+                      AND prompt_version = $3
+                    ORDER BY hit_count DESC, created_at DESC
+                """,
+                config.EMBEDDING_MODEL,
+                config.SMALL_TALK_CACHE_VERSION,
+                config.SMALL_TALK_CACHE_PROMPT_VERSION,
+                )
+
+            entries: list[SmallTalkCacheEntry] = []
+            for row in rows:
+                embedding = self._parse_vector_text(row["embedding_text"])
+                if not embedding:
+                    continue
+
+                entries.append(SmallTalkCacheEntry(
+                    cache_id=self._coerce_cache_id(row["cache_id"]),
+                    query_text=row["query_text"],
+                    normalized_query=row["normalized_query"],
+                    query_hash=row["normalized_query_hash"],
+                    response_text=row["response_text"],
+                    embedding=embedding,
+                    small_talk_type=row["small_talk_type"],
+                    classification=ClassificationItem(
+                        intent=row["intent"] or "",
+                        category=row["category"] or "",
+                        subcategory=row["subcategory"] or "",
+                        confidence=1.0,
+                    ),
+                    expires_at=row["expires_at"],
+                    persisted=True,
+                ))
+
+            await asyncio.to_thread(self._swap_index, entries)
+            logger.info("Loaded small-talk cache index entries=%s", len(entries))
+
+        except Exception:
+            logger.exception("Small-talk cache index load failed")
+
+    async def upsert_entries(self, entries: list[SmallTalkCacheEntry]) -> None:
+        if not entries:
+            return
+
+        await asyncio.to_thread(self._upsert_entries_sync, entries)
+
+    def _lookup_exact(
+        self,
+        normalized_query: str,
+        small_talk_type: str,
+    ) -> Optional[SmallTalkCacheLookupResult]:
+        with self._index_lock:
+            entry = self._exact_index.get((small_talk_type, normalized_query))
+
+        if entry is None or not self._is_entry_live(entry):
+            return None
+
+        return SmallTalkCacheLookupResult(
+            cache_id=entry.cache_id if entry.persisted else None,
+            response_text=entry.response_text,
+            score=1.0,
+            match_type="exact",
+        )
+
+    def _lookup_fuzzy(
+        self,
+        normalized_query: str,
+        small_talk_type: str,
+    ) -> Optional[SmallTalkCacheLookupResult]:
+        with self._index_lock:
+            entries = list(self._entries_by_type.get(small_talk_type, []))
+
+        best_entry = None
+        best_score = 0.0
+        for entry in entries:
+            if not self._is_entry_live(entry):
+                continue
+            score = self._fuzzy_score(normalized_query, entry.normalized_query)
+            if score > best_score:
+                best_entry = entry
+                best_score = score
+
+        if best_entry is None or best_score < config.SMALL_TALK_CACHE_FUZZY_SCORE:
+            return None
+
+        return SmallTalkCacheLookupResult(
+            cache_id=best_entry.cache_id if best_entry.persisted else None,
+            response_text=best_entry.response_text,
+            score=best_score / 100.0,
+            match_type="fuzzy",
+        )
+
+    def _lookup_semantic(
+        self,
+        normalized_query: str,
+        small_talk_type: str,
+    ) -> Optional[SmallTalkCacheLookupResult]:
+        with self._index_lock:
+            type_index = self._semantic_by_type.get(small_talk_type)
+
+        if type_index is None or not type_index.entries:
+            return None
+
+        query_vector = np.asarray([self.embed_query(normalized_query)], dtype="float32")
+        query_vector = self._normalise_vectors(query_vector)
+        top_k = min(max(1, config.SMALL_TALK_CACHE_TOP_K), len(type_index.entries))
+
+        if type_index.faiss_index is not None:
+            scores, idxs = type_index.faiss_index.search(query_vector, top_k)
+            score_idx_pairs = list(zip(scores[0], idxs[0]))
+        elif type_index.numpy_index is not None:
+            scores = type_index.numpy_index @ query_vector[0]
+            idxs = np.argsort(scores)[::-1][:top_k]
+            score_idx_pairs = [(scores[index], index) for index in idxs]
+        else:
+            return None
+
+        for score_value, index_value in score_idx_pairs:
+            index = int(index_value)
+            if index < 0 or index >= len(type_index.entries):
+                continue
+
+            entry = type_index.entries[index]
+            if not self._is_entry_live(entry):
+                continue
+
+            score = float(score_value or 0.0)
+            if score < config.SMALL_TALK_CACHE_MIN_SCORE:
+                continue
+
+            return SmallTalkCacheLookupResult(
+                cache_id=entry.cache_id if entry.persisted else None,
+                response_text=entry.response_text,
+                score=score,
+                match_type="semantic",
+            )
+
+        return None
+
     async def lookup(self, text: str) -> tuple[Optional[SmallTalkCacheLookupResult], str]:
         safe, status = self.is_safe_lookup_text(text)
         if not safe:
@@ -232,169 +595,98 @@ class SmallTalkCacheService:
         small_talk_type = status
         normalized_query = self.clean_lookup_text(text)
 
+        if self._index_size() == 0:
+            return None, "index_unavailable"
+
+        exact = self._lookup_exact(normalized_query, small_talk_type)
+        if exact is not None:
+            return exact, "exact_hit"
+
+        fuzzy_match = self._lookup_fuzzy(normalized_query, small_talk_type)
+        if fuzzy_match is not None:
+            return fuzzy_match, "fuzzy_hit"
+
         try:
-            pool = await get_pool()
-            async with pool.acquire() as conn:
-                exact_row = await conn.fetchrow("""
-                    SELECT cache_id, response_text
-                    FROM small_talk_response_cache
-                    WHERE active = TRUE
-                      AND expires_at > NOW()
-                      AND normalized_query = $1
-                      AND small_talk_type = $2
-                      AND embedding_model = $3
-                      AND cache_version = $4
-                      AND prompt_version = $5
-                    ORDER BY hit_count DESC, created_at DESC
-                    LIMIT 1
-                """,
-                normalized_query,
-                small_talk_type,
-                config.EMBEDDING_MODEL,
-                config.SMALL_TALK_CACHE_VERSION,
-                config.SMALL_TALK_CACHE_PROMPT_VERSION,
-                )
-
-                if exact_row is not None:
-                    await self._mark_hit(conn, exact_row["cache_id"])
-                    return SmallTalkCacheLookupResult(
-                        cache_id=exact_row["cache_id"],
-                        response_text=exact_row["response_text"],
-                        score=1.0,
-                        match_type="exact",
-                    ), "exact_hit"
-
-                fuzzy_rows = await conn.fetch("""
-                    SELECT cache_id, normalized_query, response_text
-                    FROM small_talk_response_cache
-                    WHERE active = TRUE
-                      AND expires_at > NOW()
-                      AND small_talk_type = $1
-                      AND embedding_model = $2
-                      AND cache_version = $3
-                      AND prompt_version = $4
-                    ORDER BY hit_count DESC, created_at DESC
-                    LIMIT 500
-                """,
-                small_talk_type,
-                config.EMBEDDING_MODEL,
-                config.SMALL_TALK_CACHE_VERSION,
-                config.SMALL_TALK_CACHE_PROMPT_VERSION,
-                )
-
-                best_row = None
-                best_score = 0.0
-                for row in fuzzy_rows:
-                    score = self._fuzzy_score(normalized_query, row["normalized_query"])
-                    if score > best_score:
-                        best_row = row
-                        best_score = score
-
-                if best_row is not None and best_score >= config.SMALL_TALK_CACHE_FUZZY_SCORE:
-                    await self._mark_hit(conn, best_row["cache_id"])
-                    return SmallTalkCacheLookupResult(
-                        cache_id=best_row["cache_id"],
-                        response_text=best_row["response_text"],
-                        score=best_score / 100.0,
-                        match_type="fuzzy",
-                    ), "fuzzy_hit"
-
-                try:
-                    embedding = self.embed_query(normalized_query)
-                except Exception:
-                    logger.exception("Failed to embed small-talk cache query")
-                    return None, "embed_failed"
-
-                vector = self._vector_literal(embedding)
-                semantic_rows = await conn.fetch("""
-                    SELECT
-                        cache_id,
-                        response_text,
-                        1 - (embedding <=> $1::vector) AS score
-                    FROM small_talk_response_cache
-                    WHERE active = TRUE
-                      AND expires_at > NOW()
-                      AND small_talk_type = $2
-                      AND embedding_model = $3
-                      AND cache_version = $4
-                      AND prompt_version = $5
-                    ORDER BY embedding <=> $1::vector
-                    LIMIT $6
-                """,
-                vector,
-                small_talk_type,
-                config.EMBEDDING_MODEL,
-                config.SMALL_TALK_CACHE_VERSION,
-                config.SMALL_TALK_CACHE_PROMPT_VERSION,
-                max(1, config.SMALL_TALK_CACHE_TOP_K),
-                )
-
-                for row in semantic_rows:
-                    score = float(row["score"] or 0.0)
-                    if score < config.SMALL_TALK_CACHE_MIN_SCORE:
-                        continue
-
-                    await self._mark_hit(conn, row["cache_id"])
-                    return SmallTalkCacheLookupResult(
-                        cache_id=row["cache_id"],
-                        response_text=row["response_text"],
-                        score=score,
-                        match_type="semantic",
-                    ), "semantic_hit"
-
+            semantic_match = self._lookup_semantic(normalized_query, small_talk_type)
         except Exception:
-            logger.exception("Small-talk cache lookup failed")
+            logger.exception("Small-talk cache semantic lookup failed")
             return None, "lookup_failed"
+
+        if semantic_match is not None:
+            return semantic_match, "semantic_hit"
 
         return None, "miss"
 
-    async def _mark_hit(self, conn, cache_id: uuid.UUID) -> None:
-        await conn.execute("""
-            UPDATE small_talk_response_cache
-            SET hit_count = hit_count + 1,
-                last_hit_at = NOW(),
-                updated_at = NOW()
-            WHERE cache_id = $1
-        """, cache_id)
+    async def mark_cache_hits(self, cache_ids: list[uuid.UUID]) -> None:
+        if not cache_ids:
+            return
+
+        try:
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                await conn.execute("""
+                    UPDATE small_talk_response_cache
+                    SET hit_count = hit_count + 1,
+                        last_hit_at = NOW(),
+                        updated_at = NOW()
+                    WHERE cache_id = ANY($1::uuid[])
+                """, cache_ids)
+        except Exception:
+            logger.exception("Failed to mark small-talk cache hits")
 
     async def save_from_openai(
         self,
         raw_text: str,
         llm_output: OpenAICleanResponse,
     ) -> Optional[uuid.UUID]:
+        entries = self.build_entries_from_openai(raw_text, llm_output)
+        return await self.save_entries_to_db(entries)
+
+    def build_entries_from_openai(
+        self,
+        raw_text: str,
+        llm_output: OpenAICleanResponse,
+    ) -> list[SmallTalkCacheEntry]:
         if not config.SMALL_TALK_CACHE_ENABLED:
-            return None
+            return []
 
         pure_small_talk, classification = self.is_pure_small_talk(llm_output)
         if not pure_small_talk or classification is None:
-            return None
+            return []
 
         response_text = (llm_output.small_talk_response or "").strip()
         if not response_text or len(response_text.split()) > 35:
-            return None
+            return []
 
         if _BLOCKED_RE.search(self.normalize_query(raw_text)):
-            return None
+            return []
 
-        entries = self._build_save_entries(
+        return self._build_save_entries(
             raw_text=raw_text,
             llm_output=llm_output,
             fallback_classification=classification,
             response_text=response_text,
         )
+
+    async def save_entries_to_db(
+        self,
+        entries: list[SmallTalkCacheEntry],
+    ) -> Optional[uuid.UUID]:
         if not entries:
             return None
-
-        expires_at = datetime.now(timezone.utc) + timedelta(days=config.SMALL_TALK_CACHE_TTL_DAYS)
 
         try:
             pool = await get_pool()
             async with pool.acquire() as conn:
                 saved_id = None
+                persisted_entries: list[SmallTalkCacheEntry] = []
                 for entry in entries:
-                    cache_id = uuid.uuid4()
+                    cache_id = entry.cache_id or uuid.uuid4()
                     vector = self._vector_literal(entry.embedding)
-                    query_hash = self._query_hash(entry.normalized_query, entry.small_talk_type)
+                    query_hash = entry.query_hash or self._query_hash(entry.normalized_query, entry.small_talk_type)
+                    expires_at = entry.expires_at or (
+                        datetime.now(timezone.utc) + timedelta(days=config.SMALL_TALK_CACHE_TTL_DAYS)
+                    )
 
                     row = await conn.fetchrow("""
                         INSERT INTO small_talk_response_cache (
@@ -454,9 +746,18 @@ class SmallTalkCacheService:
                     expires_at,
                     )
 
+                    row_cache_id = row["cache_id"] if row is not None else cache_id
                     if saved_id is None:
-                        saved_id = row["cache_id"] if row is not None else cache_id
+                        saved_id = row_cache_id
+                    persisted_entries.append(replace(
+                        entry,
+                        cache_id=row_cache_id,
+                        query_hash=query_hash,
+                        expires_at=expires_at,
+                        persisted=True,
+                    ))
 
+                await self.upsert_entries(persisted_entries)
                 return saved_id
 
         except Exception:
@@ -479,6 +780,7 @@ class SmallTalkCacheService:
 
         entries: list[SmallTalkCacheEntry] = []
         seen: set[tuple[str, str]] = set()
+        expires_at = datetime.now(timezone.utc) + timedelta(days=config.SMALL_TALK_CACHE_TTL_DAYS)
         for query_text, classification in source_pairs:
             safe, status = self.is_safe_lookup_text(query_text)
             if not safe:
@@ -499,10 +801,13 @@ class SmallTalkCacheService:
             entries.append(SmallTalkCacheEntry(
                 query_text=query_text,
                 normalized_query=normalized_query,
+                query_hash=self._query_hash(normalized_query, status),
                 response_text=response_text,
                 small_talk_type=status,
                 classification=classification,
                 embedding=embedding,
+                expires_at=expires_at,
+                persisted=False,
             ))
 
         return entries

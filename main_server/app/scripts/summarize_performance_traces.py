@@ -126,7 +126,10 @@ def phase_clean_openai_wait(row: Row) -> Optional[float]:
 
 
 def phase_clean_enqueue(row: Row) -> Optional[float]:
-    return value(row, "db_event_enqueue_cleaning_ms")
+    return (
+        value(row, "db_event_enqueue_cleaning_ms")
+        or value(row, "db_event_enqueue_cleaning_submit_ms")
+    )
 
 
 def phase_clean_db_wait(row: Row) -> Optional[float]:
@@ -201,6 +204,7 @@ def phase_post_response_save(row: Row) -> Optional[float]:
         row,
         [
             "chat_history_add_assistant_temp_ms",
+            "small_talk_cache_save_ms",
             "db_event_enqueue_finish_turn_ms",
             "db_event_enqueue_messages_ms",
         ],
@@ -264,6 +268,7 @@ PROCESSING_METRICS: list[tuple[str, Callable[[Row], Optional[float]]]] = [
     ("db_finish_turn_execute", phase_post_response_execute),
     ("redis_session_query_prepare", phase_query_prepare),
     ("redis_clean_event_enqueue", phase_clean_enqueue),
+    ("redis_small_talk_cache_enqueue", lambda row: value(row, "db_event_enqueue_small_talk_cache_ms")),
     ("redis_history_for_response", phase_history_for_response),
     ("semantic_cache_lookup", phase_semantic_lookup),
     ("semantic_cache_deterministic_combine", lambda row: value(row, "semantic_cache_deterministic_combine_ms")),

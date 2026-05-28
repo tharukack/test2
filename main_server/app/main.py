@@ -1,5 +1,5 @@
 from fastapi import FastAPI
-from app.api.websocket_handler import router as ws_router, session_manager, chat_history, semantic_cache, db_write_events
+from app.api.websocket_handler import router as ws_router, session_manager, chat_history, semantic_cache, small_talk_cache, db_write_events
 import uvicorn
 from app.core.logging_config import setup_logging
 import logging
@@ -41,6 +41,7 @@ async def lifespan(app: FastAPI):
     await init_pool()
     await init_tables()
     await semantic_cache.start()
+    await small_talk_cache.start()
     await initRedis(app)
     chat_history.set_client(app.state.app_redis)
     session_manager.set_client(app.state.app_redis)
@@ -59,6 +60,11 @@ async def lifespan(app: FastAPI):
         await app.state.semantic_cache_combinable_backfill_task
     except asyncio.CancelledError:
         pass
+    try:
+        await db_write_events.drain_background_tasks()
+    except Exception:
+        logger.exception("Failed to drain background DB write events during shutdown")
+    await small_talk_cache.stop()
     await semantic_cache.stop()
 
     try:

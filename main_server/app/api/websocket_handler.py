@@ -799,6 +799,12 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
             "small_talk_cache_final",
             final=True,
         )
+        if small_talk_cache_result.cache_id is not None:
+            await db_write_events.mark_small_talk_cache_hits(
+                [small_talk_cache_result.cache_id],
+                fallback=lambda: small_talk_cache.mark_cache_hits([small_talk_cache_result.cache_id]),
+                perf_trace=trace,
+            )
 
         with trace.span("chat_history_add_assistant_temp"):
             await chat_history.add_assistant_message_temp(
@@ -1100,7 +1106,20 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
         with trace.span("chat_history_add_assistant_temp"):
             await chat_history.add_assistant_message_temp(session, llmCleanResponse.small_talk_response, turn_id=turn_id)
         with trace.span("small_talk_cache_save"):
-            await small_talk_cache.save_from_openai(transcription, llmCleanResponse)
+            small_talk_entries = small_talk_cache.build_entries_from_openai(
+                transcription,
+                llmCleanResponse,
+            )
+            small_talk_cache_queued = await db_write_events.save_small_talk_cache_entries(
+                small_talk_entries,
+                fallback=lambda: small_talk_cache.save_entries_to_db(small_talk_entries),
+                perf_trace=trace,
+            )
+            if small_talk_cache_queued:
+                try:
+                    await small_talk_cache.upsert_entries(small_talk_entries)
+                except Exception:
+                    logger.exception("Small-talk cache memory update failed after queue")
         await finalize_turn(llmCleanResponse.small_talk_response, route="small_talk_openai")
         return
 

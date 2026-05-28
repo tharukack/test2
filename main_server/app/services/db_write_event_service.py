@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -13,6 +14,7 @@ from pydantic import BaseModel
 from app.core.config import Config
 from app.services.query_logger_service import QueryLoggerService
 from app.services.semantic_response_cache_service import SemanticCacheCandidate
+from app.services.small_talk_cache_service import SmallTalkCacheEntry
 
 
 logger = logging.getLogger(__name__)
@@ -31,6 +33,8 @@ EVENT_TURN_FINISHED = "turn_finished"
 EVENT_MESSAGES_INSERT = "messages_insert"
 EVENT_SEMANTIC_CACHE_HITS = "semantic_cache_hits"
 EVENT_SEMANTIC_CACHE_SAVE = "semantic_cache_save"
+EVENT_SMALL_TALK_CACHE_HITS = "small_talk_cache_hits"
+EVENT_SMALL_TALK_CACHE_SAVE = "small_talk_cache_save"
 
 
 Fallback = Callable[[], Awaitable[Any]]
@@ -40,6 +44,7 @@ class DbWriteEventPublisher:
     def __init__(self, logger_db: QueryLoggerService):
         self._redis = None
         self._logger_db = logger_db
+        self._background_tasks: set[asyncio.Task] = set()
 
     def set_client(self, redis_client) -> None:
         self._redis = redis_client
@@ -48,6 +53,24 @@ class DbWriteEventPublisher:
         if perf_trace is not None and getattr(perf_trace, "enabled", False):
             return perf_trace.span(name, **metadata)
         return nullcontext()
+
+    def _track_background_task(self, task: asyncio.Task) -> None:
+        self._background_tasks.add(task)
+        task.add_done_callback(self._background_tasks.discard)
+        task.add_done_callback(self._log_background_task_error)
+
+    def _log_background_task_error(self, task: asyncio.Task) -> None:
+        if task.cancelled():
+            return
+        try:
+            task.result()
+        except Exception:
+            logger.exception("Background DB write event task failed")
+
+    async def drain_background_tasks(self) -> None:
+        while self._background_tasks:
+            tasks = tuple(self._background_tasks)
+            await asyncio.gather(*tasks, return_exceptions=True)
 
     def _json_safe(self, value: Any) -> Any:
         if isinstance(value, uuid.UUID):
@@ -130,22 +153,29 @@ class DbWriteEventPublisher:
                 perf_trace=perf_trace,
             )
 
-        await self._enqueue(
-            event_type=EVENT_TURN_CLEANED,
-            payload={
-                "turn_id": turn_id,
-                "cleaned_list": cleaned_list or [],
-                "normalized_list": normalized_list or [],
-                "is_small_talk": is_small_talk,
-                "needs_web_search": needs_web_search,
-                "calming_response": calming_response or "",
-                "small_talk_response": small_talk_response or "",
-                "classification": classification,
-            },
-            span_name="db_event_enqueue_cleaning",
-            perf_trace=perf_trace,
-            fallback=fallback,
-        )
+        payload = {
+            "turn_id": turn_id,
+            "cleaned_list": cleaned_list or [],
+            "normalized_list": normalized_list or [],
+            "is_small_talk": is_small_talk,
+            "needs_web_search": needs_web_search,
+            "calming_response": calming_response or "",
+            "small_talk_response": small_talk_response or "",
+            "classification": classification,
+        }
+
+        async def enqueue_in_background() -> None:
+            await self._enqueue(
+                event_type=EVENT_TURN_CLEANED,
+                payload=payload,
+                span_name="db_event_enqueue_cleaning",
+                perf_trace=None,
+                fallback=fallback,
+            )
+
+        with self._span(perf_trace, "db_event_enqueue_cleaning_submit", event_type=EVENT_TURN_CLEANED):
+            task = asyncio.create_task(enqueue_in_background())
+            self._track_background_task(task)
         return norm_pairs
 
     async def finish_turn(
@@ -267,6 +297,76 @@ class DbWriteEventPublisher:
             fallback=fallback,
         )
 
+    async def mark_small_talk_cache_hits(
+        self,
+        cache_ids: list[uuid.UUID],
+        *,
+        fallback: Optional[Fallback] = None,
+        perf_trace=None,
+    ) -> None:
+        if not cache_ids:
+            return
+
+        await self._enqueue(
+            event_type=EVENT_SMALL_TALK_CACHE_HITS,
+            payload={"cache_ids": cache_ids},
+            span_name="db_event_enqueue_small_talk_cache",
+            perf_trace=perf_trace,
+            fallback=fallback,
+        )
+
+    async def save_small_talk_cache_entries(
+        self,
+        entries: list[SmallTalkCacheEntry],
+        *,
+        fallback: Optional[Fallback] = None,
+        perf_trace=None,
+    ) -> bool:
+        safe_entries: list[dict[str, Any]] = []
+        for entry in entries or []:
+            if not entry.embedding:
+                logger.warning(
+                    "Small-talk cache save skipped entry with no embedding normalized_query=%r",
+                    entry.normalized_query,
+                )
+                continue
+
+            item = entry.classification
+            expires_at = entry.expires_at or (
+                datetime.now(timezone.utc) + timedelta(days=config.SMALL_TALK_CACHE_TTL_DAYS)
+            )
+            query_hash = entry.query_hash or small_talk_cache_query_hash(
+                normalized_query=entry.normalized_query,
+                small_talk_type=entry.small_talk_type,
+            )
+            safe_entries.append({
+                "cache_id": entry.cache_id or uuid.uuid4(),
+                "query_text": entry.query_text,
+                "normalized_query": entry.normalized_query,
+                "normalized_query_hash": query_hash,
+                "response_text": entry.response_text,
+                "embedding": entry.embedding,
+                "small_talk_type": entry.small_talk_type,
+                "intent": item.intent,
+                "category": item.category,
+                "subcategory": item.subcategory or "",
+                "embedding_model": config.EMBEDDING_MODEL,
+                "cache_version": config.SMALL_TALK_CACHE_VERSION,
+                "prompt_version": config.SMALL_TALK_CACHE_PROMPT_VERSION,
+                "expires_at": expires_at,
+            })
+
+        if not safe_entries:
+            return False
+
+        return await self._enqueue(
+            event_type=EVENT_SMALL_TALK_CACHE_SAVE,
+            payload={"entries": safe_entries},
+            span_name="db_event_enqueue_small_talk_cache",
+            perf_trace=perf_trace,
+            fallback=fallback,
+        )
+
     async def save_semantic_cache(
         self,
         *,
@@ -359,6 +459,21 @@ def semantic_cache_query_hash(
         category or "",
         subcategory or "",
         normalized_query or "",
+    ])
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def small_talk_cache_query_hash(
+    *,
+    normalized_query: str,
+    small_talk_type: str,
+) -> str:
+    raw = "|".join([
+        config.SMALL_TALK_CACHE_VERSION,
+        config.SMALL_TALK_CACHE_PROMPT_VERSION,
+        config.EMBEDDING_MODEL,
+        small_talk_type,
+        normalized_query,
     ])
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 

@@ -26,6 +26,8 @@ from app.services.db_write_event_service import (
     EVENT_MESSAGES_INSERT,
     EVENT_SEMANTIC_CACHE_HITS,
     EVENT_SEMANTIC_CACHE_SAVE,
+    EVENT_SMALL_TALK_CACHE_HITS,
+    EVENT_SMALL_TALK_CACHE_SAVE,
     EVENT_TURN_CLEANED,
     EVENT_TURN_FINISHED,
     vector_literal,
@@ -272,6 +274,22 @@ class DbWriteWorker:
             await self._save_semantic_cache(conn, payload)
             return
 
+        if event_type == EVENT_SMALL_TALK_CACHE_HITS:
+            cache_ids = [uuid.UUID(str(cache_id)) for cache_id in payload.get("cache_ids") or []]
+            if cache_ids:
+                await conn.execute("""
+                    UPDATE small_talk_response_cache
+                    SET hit_count = hit_count + 1,
+                        last_hit_at = NOW(),
+                        updated_at = NOW()
+                    WHERE cache_id = ANY($1::uuid[])
+                """, cache_ids)
+            return
+
+        if event_type == EVENT_SMALL_TALK_CACHE_SAVE:
+            await self._save_small_talk_cache(conn, payload)
+            return
+
         raise ValueError(f"Unknown DB write event type: {event_type}")
 
     async def _save_semantic_cache(self, conn, payload: dict[str, Any]) -> None:
@@ -338,6 +356,66 @@ class DbWriteWorker:
         payload["kb_version"],
         datetime.fromisoformat(payload["expires_at"]),
         )
+
+    async def _save_small_talk_cache(self, conn, payload: dict[str, Any]) -> None:
+        for entry in payload.get("entries") or []:
+            await conn.fetchrow("""
+                INSERT INTO small_talk_response_cache (
+                    cache_id,
+                    query_text,
+                    normalized_query,
+                    normalized_query_hash,
+                    response_text,
+                    embedding,
+                    small_talk_type,
+                    intent,
+                    category,
+                    subcategory,
+                    embedding_model,
+                    cache_version,
+                    prompt_version,
+                    active,
+                    expires_at,
+                    updated_at
+                )
+                VALUES (
+                    $1,$2,$3,$4,$5,$6::vector,$7,$8,$9,$10,$11,$12,$13,TRUE,$14,NOW()
+                )
+                ON CONFLICT (
+                    normalized_query_hash,
+                    small_talk_type,
+                    embedding_model,
+                    cache_version,
+                    prompt_version
+                )
+                DO UPDATE SET
+                    query_text = EXCLUDED.query_text,
+                    normalized_query = EXCLUDED.normalized_query,
+                    response_text = EXCLUDED.response_text,
+                    embedding = EXCLUDED.embedding,
+                    intent = EXCLUDED.intent,
+                    category = EXCLUDED.category,
+                    subcategory = EXCLUDED.subcategory,
+                    active = TRUE,
+                    expires_at = EXCLUDED.expires_at,
+                    updated_at = NOW()
+                RETURNING cache_id
+            """,
+            uuid.UUID(entry["cache_id"]),
+            entry["query_text"],
+            entry["normalized_query"],
+            entry["normalized_query_hash"],
+            entry["response_text"],
+            vector_literal(entry["embedding"]),
+            entry["small_talk_type"],
+            entry["intent"],
+            entry["category"],
+            entry.get("subcategory") or "",
+            entry["embedding_model"],
+            entry["cache_version"],
+            entry["prompt_version"],
+            datetime.fromisoformat(entry["expires_at"]),
+            )
 
     def _event_type_counts(self, events: list[tuple[str, dict[str, Any]]]) -> dict[str, int]:
         counts: dict[str, int] = {}
