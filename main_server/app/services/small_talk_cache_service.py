@@ -79,6 +79,18 @@ _LISTENING_CHECK_RE = re.compile(
     r")\b",
     re.IGNORECASE,
 )
+_AGREEMENT_DISAGREEMENT_RE = re.compile(
+    r"^(?:"
+    r"yes|yeah|yep|yup|yea|sure|ok|okay|alright|all right|"
+    r"correct|right|exactly|absolutely|definitely|please do|do it|"
+    r"go ahead|sounds good|that works|"
+    r"no|nope|nah|not now|not really|no thanks|no thank you|"
+    r"don't|dont|cancel|stop|"
+    r"no worries|all good|that's all right|thats all right|"
+    r"that's alright|thats alright"
+    r")$",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -222,8 +234,6 @@ class SmallTalkCacheService:
             return "farewell"
         if re.search(r"\b(your name|who are you|what are you|are you bugsy)\b", normalized):
             return "identity"
-        if re.search(r"\b(that's all right|thats all right|that's alright|thats alright|no worries|all good)\b", normalized):
-            return "acknowledgement"
         if _HEARING_CHECK_RE.search(normalized):
             return "greeting"
         if _PRESENCE_CHECK_RE.search(normalized):
@@ -251,6 +261,9 @@ class SmallTalkCacheService:
         normalized = self.clean_lookup_text(text)
         if not normalized:
             return False, "empty"
+
+        if _AGREEMENT_DISAGREEMENT_RE.fullmatch(normalized):
+            return False, "agreement_disagreement"
 
         word_count = len(normalized.split())
         if word_count > config.SMALL_TALK_CACHE_MAX_WORDS:

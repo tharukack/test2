@@ -1055,13 +1055,31 @@ class SmallTalkCacheServiceTests(unittest.TestCase):
         self.assertFalse(safe)
         self.assertEqual(status, "blocked_keyword")
 
-    def test_all_right_acknowledgement_is_safe_after_cleanup(self):
+    def test_all_right_acknowledgement_is_not_safe_after_cleanup(self):
         cleaned = self.service.clean_lookup_text("No, no, no, no, I say that's all right.")
         safe, status = self.service.is_safe_lookup_text("No, no, no, no, I say that's all right.")
 
         self.assertEqual(cleaned, "no i say that's all right")
-        self.assertTrue(safe)
-        self.assertEqual(status, "acknowledgement")
+        self.assertFalse(safe)
+        self.assertEqual(status, "unknown_small_talk_type")
+
+    def test_agreement_text_does_not_use_small_talk_cache(self):
+        safe, status = self.service.is_safe_lookup_text("Okay.")
+
+        self.assertFalse(safe)
+        self.assertEqual(status, "agreement_disagreement")
+
+    def test_disagreement_text_does_not_use_small_talk_cache(self):
+        safe, status = self.service.is_safe_lookup_text("No thanks.")
+
+        self.assertFalse(safe)
+        self.assertEqual(status, "agreement_disagreement")
+
+    def test_no_worries_does_not_use_small_talk_cache(self):
+        safe, status = self.service.is_safe_lookup_text("No worries.")
+
+        self.assertFalse(safe)
+        self.assertEqual(status, "agreement_disagreement")
 
     def test_pure_question_small_talk_is_save_eligible(self):
         llm_output = _clean_response(
