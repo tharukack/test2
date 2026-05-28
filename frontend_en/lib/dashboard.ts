@@ -127,6 +127,18 @@ function buildSessionFilters(filters: DashboardFilters): SqlParts {
     params.push(`%${filters.subcategory}%`);
   }
 
+  if (filters.responseSource) {
+    conditions.push(`
+      EXISTS (
+        SELECT 1
+        FROM conversation_turns t
+        WHERE t.session_id = s.session_id
+          AND COALESCE(t.response_source, '') ILIKE $${index++}
+      )
+    `);
+    params.push(`%${filters.responseSource}%`);
+  }
+
   return {
     whereSql: conditions.length ? `WHERE ${conditions.join(" AND ")}` : "",
     params,
@@ -156,6 +168,8 @@ function mapSessionRow(row: Record<string, unknown>): SessionListItem {
     lastMessageAt: row.last_message_at ? String(row.last_message_at) : null,
     smallTalkTurns: Number(row.small_talk_turns ?? 0),
     webSearchTurns: Number(row.web_search_turns ?? 0),
+    semanticCacheTurns: Number(row.semantic_cache_turns ?? 0),
+    smallTalkCacheTurns: Number(row.small_talk_cache_turns ?? 0),
     canEndManually,
   };
 }
@@ -324,7 +338,9 @@ export async function getConversations(filters: DashboardFilters): Promise<Sessi
         COUNT(DISTINCT m.message_id)::int AS message_count,
         MAX(m.created_at) AS last_message_at,
         COUNT(DISTINCT t.turn_id) FILTER (WHERE t.is_small_talk = TRUE)::int AS small_talk_turns,
-        COUNT(DISTINCT t.turn_id) FILTER (WHERE t.needs_web_search = TRUE)::int AS web_search_turns
+        COUNT(DISTINCT t.turn_id) FILTER (WHERE t.needs_web_search = TRUE)::int AS web_search_turns,
+        COUNT(DISTINCT t.turn_id) FILTER (WHERE t.semantic_cache_hit = TRUE)::int AS semantic_cache_turns,
+        COUNT(DISTINCT t.turn_id) FILTER (WHERE t.small_talk_cache_hit = TRUE)::int AS small_talk_cache_turns
       FROM conversation_sessions s
       LEFT JOIN user_data ud ON ud.patient_id = s.patient_id
       LEFT JOIN conversation_turns t ON t.session_id = s.session_id
@@ -367,7 +383,9 @@ export async function getConversationDetail(sessionId: string): Promise<SessionD
         COUNT(DISTINCT m.message_id)::int AS message_count,
         MAX(m.created_at) AS last_message_at,
         COUNT(DISTINCT t.turn_id) FILTER (WHERE t.is_small_talk = TRUE)::int AS small_talk_turns,
-        COUNT(DISTINCT t.turn_id) FILTER (WHERE t.needs_web_search = TRUE)::int AS web_search_turns
+        COUNT(DISTINCT t.turn_id) FILTER (WHERE t.needs_web_search = TRUE)::int AS web_search_turns,
+        COUNT(DISTINCT t.turn_id) FILTER (WHERE t.semantic_cache_hit = TRUE)::int AS semantic_cache_turns,
+        COUNT(DISTINCT t.turn_id) FILTER (WHERE t.small_talk_cache_hit = TRUE)::int AS small_talk_cache_turns
       FROM conversation_sessions s
       LEFT JOIN user_data ud ON ud.patient_id = s.patient_id
       LEFT JOIN conversation_turns t ON t.session_id = s.session_id
@@ -416,6 +434,14 @@ export async function getConversationDetail(sessionId: string): Promise<SessionD
           calming_response,
           small_talk_response,
           final_response_text,
+          response_source,
+          semantic_cache_hit,
+          semantic_cache_score,
+          semantic_cache_mode,
+          semantic_cache_ids,
+          semantic_cache_combiner_model,
+          small_talk_cache_hit,
+          small_talk_cache_score,
           status,
           created_at,
           updated_at,
@@ -456,6 +482,14 @@ export async function getConversationDetail(sessionId: string): Promise<SessionD
     calmingResponse: row.calming_response ? String(row.calming_response) : null,
     smallTalkResponse: row.small_talk_response ? String(row.small_talk_response) : null,
     finalResponseText: row.final_response_text ? String(row.final_response_text) : null,
+    responseSource: row.response_source ? String(row.response_source) : null,
+    semanticCacheHit: Boolean(row.semantic_cache_hit),
+    semanticCacheScore: row.semantic_cache_score == null ? null : Number(row.semantic_cache_score),
+    semanticCacheMode: row.semantic_cache_mode ? String(row.semantic_cache_mode) : null,
+    semanticCacheIds: Array.isArray(row.semantic_cache_ids) ? row.semantic_cache_ids.map(String) : null,
+    semanticCacheCombinerModel: row.semantic_cache_combiner_model ? String(row.semantic_cache_combiner_model) : null,
+    smallTalkCacheHit: Boolean(row.small_talk_cache_hit),
+    smallTalkCacheScore: row.small_talk_cache_score == null ? null : Number(row.small_talk_cache_score),
     status: String(row.status),
     createdAt: String(row.created_at),
     updatedAt: row.updated_at ? String(row.updated_at) : null,
@@ -474,8 +508,12 @@ export async function getConversationDetail(sessionId: string): Promise<SessionD
   const intentMap = new Map<string, number>();
   const categoryMap = new Map<string, number>();
   const subcategoryMap = new Map<string, number>();
+  const responseSourceMap = new Map<string, number>();
 
   for (const turn of turns) {
+    const source = turn.responseSource || "unknown";
+    responseSourceMap.set(source, (responseSourceMap.get(source) ?? 0) + 1);
+
     for (const item of turn.classification ?? []) {
       intentMap.set(item.intent, (intentMap.get(item.intent) ?? 0) + 1);
       categoryMap.set(item.category, (categoryMap.get(item.category) ?? 0) + 1);
@@ -492,9 +530,14 @@ export async function getConversationDetail(sessionId: string): Promise<SessionD
       intentCounts: countValues(Array.from(intentMap.entries()).map(([label, value]) => ({ label, value }))),
       categoryCounts: countValues(Array.from(categoryMap.entries()).map(([label, value]) => ({ label, value }))),
       subcategoryCounts: countValues(Array.from(subcategoryMap.entries()).map(([label, value]) => ({ label, value }))),
+      responseSourceCounts: countValues(
+        Array.from(responseSourceMap.entries()).map(([label, value]) => ({ label, value })),
+      ),
       kbHitRate: safeRate(turns.filter((turn) => (turn.kbItemIds?.length ?? 0) > 0).length, turns.length),
       webSearchRate: safeRate(turns.filter((turn) => turn.needsWebSearch).length, turns.length),
       smallTalkRate: safeRate(turns.filter((turn) => turn.isSmallTalk).length, turns.length),
+      semanticCacheRate: safeRate(turns.filter((turn) => turn.semanticCacheHit).length, turns.length),
+      smallTalkCacheRate: safeRate(turns.filter((turn) => turn.smallTalkCacheHit).length, turns.length),
     },
   };
 }
@@ -524,7 +567,9 @@ export async function endConversationSessionManually(sessionId: string): Promise
         0::int AS message_count,
         NULL::timestamptz AS last_message_at,
         0::int AS small_talk_turns,
-        0::int AS web_search_turns
+        0::int AS web_search_turns,
+        0::int AS semantic_cache_turns,
+        0::int AS small_talk_cache_turns
     `,
     [sessionId],
   );
@@ -562,7 +607,7 @@ export async function getInsights(filters: DashboardFilters): Promise<InsightsPa
   const db = getDb();
   const { whereSql, params } = buildSessionFilters(filters);
 
-  const [sessionStatusResult, messageRoleResult, classificationResult, rateResult] = await Promise.all([
+  const [sessionStatusResult, messageRoleResult, classificationResult, responseSourceResult, rateResult] = await Promise.all([
     db.query(
       `
         SELECT s.status AS label, COUNT(*)::int AS value
@@ -599,6 +644,18 @@ export async function getInsights(filters: DashboardFilters): Promise<InsightsPa
     ),
     db.query(
       `
+        SELECT COALESCE(NULLIF(t.response_source, ''), 'unknown') AS label, COUNT(*)::int AS value
+        FROM conversation_turns t
+        INNER JOIN conversation_sessions s ON s.session_id = t.session_id
+        ${whereSql}
+        GROUP BY 1
+        ORDER BY value DESC, label ASC
+        LIMIT 12
+      `,
+      params,
+    ),
+    db.query(
+      `
         WITH filtered_sessions AS (
           SELECT s.session_id
           FROM conversation_sessions s
@@ -618,6 +675,8 @@ export async function getInsights(filters: DashboardFilters): Promise<InsightsPa
           COUNT(*) FILTER (WHERE is_small_talk = TRUE)::int AS small_talk_turns,
           COUNT(*) FILTER (WHERE needs_web_search = TRUE)::int AS web_search_turns,
           COUNT(*) FILTER (WHERE COALESCE(jsonb_array_length(kb_item_ids), 0) > 0)::int AS kb_hit_turns,
+          COUNT(*) FILTER (WHERE semantic_cache_hit = TRUE)::int AS semantic_cache_turns,
+          COUNT(*) FILTER (WHERE small_talk_cache_hit = TRUE)::int AS small_talk_cache_turns,
           (SELECT COUNT(*)::int FROM filtered_turns) AS total_turns,
           (SELECT COUNT(*) FILTER (WHERE synced_with_hb = TRUE)::int FROM filtered_messages) AS synced_messages,
           (SELECT COUNT(*)::int FROM filtered_messages) AS total_messages
@@ -656,12 +715,18 @@ export async function getInsights(filters: DashboardFilters): Promise<InsightsPa
       intents: countMap("intent"),
       categories: countMap("category"),
       subcategories: countMap("subcategory"),
+      responseSources: responseSourceResult.rows.map((row) => ({
+        label: String(row.label),
+        value: Number(row.value),
+      })),
     },
     rates: {
       smallTalkRate: safeRate(Number(rateRow.small_talk_turns ?? 0), totalTurns),
       webSearchRate: safeRate(Number(rateRow.web_search_turns ?? 0), totalTurns),
       kbHitRate: safeRate(Number(rateRow.kb_hit_turns ?? 0), totalTurns),
       syncedWithHbRate: safeRate(Number(rateRow.synced_messages ?? 0), totalMessages),
+      semanticCacheRate: safeRate(Number(rateRow.semantic_cache_turns ?? 0), totalTurns),
+      smallTalkCacheRate: safeRate(Number(rateRow.small_talk_cache_turns ?? 0), totalTurns),
     },
   };
 }
@@ -670,7 +735,7 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
   const db = getDb();
   const { whereSql, params } = buildSessionFilters(filters);
 
-  const [result, statusResult, osResult, appVersionResult, chats, messages, turns] = await Promise.all([
+  const [result, statusResult, osResult, appVersionResult, responseSourceResult, chats, messages, turns] = await Promise.all([
     db.query(
     `
       WITH filtered_sessions AS (
@@ -730,7 +795,34 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
             ) / NULLIF((SELECT COUNT(*)::float FROM filtered_turns), 0)
           ) * 100,
           0
-        )::float AS small_talk_rate
+        )::float AS small_talk_rate,
+        COALESCE(
+          (
+            (
+              SELECT COUNT(*) FILTER (WHERE semantic_cache_hit = TRUE OR small_talk_cache_hit = TRUE)::float
+              FROM filtered_turns
+            ) / NULLIF((SELECT COUNT(*)::float FROM filtered_turns), 0)
+          ) * 100,
+          0
+        )::float AS cache_hit_rate,
+        COALESCE(
+          (
+            (
+              SELECT COUNT(*) FILTER (WHERE semantic_cache_hit = TRUE)::float
+              FROM filtered_turns
+            ) / NULLIF((SELECT COUNT(*)::float FROM filtered_turns), 0)
+          ) * 100,
+          0
+        )::float AS semantic_cache_rate,
+        COALESCE(
+          (
+            (
+              SELECT COUNT(*) FILTER (WHERE small_talk_cache_hit = TRUE)::float
+              FROM filtered_turns
+            ) / NULLIF((SELECT COUNT(*)::float FROM filtered_turns), 0)
+          ) * 100,
+          0
+        )::float AS small_talk_cache_rate
     `,
     params,
   ),
@@ -768,6 +860,18 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
       `,
       params,
     ),
+    db.query(
+      `
+        SELECT COALESCE(NULLIF(t.response_source, ''), 'unknown') AS label, COUNT(*)::int AS value
+        FROM conversation_turns t
+        INNER JOIN conversation_sessions s ON s.session_id = t.session_id
+        ${whereSql}
+        GROUP BY 1
+        ORDER BY value DESC, label ASC
+        LIMIT 8
+      `,
+      params,
+    ),
     getTrendSeries("conversation_sessions", "started_at", filters),
     getTrendSeries("conversation_messages", "created_at", filters),
     getTrendSeries("conversation_turns", "created_at", filters),
@@ -785,6 +889,9 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
       totalMessages: Number(row.total_messages ?? 0),
       kbHitRate: Number(row.kb_hit_rate ?? 0),
       smallTalkRate: Number(row.small_talk_rate ?? 0),
+      cacheHitRate: Number(row.cache_hit_rate ?? 0),
+      semanticCacheRate: Number(row.semantic_cache_rate ?? 0),
+      smallTalkCacheRate: Number(row.small_talk_cache_rate ?? 0),
     },
     trends: {
       chats,
@@ -795,6 +902,7 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
       status: statusResult.rows.map((row) => ({ label: String(row.label), value: Number(row.value) })),
       os: osResult.rows.map((row) => ({ label: String(row.label), value: Number(row.value) })),
       appVersions: appVersionResult.rows.map((row) => ({ label: String(row.label), value: Number(row.value) })),
+      responseSources: responseSourceResult.rows.map((row) => ({ label: String(row.label), value: Number(row.value) })),
     },
   };
 }

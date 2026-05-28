@@ -62,6 +62,7 @@ export function parseFilters(input: URLSearchParams | Record<string, string | st
     intent: normalizeText(params.get("intent")),
     category: normalizeText(params.get("category")),
     subcategory: normalizeText(params.get("subcategory")),
+    responseSource: normalizeText(params.get("responseSource")),
     page: clampPositiveInt(params.get("page"), 1),
     pageSize: clampPositiveInt(params.get("pageSize"), DEFAULT_PAGE_SIZE),
     sortBy: SORT_FIELDS.has(sortBy) ? (sortBy as DashboardFilters["sortBy"]) : "started_at",

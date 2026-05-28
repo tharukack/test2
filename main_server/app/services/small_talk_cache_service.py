@@ -483,10 +483,10 @@ class SmallTalkCacheService:
                 ))
 
             await asyncio.to_thread(self._swap_index, entries)
-            logger.info("Loaded small-talk cache index entries=%s", len(entries))
+            logger.info("✅ Loaded small-talk cache index entries=%s", len(entries))
 
         except Exception:
-            logger.exception("Small-talk cache index load failed")
+            logger.exception("❌ Small-talk cache index load failed")
 
     async def upsert_entries(self, entries: list[SmallTalkCacheEntry]) -> None:
         if not entries:

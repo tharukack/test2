@@ -1,62 +1,88 @@
-import { formatDateTime, formatDuration } from "@/lib/format";
+import { SourceBadge } from "@/components/SourceBadge";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatDateTime, formatDuration, formatPercent } from "@/lib/format";
 import { SessionTurn } from "@/lib/types";
 
 type TurnListProps = {
   turns: SessionTurn[];
 };
 
+function formatScore(value: number | null) {
+  if (value === null || Number.isNaN(value)) {
+    return "-";
+  }
+  return formatPercent(value * 100);
+}
+
 export function TurnList({ turns }: TurnListProps) {
   return (
-    <section className="panel">
-      <div className="panel-header">
-        <h2>Turn processing</h2>
-      </div>
-      <div className="turn-list">
+    <Card>
+      <CardHeader>
+        <CardTitle>Turn processing</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
         {turns.length === 0 ? (
-          <p className="empty-copy">No turns for this session.</p>
+          <p className="text-sm text-muted-foreground">No turns for this session.</p>
         ) : (
           turns.map((turn) => (
-            <article key={turn.turnId} className="turn-card">
-              <div className="turn-header">
-                <div className="flag-stack">
-                  <span className="badge">{turn.status}</span>
-                  {turn.isSmallTalk ? <span className="badge">small talk</span> : null}
-                  {turn.needsWebSearch ? <span className="badge accent">web search</span> : null}
+            <article key={turn.turnId} className="rounded-lg border bg-background p-4">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <Badge variant="secondary">{turn.status}</Badge>
+                  <SourceBadge source={turn.responseSource} />
+                  {turn.isSmallTalk ? <Badge variant="outline">small talk</Badge> : null}
+                  {turn.needsWebSearch ? <Badge variant="warning">web search</Badge> : null}
+                  {turn.semanticCacheHit ? <Badge variant="success">semantic cache</Badge> : null}
+                  {turn.smallTalkCacheHit ? <Badge variant="success">small-talk cache</Badge> : null}
                 </div>
-                <time>{formatDateTime(turn.createdAt)}</time>
+                <time className="text-xs text-muted-foreground">{formatDateTime(turn.createdAt)}</time>
               </div>
-              <div className="turn-grid">
+
+              <div className="grid gap-4 lg:grid-cols-2">
                 <div>
-                  <h3>Raw query</h3>
-                  <p>{turn.rawQuery}</p>
+                  <h3 className="text-xs font-semibold uppercase text-muted-foreground">Raw query</h3>
+                  <p className="mt-1 text-sm">{turn.rawQuery}</p>
                 </div>
                 <div>
-                  <h3>Normalized queries</h3>
-                  <p>{turn.normalizedQueries?.join(", ") || "—"}</p>
+                  <h3 className="text-xs font-semibold uppercase text-muted-foreground">Normalized queries</h3>
+                  <p className="mt-1 text-sm">{turn.normalizedQueries?.join(", ") || "-"}</p>
                 </div>
                 <div>
-                  <h3>Classification</h3>
-                  <p>
-                    {turn.classification?.map((item) => `${item.intent} / ${item.category} / ${item.subcategory}`).join(" | ") || "—"}
+                  <h3 className="text-xs font-semibold uppercase text-muted-foreground">Classification</h3>
+                  <p className="mt-1 text-sm">
+                    {turn.classification
+                      ?.map((item) => `${item.intent} / ${item.category} / ${item.subcategory}`)
+                      .join(" | ") || "-"}
                   </p>
                 </div>
                 <div>
-                  <h3>Final response</h3>
-                  <p>{turn.finalResponseText || turn.smallTalkResponse || turn.calmingResponse || "—"}</p>
+                  <h3 className="text-xs font-semibold uppercase text-muted-foreground">Cache details</h3>
+                  <p className="mt-1 text-sm">
+                    Semantic {formatScore(turn.semanticCacheScore)}
+                    {turn.semanticCacheMode ? ` (${turn.semanticCacheMode})` : ""}; small-talk{" "}
+                    {formatScore(turn.smallTalkCacheScore)}
+                  </p>
                 </div>
                 <div>
-                  <h3>KB item IDs</h3>
-                  <p>{turn.kbItemIds?.join(", ") || "—"}</p>
+                  <h3 className="text-xs font-semibold uppercase text-muted-foreground">KB item IDs</h3>
+                  <p className="mt-1 text-sm">{turn.kbItemIds?.join(", ") || "-"}</p>
                 </div>
                 <div>
-                  <h3>Duration</h3>
-                  <p>{formatDuration(turn.durationSeconds)}</p>
+                  <h3 className="text-xs font-semibold uppercase text-muted-foreground">Duration</h3>
+                  <p className="mt-1 text-sm">{formatDuration(turn.durationSeconds)}</p>
+                </div>
+                <div className="lg:col-span-2">
+                  <h3 className="text-xs font-semibold uppercase text-muted-foreground">Final response</h3>
+                  <p className="mt-1 whitespace-pre-wrap text-sm leading-6">
+                    {turn.finalResponseText || turn.smallTalkResponse || turn.calmingResponse || "-"}
+                  </p>
                 </div>
               </div>
             </article>
           ))
         )}
-      </div>
-    </section>
+      </CardContent>
+    </Card>
   );
 }

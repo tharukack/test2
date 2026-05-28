@@ -11,6 +11,7 @@ export type DashboardFilters = {
   intent: string;
   category: string;
   subcategory: string;
+  responseSource: string;
   page: number;
   pageSize: number;
   sortBy: "started_at" | "ended_at" | "patient_id" | "status";
@@ -48,6 +49,9 @@ export type DashboardOverview = {
     totalMessages: number;
     kbHitRate: number;
     smallTalkRate: number;
+    cacheHitRate: number;
+    semanticCacheRate: number;
+    smallTalkCacheRate: number;
   };
   trends: {
     chats: Array<{ day: string; value: number }>;
@@ -58,6 +62,7 @@ export type DashboardOverview = {
     status: Array<{ label: string; value: number }>;
     os: Array<{ label: string; value: number }>;
     appVersions: Array<{ label: string; value: number }>;
+    responseSources: Array<{ label: string; value: number }>;
   };
 };
 
@@ -75,6 +80,8 @@ export type SessionListItem = {
   lastMessageAt: string | null;
   smallTalkTurns: number;
   webSearchTurns: number;
+  semanticCacheTurns: number;
+  smallTalkCacheTurns: number;
   canEndManually: boolean;
 };
 
@@ -133,6 +140,14 @@ export type SessionTurn = {
   calmingResponse: string | null;
   smallTalkResponse: string | null;
   finalResponseText: string | null;
+  responseSource: string | null;
+  semanticCacheHit: boolean;
+  semanticCacheScore: number | null;
+  semanticCacheMode: string | null;
+  semanticCacheIds: string[] | null;
+  semanticCacheCombinerModel: string | null;
+  smallTalkCacheHit: boolean;
+  smallTalkCacheScore: number | null;
   status: string;
   createdAt: string;
   updatedAt: string | null;
@@ -149,9 +164,12 @@ export type SessionDetail = {
     intentCounts: Array<{ label: string; value: number }>;
     categoryCounts: Array<{ label: string; value: number }>;
     subcategoryCounts: Array<{ label: string; value: number }>;
+    responseSourceCounts: Array<{ label: string; value: number }>;
     kbHitRate: number;
     webSearchRate: number;
     smallTalkRate: number;
+    semanticCacheRate: number;
+    smallTalkCacheRate: number;
   };
 };
 
@@ -162,12 +180,15 @@ export type InsightsPayload = {
     intents: Array<{ label: string; value: number }>;
     categories: Array<{ label: string; value: number }>;
     subcategories: Array<{ label: string; value: number }>;
+    responseSources: Array<{ label: string; value: number }>;
   };
   rates: {
     smallTalkRate: number;
     webSearchRate: number;
     kbHitRate: number;
     syncedWithHbRate: number;
+    semanticCacheRate: number;
+    smallTalkCacheRate: number;
   };
 };
 

@@ -28,6 +28,9 @@ describe("getDashboardOverview", async () => {
             total_messages: 42,
             kb_hit_rate: 61.2,
             small_talk_rate: 14.3,
+            cache_hit_rate: 27.7,
+            semantic_cache_rate: 22.2,
+            small_talk_cache_rate: 5.5,
           },
         ],
       })
@@ -39,6 +42,9 @@ describe("getDashboardOverview", async () => {
       })
       .mockResolvedValueOnce({
         rows: [{ label: "1.0.0", value: 2 }],
+      })
+      .mockResolvedValueOnce({
+        rows: [{ label: "semantic_cache_single", value: 6 }],
       })
       .mockResolvedValueOnce({
         rows: [
@@ -72,6 +78,7 @@ describe("getDashboardOverview", async () => {
       intent: "",
       category: "",
       subcategory: "",
+      responseSource: "",
       page: 1,
       pageSize: 25,
       sortBy: "started_at",
@@ -86,13 +93,108 @@ describe("getDashboardOverview", async () => {
     expect(result.kpis.totalMessages).toBe(42);
     expect(result.kpis.kbHitRate).toBe(61.2);
     expect(result.kpis.smallTalkRate).toBe(14.3);
+    expect(result.kpis.cacheHitRate).toBe(27.7);
+    expect(result.kpis.semanticCacheRate).toBe(22.2);
+    expect(result.kpis.smallTalkCacheRate).toBe(5.5);
     expect(result.trends.chats).toEqual([
       { day: "2026-04-01", value: 3 },
       { day: "2026-04-02", value: 5 },
     ]);
     expect(result.distributions.os).toEqual([{ label: "iOS", value: 3 }]);
     expect(result.distributions.appVersions).toEqual([{ label: "1.0.0", value: 2 }]);
-    expect(query).toHaveBeenCalledTimes(7);
+    expect(result.distributions.responseSources).toEqual([{ label: "semantic_cache_single", value: 6 }]);
+    expect(query).toHaveBeenCalledTimes(8);
+  });
+});
+
+describe("getConversationDetail", async () => {
+  const { getConversationDetail } = await import("@/lib/dashboard");
+
+  beforeEach(() => {
+    query.mockReset();
+  });
+
+  it("maps response source and cache metadata from turn rows", async () => {
+    const sessionId = "11111111-1111-4111-8111-111111111111";
+    const turnId = "22222222-2222-4222-8222-222222222222";
+
+    query
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            session_id: sessionId,
+            patient_id: "patient-1",
+            user_display_name: "Patient One",
+            device_id: "device-1",
+            started_at: "2026-04-01T00:00:00.000Z",
+            ended_at: null,
+            status: "active",
+            can_end_manually: false,
+            duration_seconds: 60,
+            turn_count: 1,
+            message_count: 1,
+            last_message_at: "2026-04-01T00:00:03.000Z",
+            small_talk_turns: 0,
+            web_search_turns: 0,
+            semantic_cache_turns: 1,
+            small_talk_cache_turns: 0,
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            message_id: "33333333-3333-4333-8333-333333333333",
+            turn_id: turnId,
+            patient_id: "patient-1",
+            role: "assistant",
+            text: "Cached answer",
+            synced_with_hb: false,
+            created_at: "2026-04-01T00:00:03.000Z",
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            turn_id: turnId,
+            request_id: "request-1",
+            patient_id: "patient-1",
+            raw_query: "Can I shower?",
+            cleaned_queries: ["Can I shower?"],
+            normalized_queries: ["Can I shower with HeartBug?"],
+            classification: [{ intent: "QUESTION_INTENT", category: "COMPANY_KB_Q", subcategory: "GENERAL", confidence: 0.95 }],
+            is_small_talk: false,
+            needs_web_search: false,
+            kb_item_ids: ["kb_1"],
+            calming_response: null,
+            small_talk_response: null,
+            final_response_text: "Cached answer",
+            response_source: "semantic_cache_single",
+            semantic_cache_hit: true,
+            semantic_cache_score: 0.98,
+            semantic_cache_mode: "single",
+            semantic_cache_ids: ["cache-1"],
+            semantic_cache_combiner_model: null,
+            small_talk_cache_hit: false,
+            small_talk_cache_score: null,
+            status: "completed",
+            created_at: "2026-04-01T00:00:00.000Z",
+            updated_at: "2026-04-01T00:00:02.000Z",
+            completed_at: "2026-04-01T00:00:03.000Z",
+            duration_seconds: 3,
+          },
+        ],
+      });
+
+    const result = await getConversationDetail(sessionId);
+
+    expect(result?.turns[0].responseSource).toBe("semantic_cache_single");
+    expect(result?.turns[0].semanticCacheHit).toBe(true);
+    expect(result?.turns[0].semanticCacheScore).toBe(0.98);
+    expect(result?.turns[0].semanticCacheIds).toEqual(["cache-1"]);
+    expect(result?.insights.semanticCacheRate).toBe(100);
+    expect(result?.insights.responseSourceCounts).toEqual([{ label: "semantic_cache_single", value: 1 }]);
   });
 });
 
@@ -122,6 +224,8 @@ describe("endConversationSessionManually", async () => {
           last_message_at: null,
           small_talk_turns: 0,
           web_search_turns: 0,
+          semantic_cache_turns: 0,
+          small_talk_cache_turns: 0,
         },
       ],
     });

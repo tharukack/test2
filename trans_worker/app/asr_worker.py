@@ -45,12 +45,12 @@ if ASR_DEVICE == "cuda":
 else:
     device = "cpu"
 
-logger.info("Loading ASR model on %s", device)
+logger.info("⏳ Loading ASR model on %s", device)
 
 asr_model = nemo_asr.models.ASRModel.from_pretrained(ASR_MODEL)
 asr_model.to(device).eval()
 
-logger.info("ASR model loaded on %s", device)
+logger.info("✅ ASR model loaded on %s", device)
 
 # =========================
 # Helpers

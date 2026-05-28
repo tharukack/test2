@@ -2,7 +2,11 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Button, PasswordInput, Stack, TextInput } from "@mantine/core";
+
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 export function LoginForm() {
   const router = useRouter();
@@ -37,55 +41,35 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit}>
-      <Stack gap="sm">
-        <TextInput
-          label="Username"
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="space-y-2">
+        <Label htmlFor="username">Username</Label>
+        <Input
+          id="username"
           placeholder="Enter username"
           value={username}
           onChange={(event) => setUsername(event.currentTarget.value)}
           autoComplete="username"
           required
-          styles={{
-            input: {
-              height: 48,
-              background: "rgba(244, 247, 252, 0.9)",
-              borderColor: "rgba(183, 192, 211, 0.75)",
-            },
-          }}
         />
-        <PasswordInput
-          label="Password"
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="password">Password</Label>
+        <Input
+          id="password"
+          type="password"
           placeholder="Enter password"
           value={password}
           onChange={(event) => setPassword(event.currentTarget.value)}
           autoComplete="current-password"
           required
-          styles={{
-            input: {
-              height: 48,
-              background: "rgba(244, 247, 252, 0.9)",
-              borderColor: "rgba(183, 192, 211, 0.75)",
-            },
-          }}
         />
-        {error ? <Alert color="red">{error}</Alert> : null}
+      </div>
+      {error ? <Alert variant="destructive">{error}</Alert> : null}
 
-        <Button
-          type="submit"
-          loading={pending}
-          size="md"
-          radius="xl"
-          styles={{
-            root: {
-              background: "linear-gradient(180deg, #222733 0%, #11161f 100%)",
-              boxShadow: "0 18px 28px rgba(17, 22, 31, 0.22)",
-            },
-          }}
-        >
-          Login
-        </Button>
-      </Stack>
+      <Button type="submit" disabled={pending} className="w-full">
+        {pending ? "Logging in..." : "Login"}
+      </Button>
     </form>
   );
 }

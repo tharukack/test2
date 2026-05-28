@@ -1,13 +1,76 @@
-import Link from "next/link";
+"use client";
 
+import Link from "next/link";
+import { ColumnDef } from "@tanstack/react-table";
+
+import { DataTable } from "@/components/DataTable";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDateTime, formatDuration, formatNumber } from "@/lib/format";
-import { DashboardFilters, SessionListResult } from "@/lib/types";
 import { toSearchParams } from "@/lib/filters";
+import { DashboardFilters, SessionListItem, SessionListResult } from "@/lib/types";
 
 type SessionTableProps = {
   result: SessionListResult;
   filters: DashboardFilters;
 };
+
+const columns: ColumnDef<SessionListItem>[] = [
+  {
+    accessorKey: "patientId",
+    header: "Patient",
+    cell: ({ row }) => <span className="font-mono text-xs">{row.original.patientId}</span>,
+  },
+  {
+    accessorKey: "sessionId",
+    header: "Session",
+    cell: ({ row }) => (
+      <Link href={`/chats?selectedSessionId=${row.original.sessionId}`} className="font-mono text-xs text-primary hover:underline">
+        {row.original.sessionId.slice(0, 8)}
+      </Link>
+    ),
+  },
+  {
+    accessorKey: "status",
+    header: "Status",
+    cell: ({ row }) => <Badge variant={row.original.status === "active" ? "success" : "secondary"}>{row.original.status}</Badge>,
+  },
+  {
+    accessorKey: "startedAt",
+    header: "Started",
+    cell: ({ row }) => formatDateTime(row.original.startedAt),
+  },
+  {
+    accessorKey: "endedAt",
+    header: "Ended",
+    cell: ({ row }) => formatDateTime(row.original.endedAt),
+  },
+  {
+    accessorKey: "durationSeconds",
+    header: "Duration",
+    cell: ({ row }) => formatDuration(row.original.durationSeconds),
+  },
+  {
+    accessorKey: "turnCount",
+    header: "Turns",
+  },
+  {
+    accessorKey: "messageCount",
+    header: "Messages",
+  },
+  {
+    id: "flags",
+    header: "Flags",
+    cell: ({ row }) => (
+      <div className="flex flex-wrap gap-1">
+        <Badge variant="outline">small {row.original.smallTalkTurns}</Badge>
+        <Badge variant="outline">web {row.original.webSearchTurns}</Badge>
+        <Badge variant="outline">cache {row.original.semanticCacheTurns + row.original.smallTalkCacheTurns}</Badge>
+      </div>
+    ),
+  },
+];
 
 export function SessionTable({ result, filters }: SessionTableProps) {
   const pageParams = (page: number) =>
@@ -17,73 +80,25 @@ export function SessionTable({ result, filters }: SessionTableProps) {
     });
 
   return (
-    <section className="panel">
-      <div className="panel-header split">
-        <div>
-          <h2>Conversation sessions</h2>
-          <p>{formatNumber(result.total)} matching sessions</p>
+    <Card>
+      <CardHeader>
+        <CardTitle>Conversation sessions</CardTitle>
+        <p className="text-sm text-muted-foreground">{formatNumber(result.total)} matching sessions</p>
+      </CardHeader>
+      <CardContent>
+        <DataTable columns={columns} data={result.items} emptyMessage="No sessions match the current filters." />
+        <div className="mt-4 flex items-center justify-between">
+          <Button asChild variant="outline" size="sm" aria-disabled={result.page <= 1}>
+            <a href={result.page <= 1 ? "#" : `?${pageParams(result.page - 1)}`}>Previous</a>
+          </Button>
+          <span className="text-sm text-muted-foreground">
+            Page {result.page} of {result.totalPages}
+          </span>
+          <Button asChild variant="outline" size="sm" aria-disabled={result.page >= result.totalPages}>
+            <a href={result.page >= result.totalPages ? "#" : `?${pageParams(result.page + 1)}`}>Next</a>
+          </Button>
         </div>
-      </div>
-      <div className="table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Patient</th>
-              <th>Session</th>
-              <th>Status</th>
-              <th>Started</th>
-              <th>Ended</th>
-              <th>Duration</th>
-              <th>Turns</th>
-              <th>Messages</th>
-              <th>Flags</th>
-            </tr>
-          </thead>
-          <tbody>
-            {result.items.map((item) => (
-              <tr key={item.sessionId}>
-                <td>{item.patientId}</td>
-                <td>
-                  <Link href={`/conversations/${item.sessionId}`} className="inline-link">
-                    {item.sessionId.slice(0, 8)}...
-                  </Link>
-                </td>
-                <td>
-                  <span className={`badge ${item.status === "active" ? "accent" : ""}`}>{item.status}</span>
-                </td>
-                <td>{formatDateTime(item.startedAt)}</td>
-                <td>{formatDateTime(item.endedAt)}</td>
-                <td>{formatDuration(item.durationSeconds)}</td>
-                <td>{item.turnCount}</td>
-                <td>{item.messageCount}</td>
-                <td>
-                  <div className="flag-stack">
-                    <span className="badge">small talk {item.smallTalkTurns}</span>
-                    <span className="badge">web {item.webSearchTurns}</span>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="pagination">
-        <a
-          className={`ghost-button ${result.page <= 1 ? "disabled" : ""}`}
-          href={result.page <= 1 ? "#" : `?${pageParams(result.page - 1)}`}
-        >
-          Previous
-        </a>
-        <span>
-          Page {result.page} of {result.totalPages}
-        </span>
-        <a
-          className={`ghost-button ${result.page >= result.totalPages ? "disabled" : ""}`}
-          href={result.page >= result.totalPages ? "#" : `?${pageParams(result.page + 1)}`}
-        >
-          Next
-        </a>
-      </div>
-    </section>
+      </CardContent>
+    </Card>
   );
 }

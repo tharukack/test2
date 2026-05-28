@@ -1,28 +1,93 @@
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
 
 :root {
-  --app-bg:
-    radial-gradient(circle at 20% 10%, rgba(116, 197, 255, 0.2), transparent 30%),
-    radial-gradient(circle at 80% 0%, rgba(67, 97, 238, 0.14), transparent 24%),
-    linear-gradient(180deg, #f6fbff 0%, #edf4fb 48%, #f7fbff 100%);
+  --radius: 0.5rem;
+  --background: oklch(0.985 0.006 250);
+  --foreground: oklch(0.22 0.025 260);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.53 0.17 253);
+  --primary-foreground: oklch(0.99 0.005 250);
+  --secondary: oklch(0.92 0.015 250);
+  --secondary-foreground: oklch(0.28 0.03 260);
+  --muted: oklch(0.94 0.011 250);
+  --muted-foreground: oklch(0.48 0.028 260);
+  --accent: oklch(0.91 0.05 180);
+  --accent-foreground: oklch(0.24 0.04 190);
+  --destructive: oklch(0.58 0.21 27);
+  --destructive-foreground: oklch(0.99 0.005 250);
+  --border: oklch(0.88 0.018 250);
+  --input: oklch(0.88 0.018 250);
+  --ring: oklch(0.58 0.16 253);
 }
 
-html,
-body {
-  margin: 0;
+* {
+  border-color: var(--border);
+}
+
+html {
   min-height: 100%;
 }
 
 body {
-  background: var(--app-bg);
-  color: #152033;
+  min-height: 100vh;
+  margin: 0;
+  background:
+    linear-gradient(180deg, oklch(0.985 0.008 250), oklch(0.965 0.012 240) 44%, oklch(0.985 0.006 250)),
+    var(--background);
+  color: var(--foreground);
+  font-family: var(--font-body), system-ui, sans-serif;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-heading), system-ui, sans-serif;
 }
 
 a {
   color: inherit;
   text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+::selection {
+  background: color-mix(in oklch, var(--primary), white 72%);
 }

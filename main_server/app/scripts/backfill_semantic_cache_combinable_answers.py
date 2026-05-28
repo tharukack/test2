@@ -92,7 +92,7 @@ async def backfill_combinable_answers(
     llm: LLMService | None = None,
 ) -> dict[str, int]:
     rows = await fetch_rows(limit)
-    logger.info("Found %s semantic cache rows to backfill", len(rows))
+    logger.info("⚠️ Found %s semantic cache rows to backfill", len(rows))
     if not rows:
         return {"empty": 1}
 

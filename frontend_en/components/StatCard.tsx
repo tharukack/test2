@@ -1,14 +1,17 @@
+import { Card, CardContent } from "@/components/ui/card";
+
 type StatCardProps = {
   label: string;
   value: string;
-  tone?: "default" | "accent";
 };
 
-export function StatCard({ label, value, tone = "default" }: StatCardProps) {
+export function StatCard({ label, value }: StatCardProps) {
   return (
-    <article className={`stat-card ${tone === "accent" ? "accent" : ""}`}>
-      <span>{label}</span>
-      <strong>{value}</strong>
-    </article>
+    <Card>
+      <CardContent className="p-5">
+        <span className="text-sm text-muted-foreground">{label}</span>
+        <strong className="mt-2 block text-2xl">{value}</strong>
+      </CardContent>
+    </Card>
   );
 }

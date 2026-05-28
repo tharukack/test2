@@ -1,6 +1,14 @@
 # Bugsy Insights Dashboard
 
-Standalone Next.js admin dashboard for inspecting Bugsy conversation data from Postgres only.
+Standalone Next.js admin dashboard for inspecting Bugsy conversation data from Postgres.
+
+## Stack
+
+- Next.js App Router
+- Tailwind CSS
+- shadcn/ui-style local components
+- Recharts
+- TanStack Table
 
 ## Run
 
@@ -49,6 +57,8 @@ postgresql://heartbug_user:1234@bugsy_postgres:5432/heartbug
 
 ## Notes
 
-- This module is read-only.
+- The dashboard reads conversation analytics from Postgres.
+- The manual session end action updates `conversation_sessions` for eligible sessions.
 - It does not import or modify `main_server`.
 - It does not use Redis.
+- Conversation detail views include turn response source and semantic/small-talk cache metadata when those columns are available.

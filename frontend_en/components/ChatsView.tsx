@@ -2,30 +2,24 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import {
-  Alert,
-  Badge,
-  Button,
-  Card,
-  Divider,
-  Grid,
-  Group,
-  Paper,
-  Progress,
-  ScrollArea,
-  Select,
-  Stack,
-  Text,
-  TextInput,
-  ThemeIcon,
-  Title,
-} from "@mantine/core";
-import { DatePickerInput } from "@mantine/dates";
+import { ReactNode, useState } from "react";
+import { AlertCircle } from "lucide-react";
 
+import { SourceBadge } from "@/components/SourceBadge";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Select } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
 import { formatDateTime, formatDuration, formatPercent } from "@/lib/format";
-import { formatFilterDate, toSearchParams } from "@/lib/filters";
+import { toSearchParams } from "@/lib/filters";
 import { ChatsFilterOptions, DashboardFilters, SessionDetail, SessionListItem, SessionListResult } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 type ChatsViewProps = {
   filters: DashboardFilters;
@@ -35,19 +29,8 @@ type ChatsViewProps = {
   detail: SessionDetail | null;
 };
 
-function formatDateValue(value: Date | null) {
-  if (!value) {
-    return "";
-  }
-  return formatFilterDate(value);
-}
-
-function parseDateValue(value: string) {
-  return value ? new Date(`${value}T00:00:00`) : null;
-}
-
 function formatSessionStamp(value: string) {
-  return new Intl.DateTimeFormat("en-US", {
+  return new Intl.DateTimeFormat("en-AU", {
     month: "short",
     day: "numeric",
     hour: "numeric",
@@ -74,14 +57,36 @@ function getManualEndButtonTitle(session: SessionListItem) {
   return "Available 48 hours after session start";
 }
 
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="space-y-2">
+      <Label>{label}</Label>
+      {children}
+    </div>
+  );
+}
+
+function Score({ label, value }: { label: string; value: number }) {
+  return (
+    <div>
+      <div className="mb-1 flex justify-between text-sm">
+        <span>{label}</span>
+        <span className="text-muted-foreground">{formatPercent(value)}</span>
+      </div>
+      <Progress value={value} />
+    </div>
+  );
+}
+
 export function ChatsView({ filters, options, result, selectedSessionId, detail }: ChatsViewProps) {
   const router = useRouter();
   const [userId, setUserId] = useState(filters.patientId);
   const [deviceId, setDeviceId] = useState(filters.deviceId);
   const [status, setStatus] = useState(filters.status);
   const [sessionId, setSessionId] = useState(filters.sessionId);
-  const [from, setFrom] = useState<Date | null>(parseDateValue(filters.from));
-  const [to, setTo] = useState<Date | null>(parseDateValue(filters.to));
+  const [from, setFrom] = useState(filters.from);
+  const [to, setTo] = useState(filters.to);
+  const [responseSource, setResponseSource] = useState(filters.responseSource);
   const [endingSessionId, setEndingSessionId] = useState<string | null>(null);
   const [endError, setEndError] = useState("");
 
@@ -92,8 +97,9 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
       deviceId,
       status,
       sessionId,
-      from: formatDateValue(from) || filters.from,
-      to: formatDateValue(to) || filters.to,
+      responseSource,
+      from: from || filters.from,
+      to: to || filters.to,
       page: 1,
       ...next,
     });
@@ -135,11 +141,9 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
     return (
       <Button
         type="button"
-        size={label === "End" ? "compact-xs" : "xs"}
-        variant="light"
-        color="red"
+        size="sm"
+        variant="outline"
         disabled={!session.canEndManually || (endingSessionId !== null && endingSessionId !== session.sessionId)}
-        loading={endingSessionId === session.sessionId}
         title={getManualEndButtonTitle(session)}
         onClick={(event) => {
           event.preventDefault();
@@ -147,378 +151,304 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
           void endSession(session);
         }}
       >
-        {label}
+        {endingSessionId === session.sessionId ? "Ending..." : label}
       </Button>
     );
   }
 
   return (
-    <Stack gap="md">
-      <Card
-        p="lg"
-        radius="28px"
-        style={{
-          background: "rgba(255,255,255,0.78)",
-          backdropFilter: "blur(18px)",
-        }}
-      >
-        <Stack gap="sm">
-          <Group justify="space-between">
-            <Title order={3}>Chats</Title>
-            <ThemeIcon
-              size={44}
-              radius="xl"
-              style={{ background: "linear-gradient(135deg, #2c8dff 0%, #00c18a 100%)", color: "#fff" }}
-            >
-              <Text fw={800}>C</Text>
-            </ThemeIcon>
-          </Group>
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold">Chats</h1>
+        <p className="text-sm text-muted-foreground">Inspect transcripts, response sources, cache hits, and turn metadata.</p>
+      </div>
 
-          <Grid gutter="sm" align="end">
-            <Grid.Col span={{ base: 12, md: 6, xl: 2 }}>
+      <Card>
+        <CardContent className="p-5">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-7">
+            <Field label="User">
               <Select
-                label="User"
                 value={userId}
-                onChange={(value) => {
-                  setUserId(value ?? "");
+                onChange={(event) => {
+                  setUserId(event.currentTarget.value);
                   setDeviceId("");
                 }}
-                data={[{ value: "", label: "All users" }, ...options.users]}
-                searchable
-              />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, md: 6, xl: 2 }}>
-              <Select
-                label="Device"
-                value={deviceId}
-                onChange={(value) => setDeviceId(value ?? "")}
-                disabled={!userId}
-                data={[
-                  { value: "", label: userId ? "All devices" : "Select user first" },
-                  ...options.devices.map((device) => ({ value: device, label: device })),
-                ]}
-                searchable
-              />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, md: 6, xl: 2 }}>
-              <Select
-                label="Status"
-                value={status}
-                onChange={(value) => setStatus(value ?? "")}
-                data={[
-                  { value: "", label: "All" },
-                  { value: "active", label: "Active" },
-                  { value: "ended", label: "Ended" },
-                  { value: "completed", label: "Completed" },
-                  { value: "started", label: "Started" },
-                ]}
-              />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, md: 6, xl: 2 }}>
-              <TextInput
-                label="Session"
-                value={sessionId}
-                onChange={(event) => setSessionId(event.currentTarget.value)}
-                placeholder="Session id"
-              />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, md: 6, xl: 2 }}>
-              <DatePickerInput label="From" value={from} onChange={setFrom} clearable />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, md: 6, xl: 2 }}>
-              <DatePickerInput label="To" value={to} onChange={setTo} clearable />
-            </Grid.Col>
-          </Grid>
+              >
+                <option value="">All users</option>
+                {options.users.map((user) => (
+                  <option key={user.value} value={user.value}>
+                    {user.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Device">
+              <Select value={deviceId} onChange={(event) => setDeviceId(event.currentTarget.value)} disabled={!userId}>
+                <option value="">{userId ? "All devices" : "Select user first"}</option>
+                {options.devices.map((device) => (
+                  <option key={device} value={device}>
+                    {device}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Status">
+              <Select value={status} onChange={(event) => setStatus(event.currentTarget.value)}>
+                <option value="">All</option>
+                <option value="active">Active</option>
+                <option value="ended">Ended</option>
+                <option value="completed">Completed</option>
+                <option value="started">Started</option>
+              </Select>
+            </Field>
+            <Field label="Session">
+              <Input value={sessionId} onChange={(event) => setSessionId(event.currentTarget.value)} placeholder="Session id" />
+            </Field>
+            <Field label="Source">
+              <Input value={responseSource} onChange={(event) => setResponseSource(event.currentTarget.value)} placeholder="Response source" />
+            </Field>
+            <Field label="From">
+              <Input type="date" value={from} onChange={(event) => setFrom(event.currentTarget.value)} />
+            </Field>
+            <Field label="To">
+              <Input type="date" value={to} onChange={(event) => setTo(event.currentTarget.value)} />
+            </Field>
+          </div>
 
-          <Group mt="md">
+          <div className="mt-4 flex flex-wrap gap-2">
             <Button onClick={() => apply()}>Apply filters</Button>
-            <Button component={Link} href="/chats" variant="light" color="gray">
-              Reset
+            <Button asChild variant="outline">
+              <Link href="/chats">Reset</Link>
             </Button>
-          </Group>
-        </Stack>
+          </div>
+        </CardContent>
       </Card>
 
       {endError ? (
-        <Alert color="red" variant="light" withCloseButton onClose={() => setEndError("")}>
+        <Alert variant="destructive" className="flex items-center gap-2">
+          <AlertCircle className="h-4 w-4" />
           {endError}
         </Alert>
       ) : null}
 
-      <Grid gutter="md">
-        <Grid.Col span={{ base: 12, xl: 1.75 }}>
-          <Card p="xs" h="calc(100vh - 260px)">
-            <Stack gap="xs" h="100%">
-              <Group justify="space-between">
-                <Title order={6}>Sessions</Title>
-                <Text size="xs" c="dimmed">
-                  {result.total}
-                </Text>
-              </Group>
+      <div className="grid gap-4 xl:grid-cols-[280px_minmax(0,1.35fr)_minmax(360px,0.85fr)]">
+        <Card className="xl:h-[calc(100vh-220px)]">
+          <CardHeader className="flex-row items-center justify-between space-y-0">
+            <CardTitle>Sessions</CardTitle>
+            <span className="text-sm text-muted-foreground">{result.total}</span>
+          </CardHeader>
+          <CardContent className="flex h-[520px] flex-col gap-3 xl:h-[calc(100%-72px)]">
+            <ScrollArea className="min-h-0 flex-1 pr-3">
+              <div className="space-y-2">
+                {result.items.map((item) => {
+                  const active = selectedSessionId === item.sessionId;
+                  const href = `/chats?${withSelection(filters, result.page, item.sessionId)}`;
 
-              <ScrollArea.Autosize mah="100%" offsetScrollbars>
-                <Stack gap={6}>
-                  {result.items.map((item) => {
-                    const active = selectedSessionId === item.sessionId;
-                    const href = `/chats?${withSelection(filters, result.page, item.sessionId)}`;
+                  return (
+                    <Link
+                      key={item.sessionId}
+                      href={href}
+                      className={cn(
+                        "block rounded-lg border bg-background p-3 text-sm transition-colors hover:bg-accent",
+                        active && "border-primary bg-primary/5",
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="font-medium">{formatSessionStamp(item.startedAt)}</div>
+                          <div className="font-mono text-xs text-muted-foreground">{item.sessionId.slice(0, 8)}</div>
+                        </div>
+                        <Badge variant={item.status === "active" ? "success" : "secondary"}>{item.status}</Badge>
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        <Badge variant="outline">{item.turnCount} turns</Badge>
+                        {item.semanticCacheTurns + item.smallTalkCacheTurns > 0 ? (
+                          <Badge variant="success">{item.semanticCacheTurns + item.smallTalkCacheTurns} cache</Badge>
+                        ) : null}
+                      </div>
+                    </Link>
+                  );
+                })}
+                {result.items.length === 0 ? (
+                  <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+                    No chats match the current filters.
+                  </p>
+                ) : null}
+              </div>
+            </ScrollArea>
 
-                    return (
-                      <Paper
-                        key={item.sessionId}
-                        p={8}
-                        radius="md"
-                        withBorder
-                        style={{
-                          background: active
-                            ? "linear-gradient(135deg, rgba(44,141,255,0.12), rgba(0,193,138,0.08))"
-                            : "rgba(255,255,255,0.82)",
-                          borderColor: active ? "rgba(44,141,255,0.35)" : undefined,
-                        }}
-                      >
-                        <Stack gap={4}>
-                          <Group justify="space-between" wrap="nowrap" gap={4} align="flex-start">
-                            <Text
-                              component={Link}
-                              href={href}
-                              size="xs"
-                              c="dimmed"
-                              style={{ lineHeight: 1.3, minWidth: 0 }}
-                            >
-                              {formatSessionStamp(item.startedAt)}
-                            </Text>
-                            <Badge
-                              size="xs"
-                              variant="light"
-                              color={item.status === "active" ? "green" : "gray"}
-                              style={{ flexShrink: 0 }}
-                            >
-                              {item.status}
-                            </Badge>
-                          </Group>
-                          <Group justify="space-between" wrap="nowrap" gap={4}>
-                            <Text
-                              component={Link}
-                              href={href}
-                              size="xs"
-                              c="dimmed"
-                              ff="var(--font-mono), monospace"
-                              style={{ lineHeight: 1.25, minWidth: 0 }}
-                            >
-                              {item.sessionId.slice(0, 8)}
-                            </Text>
-                            {renderManualEndButton(item)}
-                          </Group>
-                        </Stack>
-                      </Paper>
-                    );
-                  })}
-                  {result.items.length === 0 ? <Text c="dimmed">No chats match the current filters.</Text> : null}
-                </Stack>
-              </ScrollArea.Autosize>
-
-              <Group justify="space-between" gap={4}>
-                <Button
-                  component={Link}
-                  href={result.page <= 1 ? "#" : `/chats?${withSelection(filters, result.page - 1, selectedSessionId)}`}
-                  variant="light"
-                  color="gray"
-                  disabled={result.page <= 1}
-                  size="compact-xs"
-                >
+            <div className="flex items-center justify-between gap-2">
+              <Button asChild variant="outline" size="sm" aria-disabled={result.page <= 1}>
+                <Link href={result.page <= 1 ? "#" : `/chats?${withSelection(filters, result.page - 1, selectedSessionId)}`}>
                   Prev
-                </Button>
-                <Text size="xs" c="dimmed">
-                  {result.page}/{result.totalPages}
-                </Text>
-                <Button
-                  component={Link}
-                  href={
-                    result.page >= result.totalPages ? "#" : `/chats?${withSelection(filters, result.page + 1, selectedSessionId)}`
-                  }
-                  variant="light"
-                  color="gray"
-                  disabled={result.page >= result.totalPages}
-                  size="compact-xs"
+                </Link>
+              </Button>
+              <span className="text-sm text-muted-foreground">
+                {result.page}/{result.totalPages}
+              </span>
+              <Button asChild variant="outline" size="sm" aria-disabled={result.page >= result.totalPages}>
+                <Link
+                  href={result.page >= result.totalPages ? "#" : `/chats?${withSelection(filters, result.page + 1, selectedSessionId)}`}
                 >
                   Next
-                </Button>
-              </Group>
-            </Stack>
-          </Card>
-        </Grid.Col>
+                </Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
 
-        <Grid.Col span={{ base: 12, xl: 6 }}>
-          <Card p="md" h="calc(100vh - 260px)">
-            {!detail ? (
-              <Stack justify="center" align="center" h="100%">
-                <Text c="dimmed">Select a session to inspect the full transcript.</Text>
-              </Stack>
-            ) : (
-              <Stack gap="md" h="100%">
-                <Group justify="space-between" align="flex-start">
-                  <Stack gap={2}>
-                    <Title order={4}>Transcript</Title>
-                    <Text size="sm" c="dimmed">
-                      {detail.session.userDisplayName}
-                      {detail.session.deviceId ? ` • Device ${detail.session.deviceId}` : ""}
-                    </Text>
-                  </Stack>
-                  <Group gap="xs" justify="flex-end">
-                    <Badge variant="light" color={detail.session.status === "active" ? "green" : "gray"}>
-                      {detail.session.status}
-                    </Badge>
-                    {renderManualEndButton(detail.session, "End session")}
-                  </Group>
-                </Group>
-
-                <ScrollArea.Autosize mah="100%" offsetScrollbars>
-                  <Stack gap="sm">
+        <Card className="xl:h-[calc(100vh-220px)]">
+          {!detail ? (
+            <CardContent className="grid h-[520px] place-items-center text-sm text-muted-foreground">
+              Select a session to inspect the full transcript.
+            </CardContent>
+          ) : (
+            <>
+              <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
+                <div>
+                  <CardTitle>Transcript</CardTitle>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {detail.session.userDisplayName}
+                    {detail.session.deviceId ? ` - Device ${detail.session.deviceId}` : ""}
+                  </p>
+                </div>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Badge variant={detail.session.status === "active" ? "success" : "secondary"}>{detail.session.status}</Badge>
+                  {renderManualEndButton(detail.session, "End session")}
+                </div>
+              </CardHeader>
+              <CardContent className="h-[calc(100%-88px)]">
+                <ScrollArea className="h-full pr-3">
+                  <div className="space-y-3">
                     {detail.messages.length === 0 ? (
-                      <Text c="dimmed">No messages available for this session.</Text>
+                      <p className="text-sm text-muted-foreground">No messages available for this session.</p>
                     ) : (
                       detail.messages.map((message) => (
-                        <Paper
+                        <article
                           key={message.messageId}
-                          p="md"
-                          radius="24px"
-                          withBorder
-                          ml={message.role === "assistant" ? 0 : "12%"}
-                          mr={message.role === "assistant" ? "12%" : 0}
-                          style={{
-                            background:
-                              message.role === "assistant"
-                                ? "linear-gradient(180deg, rgba(241,246,255,0.96), rgba(233,244,255,0.94))"
-                                : "linear-gradient(180deg, rgba(235,255,248,0.98), rgba(228,252,244,0.94))",
-                          }}
+                          className={cn(
+                            "rounded-lg border p-4",
+                            message.role === "assistant" ? "mr-10 bg-secondary/50" : "ml-10 bg-accent/55",
+                          )}
                         >
-                          <Group justify="space-between" mb={8}>
-                            <Badge variant="dot" color={message.role === "assistant" ? "blue" : "teal"}>
-                              {message.role}
-                            </Badge>
-                            <Text size="xs" c="dimmed">
-                              {formatDateTime(message.createdAt)}
-                            </Text>
-                          </Group>
-                          <Text style={{ whiteSpace: "pre-wrap", lineHeight: 1.6 }}>{message.text}</Text>
-                        </Paper>
+                          <div className="mb-2 flex items-center justify-between gap-2">
+                            <Badge variant={message.role === "assistant" ? "default" : "success"}>{message.role}</Badge>
+                            <span className="text-xs text-muted-foreground">{formatDateTime(message.createdAt)}</span>
+                          </div>
+                          <p className="whitespace-pre-wrap text-sm leading-6">{message.text}</p>
+                        </article>
                       ))
                     )}
-                  </Stack>
-                </ScrollArea.Autosize>
-              </Stack>
-            )}
-          </Card>
-        </Grid.Col>
-
-        <Grid.Col span={{ base: 12, xl: 4 }}>
-          <Card p="md" h="calc(100vh - 260px)">
-            {!detail ? (
-              <Stack justify="center" align="center" h="100%">
-                <Text c="dimmed">Session insights will appear here.</Text>
-              </Stack>
-            ) : (
-              <ScrollArea.Autosize mah="100%" offsetScrollbars>
-                <Stack gap="md">
-                  <Title order={5}>Details</Title>
-
-                  <Paper p="md" radius="xl" bg="gray.0">
-                    <Group justify="space-between">
-                      <Text size="sm" c="dimmed">
-                        Turns
-                      </Text>
-                      <Text fw={700}>{detail.session.turnCount}</Text>
-                    </Group>
-                    <Group justify="space-between" mt={8}>
-                      <Text size="sm" c="dimmed">
-                        Messages
-                      </Text>
-                      <Text fw={700}>{detail.session.messageCount}</Text>
-                    </Group>
-                    <Group justify="space-between" mt={8}>
-                      <Text size="sm" c="dimmed">
-                        Duration
-                      </Text>
-                      <Text fw={700}>{formatDuration(detail.session.durationSeconds)}</Text>
-                    </Group>
-                  </Paper>
-
-                  <div>
-                    <Group justify="space-between" mb={6}>
-                      <Text size="sm" fw={600}>
-                        KB hit rate
-                      </Text>
-                      <Text size="sm" c="dimmed">
-                        {formatPercent(detail.insights.kbHitRate)}
-                      </Text>
-                    </Group>
-                    <Progress value={detail.insights.kbHitRate} size="lg" radius="xl" color="blue" />
                   </div>
+                </ScrollArea>
+              </CardContent>
+            </>
+          )}
+        </Card>
 
-                  <div>
-                    <Group justify="space-between" mb={6}>
-                      <Text size="sm" fw={600}>
-                        Web search rate
-                      </Text>
-                      <Text size="sm" c="dimmed">
-                        {formatPercent(detail.insights.webSearchRate)}
-                      </Text>
-                    </Group>
-                    <Progress value={detail.insights.webSearchRate} size="lg" radius="xl" color="teal" />
-                  </div>
+        <Card className="xl:h-[calc(100vh-220px)]">
+          {!detail ? (
+            <CardContent className="grid h-[520px] place-items-center text-sm text-muted-foreground">
+              Session diagnostics will appear here.
+            </CardContent>
+          ) : (
+            <>
+              <CardHeader>
+                <CardTitle>Turn Diagnostics</CardTitle>
+              </CardHeader>
+              <CardContent className="h-[calc(100%-72px)]">
+                <ScrollArea className="h-full pr-3">
+                  <div className="space-y-5">
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <div>
+                        <p className="text-xs text-muted-foreground">Turns</p>
+                        <p className="text-xl font-bold">{detail.session.turnCount}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Messages</p>
+                        <p className="text-xl font-bold">{detail.session.messageCount}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Duration</p>
+                        <p className="text-xl font-bold">{formatDuration(detail.session.durationSeconds)}</p>
+                      </div>
+                    </div>
 
-                  <div>
-                    <Group justify="space-between" mb={6}>
-                      <Text size="sm" fw={600}>
-                        Small talk rate
-                      </Text>
-                      <Text size="sm" c="dimmed">
-                        {formatPercent(detail.insights.smallTalkRate)}
-                      </Text>
-                    </Group>
-                    <Progress value={detail.insights.smallTalkRate} size="lg" radius="xl" color="grape" />
-                  </div>
+                    <div className="space-y-3">
+                      <Score label="KB hit rate" value={detail.insights.kbHitRate} />
+                      <Score label="Semantic cache" value={detail.insights.semanticCacheRate} />
+                      <Score label="Small-talk cache" value={detail.insights.smallTalkCacheRate} />
+                      <Score label="Web search" value={detail.insights.webSearchRate} />
+                    </div>
 
-                  <Divider />
+                    <Separator />
 
-                  <div>
-                    <Title order={6}>Top intents</Title>
-                    <Stack gap="xs" mt="sm">
-                      {detail.insights.intentCounts.slice(0, 4).map((item) => (
-                        <Paper key={item.label} p="sm" radius="lg" bg="rgba(246,248,251,0.9)">
-                          <Group justify="space-between">
-                            <Text size="sm">{item.label}</Text>
-                            <Text size="sm" c="dimmed">
-                              {item.value}
-                            </Text>
-                          </Group>
-                        </Paper>
+                    <div>
+                      <h3 className="mb-2 text-sm font-semibold">Response sources</h3>
+                      <div className="flex flex-wrap gap-2">
+                        {detail.insights.responseSourceCounts.map((item) => (
+                          <SourceBadge key={item.label} source={`${item.label} (${item.value})`} />
+                        ))}
+                        {detail.insights.responseSourceCounts.length === 0 ? (
+                          <p className="text-sm text-muted-foreground">No response sources recorded.</p>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <Separator />
+
+                    <div className="space-y-3">
+                      {detail.turns.map((turn) => (
+                        <article key={turn.turnId} className="rounded-lg border bg-background p-4">
+                          <div className="mb-3 flex flex-wrap gap-2">
+                            <Badge variant="secondary">{turn.status}</Badge>
+                            <SourceBadge source={turn.responseSource} />
+                            {turn.semanticCacheHit ? <Badge variant="success">semantic cache</Badge> : null}
+                            {turn.smallTalkCacheHit ? <Badge variant="success">small-talk cache</Badge> : null}
+                            {turn.needsWebSearch ? <Badge variant="warning">web search</Badge> : null}
+                          </div>
+                          <div className="space-y-3 text-sm">
+                            <div>
+                              <p className="text-xs font-semibold uppercase text-muted-foreground">Query</p>
+                              <p>{turn.rawQuery}</p>
+                            </div>
+                            <div>
+                              <p className="text-xs font-semibold uppercase text-muted-foreground">Normalized</p>
+                              <p>{turn.normalizedQueries?.join(", ") || "-"}</p>
+                            </div>
+                            <div>
+                              <p className="text-xs font-semibold uppercase text-muted-foreground">Classification</p>
+                              <p>
+                                {turn.classification
+                                  ?.map((item) => `${item.intent} / ${item.category} / ${item.subcategory}`)
+                                  .join(" | ") || "-"}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-xs font-semibold uppercase text-muted-foreground">Cache</p>
+                              <p>
+                                semantic {turn.semanticCacheScore == null ? "-" : formatPercent(turn.semanticCacheScore * 100)}
+                                {turn.semanticCacheMode ? ` (${turn.semanticCacheMode})` : ""}; small-talk{" "}
+                                {turn.smallTalkCacheScore == null ? "-" : formatPercent(turn.smallTalkCacheScore * 100)}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-xs font-semibold uppercase text-muted-foreground">Response</p>
+                              <p className="whitespace-pre-wrap leading-6">
+                                {turn.finalResponseText || turn.smallTalkResponse || turn.calmingResponse || "-"}
+                              </p>
+                            </div>
+                          </div>
+                        </article>
                       ))}
-                      {detail.insights.intentCounts.length === 0 ? <Text c="dimmed" size="sm">No intent labels.</Text> : null}
-                    </Stack>
+                    </div>
                   </div>
-
-                  <div>
-                    <Title order={6}>Top categories</Title>
-                    <Stack gap="xs" mt="sm">
-                      {detail.insights.categoryCounts.slice(0, 4).map((item) => (
-                        <Paper key={item.label} p="sm" radius="lg" bg="rgba(246,248,251,0.9)">
-                          <Group justify="space-between">
-                            <Text size="sm">{item.label}</Text>
-                            <Text size="sm" c="dimmed">
-                              {item.value}
-                            </Text>
-                          </Group>
-                        </Paper>
-                      ))}
-                      {detail.insights.categoryCounts.length === 0 ? <Text c="dimmed" size="sm">No categories.</Text> : null}
-                    </Stack>
-                  </div>
-                </Stack>
-              </ScrollArea.Autosize>
-            )}
-          </Card>
-        </Grid.Col>
-      </Grid>
-    </Stack>
+                </ScrollArea>
+              </CardContent>
+            </>
+          )}
+        </Card>
+      </div>
+    </div>
   );
 }

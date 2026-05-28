@@ -1,8 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Badge, Card, Group, Pagination, Paper, SimpleGrid, Stack, Table, Text, Title } from "@mantine/core";
+import { ColumnDef } from "@tanstack/react-table";
 
+import { DataTable } from "@/components/DataTable";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { UserListItem } from "@/lib/types";
 
@@ -12,115 +16,124 @@ type UsersViewProps = {
 
 const PAGE_SIZE = 20;
 
+const columns: ColumnDef<UserListItem>[] = [
+  {
+    accessorKey: "displayName",
+    header: "Name",
+    cell: ({ row }) => (
+      <div>
+        <div className="font-medium">{row.original.displayName}</div>
+        <div className="text-xs text-muted-foreground">{row.original.mobileOsVersion || "unknown OS version"}</div>
+      </div>
+    ),
+  },
+  {
+    accessorKey: "isActive",
+    header: "Status",
+    cell: ({ row }) => (
+      <Badge variant={row.original.isActive ? "success" : "secondary"}>
+        {row.original.isActive ? "active" : "inactive"}
+      </Badge>
+    ),
+  },
+  {
+    accessorKey: "patientId",
+    header: "Patient ID",
+    cell: ({ row }) => <span className="font-mono text-xs">{row.original.patientId}</span>,
+  },
+  {
+    accessorKey: "mobileOs",
+    header: "OS",
+    cell: ({ row }) => <Badge variant="outline">{row.original.mobileOs || "unknown"}</Badge>,
+  },
+  {
+    accessorKey: "appVersion",
+    header: "App Version",
+    cell: ({ row }) => row.original.appVersion || "unknown",
+  },
+  {
+    accessorKey: "deviceCount",
+    header: "Devices",
+  },
+  {
+    accessorKey: "sessionCount",
+    header: "Sessions",
+  },
+  {
+    accessorKey: "lastSessionAt",
+    header: "Last Session",
+    cell: ({ row }) => formatDateTime(row.original.lastSessionAt),
+  },
+  {
+    accessorKey: "enrollmentEndDate",
+    header: "Enrollment End",
+    cell: ({ row }) => row.original.enrollmentEndDate || "-",
+  },
+];
+
 export function UsersView({ users }: UsersViewProps) {
   const [page, setPage] = useState(1);
   const totalUsers = users.length;
   const iosUsers = users.filter((user) => user.mobileOs?.toLowerCase().includes("ios")).length;
   const androidUsers = users.filter((user) => user.mobileOs?.toLowerCase().includes("android")).length;
   const activeUsers = users.filter((user) => user.isActive).length;
+  const totalPages = Math.max(1, Math.ceil(users.length / PAGE_SIZE));
 
   const pagedUsers = useMemo(() => {
     const start = (page - 1) * PAGE_SIZE;
     return users.slice(start, start + PAGE_SIZE);
   }, [page, users]);
 
-  const totalPages = Math.max(1, Math.ceil(users.length / PAGE_SIZE));
-
   return (
-    <Stack gap="md">
-      <SimpleGrid cols={{ base: 1, sm: 4 }} spacing="md">
-        <Paper p="lg">
-          <Text size="sm" c="dimmed">
-            Users
-          </Text>
-          <Title order={2}>{formatNumber(totalUsers)}</Title>
-        </Paper>
-        <Paper p="lg">
-          <Text size="sm" c="dimmed">
-            Active
-          </Text>
-          <Title order={2}>{formatNumber(activeUsers)}</Title>
-        </Paper>
-        <Paper p="lg">
-          <Text size="sm" c="dimmed">
-            iOS
-          </Text>
-          <Title order={2}>{formatNumber(iosUsers)}</Title>
-        </Paper>
-        <Paper p="lg">
-          <Text size="sm" c="dimmed">
-            Android
-          </Text>
-          <Title order={2}>{formatNumber(androidUsers)}</Title>
-        </Paper>
-      </SimpleGrid>
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold">Users</h1>
+        <p className="text-sm text-muted-foreground">Patient app and conversation activity.</p>
+      </div>
 
-      <Card p="lg">
-        <Stack gap="md">
-          <Group justify="space-between" align="center">
-            <Title order={4}>Users</Title>
-            <Text size="sm" c="dimmed">
-              {Math.min((page - 1) * PAGE_SIZE + 1, totalUsers)}-{Math.min(page * PAGE_SIZE, totalUsers)} / {totalUsers}
-            </Text>
-          </Group>
-          <Table.ScrollContainer minWidth={980}>
-            <Table verticalSpacing="sm" highlightOnHover>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Name</Table.Th>
-                  <Table.Th>Status</Table.Th>
-                  <Table.Th>Patient ID</Table.Th>
-                  <Table.Th>OS</Table.Th>
-                  <Table.Th>App Version</Table.Th>
-                  <Table.Th>Devices</Table.Th>
-                  <Table.Th>Sessions</Table.Th>
-                  <Table.Th>Last Session</Table.Th>
-                  <Table.Th>Enrollment End</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {pagedUsers.map((user) => (
-                  <Table.Tr key={user.patientId}>
-                    <Table.Td>
-                      <Stack gap={2}>
-                        <Text fw={600}>{user.displayName}</Text>
-                        {user.mobileOsVersion ? (
-                          <Text size="xs" c="dimmed">
-                            {user.mobileOsVersion}
-                          </Text>
-                        ) : null}
-                      </Stack>
-                    </Table.Td>
-                    <Table.Td>
-                      <Badge variant="light" color={user.isActive ? "green" : "gray"}>
-                        {user.isActive ? "active" : "inactive"}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" ff="var(--font-mono), monospace">
-                        {user.patientId}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Badge variant="light" color="gray">
-                        {user.mobileOs || "unknown"}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td>{user.appVersion || "unknown"}</Table.Td>
-                    <Table.Td>{user.deviceCount}</Table.Td>
-                    <Table.Td>{user.sessionCount}</Table.Td>
-                    <Table.Td>{formatDateTime(user.lastSessionAt)}</Table.Td>
-                    <Table.Td>{user.enrollmentEndDate || "-"}</Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
-          <Group justify="flex-end">
-            <Pagination value={page} onChange={setPage} total={totalPages} />
-          </Group>
-        </Stack>
+      <div className="grid gap-4 sm:grid-cols-4">
+        {[
+          ["Users", totalUsers],
+          ["Active", activeUsers],
+          ["iOS", iosUsers],
+          ["Android", androidUsers],
+        ].map(([label, value]) => (
+          <Card key={String(label)}>
+            <CardContent className="p-5">
+              <p className="text-sm text-muted-foreground">{label}</p>
+              <p className="mt-2 text-2xl font-bold">{formatNumber(Number(value))}</p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <Card>
+        <CardHeader className="flex-row items-center justify-between space-y-0">
+          <CardTitle>Users</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            {Math.min((page - 1) * PAGE_SIZE + 1, totalUsers)}-{Math.min(page * PAGE_SIZE, totalUsers)} / {totalUsers}
+          </p>
+        </CardHeader>
+        <CardContent>
+          <DataTable columns={columns} data={pagedUsers} emptyMessage="No users found." />
+          <div className="mt-4 flex items-center justify-end gap-2">
+            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>
+              Previous
+            </Button>
+            <span className="text-sm text-muted-foreground">
+              Page {page} of {totalPages}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page >= totalPages}
+              onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
+            >
+              Next
+            </Button>
+          </div>
+        </CardContent>
       </Card>
-    </Stack>
+    </div>
   );
 }

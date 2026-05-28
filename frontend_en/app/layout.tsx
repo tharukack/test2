@@ -3,9 +3,6 @@ import { IBM_Plex_Mono, Manrope, Sora } from "next/font/google";
 
 import { Providers } from "@/components/Providers";
 
-import "@mantine/charts/styles.css";
-import "@mantine/core/styles.css";
-import "@mantine/dates/styles.css";
 import "./globals.css";
 
 export const metadata: Metadata = {

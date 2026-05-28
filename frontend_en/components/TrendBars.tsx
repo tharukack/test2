@@ -1,3 +1,9 @@
+"use client";
+
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
 type TrendPoint = {
   day: string;
   value: number;
@@ -9,28 +15,26 @@ type TrendBarsProps = {
 };
 
 export function TrendBars({ title, data }: TrendBarsProps) {
-  const max = Math.max(...data.map((item) => item.value), 1);
-
   return (
-    <section className="panel chart-panel">
-      <div className="panel-header">
-        <h2>{title}</h2>
-      </div>
-      <div className="trend-bars">
+    <Card>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+      </CardHeader>
+      <CardContent className="h-72">
         {data.length === 0 ? (
-          <p className="empty-copy">No data for the selected range.</p>
+          <p className="text-sm text-muted-foreground">No data for the selected range.</p>
         ) : (
-          data.map((item) => (
-            <div key={item.day} className="trend-bar-item">
-              <div className="trend-bar-track">
-                <div className="trend-bar-fill" style={{ height: `${(item.value / max) * 100}%` }} />
-              </div>
-              <span>{item.day.slice(5)}</span>
-              <strong>{item.value}</strong>
-            </div>
-          ))
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={data}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+              <XAxis dataKey="day" tickLine={false} axisLine={false} tick={{ fontSize: 12 }} />
+              <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12 }} width={42} />
+              <Tooltip />
+              <Bar dataKey="value" fill="#2563eb" radius={[6, 6, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
         )}
-      </div>
-    </section>
+      </CardContent>
+    </Card>
   );
 }

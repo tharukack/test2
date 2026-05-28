@@ -326,10 +326,10 @@ class SemanticResponseCacheService:
             with self._span(perf_trace, "semantic_cache_faiss_build", entry_count=len(entries)):
                 await asyncio.to_thread(self._swap_index, entries)
 
-            logger.info("Loaded semantic response cache FAISS index entries=%s", len(entries))
+            logger.info("✅ Loaded semantic response cache FAISS index entries=%s", len(entries))
 
         except Exception:
-            logger.exception("Semantic cache FAISS load failed")
+            logger.exception("❌ Semantic cache FAISS load failed")
 
     def _index_size(self) -> int:
         with self._index_lock:
