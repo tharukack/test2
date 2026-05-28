@@ -1,8 +1,11 @@
 import re
+import logging
 from datetime import datetime
 from typing import List, Optional
 from zoneinfo import ZoneInfo
 import json
+
+logger = logging.getLogger(__name__)
 
 
 def _map_sync_role(role: str) -> str:
@@ -190,8 +193,8 @@ def safe_parse_speakable_text(output: str):
         if match:
             obj = json.loads(match.group(0))
             return obj.get("speakable_text", "")
-    except Exception as e:
-        print("JSON parse error:", e)
+    except Exception:
+        logger.debug("JSON parse error while extracting speakable text", exc_info=True)
 
     return output 
 

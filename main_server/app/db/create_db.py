@@ -1,7 +1,10 @@
 import asyncpg
+import logging
+
 from app.core.config import Config
 
 config = Config()
+logger = logging.getLogger(__name__)
 
 async def create_database_if_missing():
     """
@@ -10,7 +13,7 @@ async def create_database_if_missing():
     If no admin url provided, does nothing.
     """
     if not config.db_url:
-        print("ℹ️ DB_ADMIN_URL or DB_NAME not set — skipping DB create")
+        logger.info("DB_ADMIN_URL or DB_NAME not set; skipping DB create")
         return
 
     admin_conn = await asyncpg.connect(dsn=config.db_url)
@@ -22,8 +25,8 @@ async def create_database_if_missing():
         if not exists:
             # CREATE DATABASE cannot use bind params, so format carefully
             await admin_conn.execute(f'CREATE DATABASE "{config.DB_NAME}"')
-            print(f"✅ Created database: {config.DB_NAME}")
+            logger.info("Created database: %s", config.DB_NAME)
         else:
-            print(f"✅ Database already exists: {config.DB_NAME}")
+            logger.info("Database already exists: %s", config.DB_NAME)
     finally:
         await admin_conn.close()

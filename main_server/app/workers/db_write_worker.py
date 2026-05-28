@@ -35,7 +35,7 @@ from app.services.db_write_event_service import (
 from app.services.query_logger_service import QueryLoggerService
 
 
-setup_logging(logging.INFO)
+setup_logging()
 logger = logging.getLogger(__name__)
 config = Config()
 
@@ -251,6 +251,7 @@ class DbWriteWorker:
                 small_talk_cache_hit=bool(payload.get("small_talk_cache_hit", False)),
                 small_talk_cache_id=uuid.UUID(payload["small_talk_cache_id"]) if payload.get("small_talk_cache_id") else None,
                 small_talk_cache_score=payload.get("small_talk_cache_score"),
+                response_source=payload.get("response_source"),
             )
             return
 

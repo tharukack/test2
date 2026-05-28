@@ -153,7 +153,7 @@ class LLMService:
             for i, m in enumerate(chat_history)
         )
 
-        logger.warning(
+        logger.debug(
             "\n===CHAT HISTORY===\n%s\nLATEST USER INPUT: %s\n===END===",
             history_str,
             raw_text.strip()
@@ -480,7 +480,7 @@ class LLMService:
             self._web_search_semaphore.release()
 
         search_results = parse_llm_json(response.output_text)
-        logger.info(f"WEB SEARCH: {search_results}")
+        logger.debug("WEB SEARCH: %s", search_results)
 
         prompt = RESPONSE_PROMPT_WEB_RESULTS.format(context= search_results)
 

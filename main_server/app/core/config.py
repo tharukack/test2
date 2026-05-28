@@ -6,6 +6,12 @@ from urllib.parse import quote_plus
 load_dotenv()
 
 class Config:
+    ENV = os.getenv("ENV", "dev").lower()
+    LOG_LEVEL = os.getenv(
+        "LOG_LEVEL",
+        "WARNING" if ENV == "prod" else "INFO",
+    ).upper()
+
     # Database
     DB_NAME = os.getenv("DB_NAME", "heartbug")
     DB_USER = os.getenv("DB_USER", "postgres")

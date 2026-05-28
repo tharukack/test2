@@ -1,8 +1,10 @@
 import asyncpg
 from app.core.config import Config
 import json
+import logging
 
 config = Config()
+logger = logging.getLogger(__name__)
 
 pool: asyncpg.Pool | None = None
 
@@ -14,7 +16,7 @@ async def init_pool():
         max_size=20,
         init=init_connection
     )
-    print("✅ DB pool initialized")
+    logger.info("DB pool initialized")
 
 async def get_pool() -> asyncpg.Pool:
     if pool is None:

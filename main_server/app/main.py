@@ -1,7 +1,8 @@
 from fastapi import FastAPI
 from app.api.websocket_handler import router as ws_router, session_manager, chat_history, semantic_cache, small_talk_cache, db_write_events
 import uvicorn
-from app.core.logging_config import setup_logging
+from app.core.config import Config
+from app.core.logging_config import setup_logging, uvicorn_log_level
 import logging
 import asyncio
 
@@ -13,7 +14,8 @@ from app.scripts.backfill_semantic_cache_combinable_answers import backfill_comb
 from app.services.transcription.redis_service import initRedis, closeRedis
 
 
-setup_logging(logging.DEBUG)
+config = Config()
+setup_logging()
 logger = logging.getLogger(__name__)
 STARTUP_COMBINABLE_BACKFILL_LIMIT = 100
 STARTUP_COMBINABLE_BACKFILL_CONCURRENCY = 2
@@ -97,6 +99,7 @@ if __name__ == "__main__":
         host="0.0.0.0",
         port=8091,
         reload=True,
-        log_level="info" if True else "info",
+        log_level=uvicorn_log_level(config.LOG_LEVEL),
+        access_log=config.ENV != "prod",
     )
     

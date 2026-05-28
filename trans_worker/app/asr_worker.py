@@ -1,4 +1,5 @@
 import base64
+import logging
 import time
 import json
 import redis
@@ -10,6 +11,16 @@ from collections import defaultdict
 import os
 from config import *
 import numpy as np
+
+logging.basicConfig(
+    level=getattr(logging, str(LOG_LEVEL).upper(), logging.INFO),
+    format="[%(asctime)s] %(levelname)s %(name)s: %(message)s",
+)
+logger = logging.getLogger("asr_worker")
+
+if str(ENV).lower() == "prod":
+    for noisy_logger in ["nemo", "pytorch_lightning", "torch", "urllib3"]:
+        logging.getLogger(noisy_logger).setLevel(logging.WARNING)
 
 # =========================
 # Redis
@@ -34,12 +45,12 @@ if ASR_DEVICE == "cuda":
 else:
     device = "cpu"
 
-print(f"🧠 Loading ASR model on {device}")
+logger.info("Loading ASR model on %s", device)
 
 asr_model = nemo_asr.models.ASRModel.from_pretrained(ASR_MODEL)
 asr_model.to(device).eval()
 
-print("✅ ASR model loaded on", device)
+logger.info("ASR model loaded on %s", device)
 
 # =========================
 # Helpers
@@ -115,7 +126,7 @@ while True:
                 except Exception as e:
                     # bad payload -> ack so it doesn't poison the queue
                     r.xack(ASR_INPUT_STREAM_KEY, GROUP, msg_id)
-                    print(f"⚠️ Bad message {msg_id}: {e}")
+                    logger.warning("Bad ASR message msg_id=%s error=%s", msg_id, e)
 
     if not batch:
         continue
@@ -143,4 +154,4 @@ while True:
         # Ack input message
         r.xack(ASR_INPUT_STREAM_KEY, GROUP, msg_id)
 
-    print(f"✅ Processed batch of {len(batch)}")
+    logger.debug("Processed ASR batch size=%s", len(batch))

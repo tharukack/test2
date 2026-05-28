@@ -25,5 +25,4 @@ CONSUMER = env("ASR_CONSUMER", "worker-1")
 
 STATE_TTL = env("ASR_STATE_TTL", 600, int)
 
-LOG_LEVEL = env("LOG_LEVEL", "INFO")
-
+LOG_LEVEL = env("LOG_LEVEL", "WARNING" if str(ENV).lower() == "prod" else "INFO")

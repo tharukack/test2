@@ -26,6 +26,7 @@ from app.services.db_write_event_service import (  # noqa: E402
     EVENT_SMALL_TALK_CACHE_HITS,
     EVENT_SMALL_TALK_CACHE_SAVE,
     EVENT_TURN_CLEANED,
+    EVENT_TURN_FINISHED,
     DbWriteEventPublisher,
 )
 from app.services.semantic_response_cache_service import SemanticCacheCandidate  # noqa: E402
@@ -48,12 +49,16 @@ class _FakeRedis:
 class _FakeLoggerDb:
     def __init__(self):
         self.saved_cleaning = []
+        self.finished_turns = []
 
     def build_norm_pairs(self, normalized_list):
         return [(uuid.uuid4(), text) for text in normalized_list]
 
     async def save_cleaning_and_classification(self, **kwargs):
         self.saved_cleaning.append(kwargs)
+
+    async def finish_turn(self, **kwargs):
+        self.finished_turns.append(kwargs)
 
 
 class DbWriteEventPublisherTests(unittest.IsolatedAsyncioTestCase):
@@ -175,6 +180,26 @@ class DbWriteEventPublisherTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(fields["event_type"], EVENT_SEMANTIC_CACHE_SAVE)
         payload = json.loads(fields["payload"])["payload"]
         self.assertEqual(payload["combinable_answer"], "You can shower with HeartBug.")
+
+    async def test_finish_turn_enqueues_response_source(self):
+        logger_db = _FakeLoggerDb()
+        redis = _FakeRedis()
+        publisher = DbWriteEventPublisher(logger_db)
+        publisher.set_client(redis)
+
+        await publisher.finish_turn(
+            turn_id=uuid.uuid4(),
+            llm_response="Cached answer.",
+            response_source="semantic_cache_single",
+            semantic_cache_hit=True,
+        )
+
+        self.assertEqual(len(redis.xadd_calls), 1)
+        stream, fields = redis.xadd_calls[0]
+        self.assertEqual(stream, DB_WRITE_STREAM_KEY)
+        self.assertEqual(fields["event_type"], EVENT_TURN_FINISHED)
+        payload = json.loads(fields["payload"])["payload"]
+        self.assertEqual(payload["response_source"], "semantic_cache_single")
 
     async def test_mark_small_talk_cache_hits_enqueues_event(self):
         logger_db = _FakeLoggerDb()

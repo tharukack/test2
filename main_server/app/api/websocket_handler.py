@@ -359,7 +359,7 @@ async def websocket_endpoint(ws: WebSocket):
             if session.sessionId is not None:
                 await logger_db.finish_session(uuid.UUID(session.sessionId))
             await session_manager.unregister(session.patientId, ws)
-            print(f"Device disconnected: {session.patientId}")
+            logger.info("Device disconnected: %s", session.patientId)
 
 
 async def await_final_and_process(ws: WebSocket, session: BugsySession, msg: WSMessage):
@@ -418,6 +418,7 @@ async def await_final_and_process(ws: WebSocket, session: BugsySession, msg: WSM
             await db_write_events.finish_turn(
                 turn_id=turn_id,
                 llm_response=llmAgreementResp.decision,
+                response_source="agreement_response",
                 perf_trace=perf_trace,
             )
 
@@ -614,6 +615,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
         trace.set_metadata(
             turn_status=status,
             response_chars=len(response_text or ""),
+            response_source=route or trace.route or "direct_return",
             semantic_cache_hit=semantic_cache_hit,
             semantic_cache_mode=semantic_cache_mode,
             small_talk_cache_hit=small_talk_cache_hit,
@@ -632,6 +634,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
             small_talk_cache_hit=small_talk_cache_hit,
             small_talk_cache_id=small_talk_cache_id,
             small_talk_cache_score=small_talk_cache_score,
+            response_source=route or trace.route or "direct_return",
             perf_trace=trace,
         )
 
@@ -650,7 +653,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
 
         ### History update 2:
         # await chat_history.add_assistant_message_temp(session, f"I started manual recording for you.", turn_id=turn_id)
-        await finalize_turn("Going to start manual reocording.")
+        await finalize_turn("Going to start manual reocording.", route="manual_recording_action")
         return
     
     async def startStickerOrder():
@@ -663,7 +666,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
 
         ### History update 2:
         # await chat_history.add_assistant_message_temp(session, f"I started sticker order flow!", turn_id=turn_id)
-        await finalize_turn("Going to start sticker order flow.")
+        await finalize_turn("Going to start sticker order flow.", route="sticker_order_action")
         return
     
     async def startShowHeart():
@@ -673,7 +676,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
         )
 
         await _send_json_response(ws, response_msg.model_dump(), trace, "show_heart", final=True)
-        await finalize_turn("Going to show heart trace on screen.")
+        await finalize_turn("Going to show heart trace on screen.", route="show_heart_action")
         return
 
     def getReconnectReminderPeriod() -> tuple[str, str]:
@@ -699,7 +702,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
 
         await _send_json_response(ws, response_msg.model_dump(), trace, "reconnect_reminder", final=True)
         await chat_history.add_assistant_message_temp(session, response_text, turn_id=turn_id)
-        await finalize_turn(response_text)
+        await finalize_turn(response_text, route="reconnect_reminder_action")
         return
     
     async def openDialerMobile(dialerType: ContactMobileCmdSub):
@@ -722,7 +725,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
         )
 
         await _send_json_response(ws, response_msg.model_dump(), trace, "open_dialer", final=True)
-        await finalize_turn("Going to open dialer on screen.")
+        await finalize_turn("Going to open dialer on screen.", route="contact_mobile_action")
         return
     
     async def connectToHumanCount(finalize:bool =False):
@@ -742,7 +745,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
             final=finalize,
         )
         if(finalize):
-            await finalize_turn("Asked for human assistance")
+            await finalize_turn("Asked for human assistance", route="asking_human_action")
         return
     
     async def processEndTalk():
@@ -754,7 +757,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
 
         ### History update 2:
         await chat_history.add_assistant_message_temp(session, f"I stopped talking.", turn_id=turn_id)
-        await finalize_turn("I stopped talking.")
+        await finalize_turn("I stopped talking.", route="end_talk_action")
         return
     
 
@@ -887,7 +890,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
                     await session_manager.update_fields(session.patientId, {
                         "symptomList": session.symptomList,
                     })
-                    await finalize_turn(llmCleanResponse.calming_response)
+                    await finalize_turn(llmCleanResponse.calming_response, route="symptom_calming")
                     return
                 
             case MainIntentGroup.COMMAND_INTENT:
@@ -933,7 +936,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
                                 ### History update 2:
                                 with trace.span("chat_history_add_assistant_temp"):
                                     await chat_history.add_assistant_message_temp(session, lastMessage, turn_id=turn_id)
-                                await finalize_turn(lastMessage)
+                                await finalize_turn(lastMessage, route="repeat_talk")
                                 return
 
                             case BugsyControlCmdSub.REPEAT_MANUAL_RECORDING:
@@ -990,7 +993,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
                         ### History update 2:
                         with trace.span("chat_history_add_assistant_temp"):
                             await chat_history.add_assistant_message_temp(session, questionCommandResp, turn_id=turn_id)
-                        await finalize_turn(questionCommandResp)
+                        await finalize_turn(questionCommandResp, route="bugsy_control_question")
                         return
                 elif(mainClassification.category == QuestionIntent.ASKING_HUMAN_Q):
                     await connectToHumanCount()
@@ -1016,7 +1019,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
 
                     with trace.span("chat_history_add_assistant_temp"):
                         await chat_history.add_assistant_message_temp(session, reconnectReminderResp, turn_id=turn_id)
-                    await finalize_turn(reconnectReminderResp)
+                    await finalize_turn(reconnectReminderResp, route="reconnect_reminder_question")
                     return
 
     # checking the connectivity data
@@ -1073,7 +1076,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
         ### History update 2:
         with trace.span("chat_history_add_assistant_temp"):
             await chat_history.add_assistant_message_temp(session, resp, turn_id=turn_id)
-        await finalize_turn(resp)
+        await finalize_turn(resp, route="cancel_command")
         return
                         
     
@@ -1312,8 +1315,10 @@ async def handleGeneralIntent(
         
     
     llmResponse = ""
+    response_source = "general_llm"
 
     if(check_need_to_search_web(llmOutput)):
+        response_source = "general_web_search"
         trace.set_route("general_web_search")
         logger.info("🌏 General Web Search Path")
         webFiller = random.choice(WEB_SEARCH_FILLER_LONG)
@@ -1333,7 +1338,7 @@ async def handleGeneralIntent(
         )
         await _send_json_response(ws, response_msg.model_dump(), trace, "web_filler")
 
-        logger.error("STARTED WEB SEARCH")
+        logger.info("Started web search")
         
         with trace.span("openai_web_stream"):
             async for phrase in llm.web_search_response(chat_history=previousChat, perf_trace=trace):
@@ -1349,6 +1354,7 @@ async def handleGeneralIntent(
         if trace.enabled:
             trace.record_final_response("openai_web_stream_complete")
     else:
+        response_source = "general_llm"
         trace.set_route("general_llm")
         logger.info("📂 General NON-Web Search Path")
         with trace.span("chat_history_get_full"):
@@ -1391,6 +1397,7 @@ async def handleGeneralIntent(
         turn_id=turn_id,
         llm_response=llmResponse,
         kb_item_ids=kb_item_ids or None,
+        response_source=response_source,
         perf_trace=trace,
     )
 

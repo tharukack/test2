@@ -71,6 +71,7 @@ CREATE TABLE IF NOT EXISTS conversation_turns (
   calming_response     TEXT,
   small_talk_response  TEXT,
   final_response_text  TEXT,
+  response_source      TEXT,
   semantic_cache_hit   BOOLEAN NOT NULL DEFAULT FALSE,
   semantic_cache_id    UUID REFERENCES semantic_response_cache(cache_id) ON DELETE SET NULL,
   semantic_cache_score DOUBLE PRECISION,

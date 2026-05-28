@@ -880,6 +880,7 @@ class QueryLoggerSemanticCacheMetadataTests(unittest.IsolatedAsyncioTestCase):
             semantic_cache_mode="multi_combined",
             semantic_cache_ids=cache_ids,
             semantic_cache_combiner_model="local-llm-test-model",
+            response_source="semantic_cache_multi_deterministic_combined",
         )
 
         self.assertEqual(len(conn.executed), 1)
@@ -888,6 +889,7 @@ class QueryLoggerSemanticCacheMetadataTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(args[7], "multi_combined")
         self.assertEqual(args[8], [str(cache_id) for cache_id in cache_ids])
         self.assertEqual(args[9], "local-llm-test-model")
+        self.assertEqual(args[13], "semantic_cache_multi_deterministic_combined")
 
 
 class SmallTalkCacheServiceTests(unittest.TestCase):

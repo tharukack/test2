@@ -240,6 +240,7 @@ class QueryLoggerService:
         small_talk_cache_hit: bool = False,
         small_talk_cache_id: Optional[uuid.UUID] = None,
         small_talk_cache_score: Optional[float] = None,
+        response_source: Optional[str] = None,
         perf_trace=None,
     ):
         async with self._db_conn(perf_trace, "db_finish_turn") as conn:
@@ -259,6 +260,7 @@ class QueryLoggerService:
                     small_talk_cache_hit=small_talk_cache_hit,
                     small_talk_cache_id=small_talk_cache_id,
                     small_talk_cache_score=small_talk_cache_score,
+                    response_source=response_source,
                 )
 
     async def _finish_turn_conn(
@@ -277,6 +279,7 @@ class QueryLoggerService:
         small_talk_cache_hit: bool = False,
         small_talk_cache_id: Optional[uuid.UUID] = None,
         small_talk_cache_score: Optional[float] = None,
+        response_source: Optional[str] = None,
     ) -> None:
         await conn.execute("""
             UPDATE conversation_turns
@@ -292,6 +295,7 @@ class QueryLoggerService:
                 small_talk_cache_hit=$11,
                 small_talk_cache_id=$12,
                 small_talk_cache_score=$13,
+                response_source=$14,
                 updated_at=NOW(),
                 completed_at=NOW()
             WHERE turn_id=$1
@@ -309,6 +313,7 @@ class QueryLoggerService:
         small_talk_cache_hit,
         uuid.UUID(str(small_talk_cache_id)) if small_talk_cache_id else None,
         small_talk_cache_score,
+        response_source,
         )
 
     async def upsert_user_data(

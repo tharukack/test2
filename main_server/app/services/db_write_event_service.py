@@ -194,6 +194,7 @@ class DbWriteEventPublisher:
         small_talk_cache_hit: bool = False,
         small_talk_cache_id: Optional[uuid.UUID] = None,
         small_talk_cache_score: Optional[float] = None,
+        response_source: Optional[str] = None,
         perf_trace=None,
     ) -> None:
         async def fallback():
@@ -211,6 +212,7 @@ class DbWriteEventPublisher:
                 small_talk_cache_hit=small_talk_cache_hit,
                 small_talk_cache_id=small_talk_cache_id,
                 small_talk_cache_score=small_talk_cache_score,
+                response_source=response_source,
                 perf_trace=perf_trace,
             )
 
@@ -230,6 +232,7 @@ class DbWriteEventPublisher:
                 "small_talk_cache_hit": small_talk_cache_hit,
                 "small_talk_cache_id": small_talk_cache_id,
                 "small_talk_cache_score": small_talk_cache_score,
+                "response_source": response_source,
             },
             span_name="db_event_enqueue_finish_turn",
             perf_trace=perf_trace,

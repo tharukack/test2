@@ -1,4 +1,5 @@
 import json
+import logging
 import numpy as np
 import faiss
 from fastapi import FastAPI
@@ -8,14 +9,15 @@ from app.core.config import Config
 
 
 config = Config()
+logger = logging.getLogger(__name__)
 
 class KnowledgeBaseService:
     def __init__(self):
-        print("Loading BGE-Large model...")
+        logger.info("Loading BGE-Large model")
         self.model = SentenceTransformer("BAAI/bge-large-en-v1.5")
-        print("Loading FAISS index...")
+        logger.info("Loading FAISS index")
         self.index = faiss.read_index("knowledge_base/faiss_data/kb.index")
-        print("Loading metadata...")
+        logger.info("Loading KB metadata")
         with open("knowledge_base/faiss_data/kb_meta.json") as f:
             self.meta = json.load(f)
         self.model.max_seq_length = 512
