@@ -39,9 +39,15 @@ async def initRedis(app: FastAPI):
         port=config.APP_REDIS_PORT,
         decode_responses=True,
     )
+    app.state.db_write_redis = redis.Redis(
+        host=config.DB_WRITE_REDIS_HOST,
+        port=config.DB_WRITE_REDIS_PORT,
+        decode_responses=True,
+    )
 
     await _wait_for_redis(app.state.asr_redis, "ASR")
     await _wait_for_redis(app.state.app_redis, "APP")
+    await _wait_for_redis(app.state.db_write_redis, "DB write")
 
     ## Set registory
     app.state.asr_registry = UtteranceRegistry(ttl_s=600)
@@ -68,3 +74,4 @@ async def closeRedis(app: FastAPI):
     app.state.cleanup_task.cancel()
     await app.state.asr_redis.close()
     await app.state.app_redis.close()
+    await app.state.db_write_redis.close()

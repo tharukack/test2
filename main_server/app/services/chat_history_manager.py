@@ -94,10 +94,12 @@ class ChatHistoryManager:
             "content": message,
             "synced_with_hb": synced_with_hb,
         })
-        await self._redis.rpush(key, payload)
+        pipe = self._redis.pipeline(transaction=False)
+        pipe.rpush(key, payload)
         if not use_temp_history:
-            await self._redis.ltrim(key, -self.max_history, -1)
-        await self._redis.expire(key, self.ttl_seconds)
+            pipe.ltrim(key, -self.max_history, -1)
+        pipe.expire(key, self.ttl_seconds)
+        await pipe.execute()
 
         if not use_temp_history and self._logger is not None and session.sessionId is not None:
             await self._logger.add_message(
@@ -119,10 +121,12 @@ class ChatHistoryManager:
         if not payloads:
             return
 
-        await self._redis.rpush(history_key, *payloads)
-        await self._redis.ltrim(history_key, -self.max_history, -1)
-        await self._redis.expire(history_key, self.ttl_seconds)
-        await self._redis.delete(temp_key)
+        pipe = self._redis.pipeline(transaction=False)
+        pipe.rpush(history_key, *payloads)
+        pipe.ltrim(history_key, -self.max_history, -1)
+        pipe.expire(history_key, self.ttl_seconds)
+        pipe.delete(temp_key)
+        await pipe.execute()
 
         if self._logger is None:
             return

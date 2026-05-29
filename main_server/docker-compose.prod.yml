@@ -31,6 +31,14 @@ services:
     volumes:
       - redis_data:/data
 
+  app_state_redis:
+    image: redis:7
+    container_name: bugsy_app_state_redis
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    networks:
+      - bugsy_net
+
   app:
     image: ${DOCKER_IMAGE:?DOCKER_IMAGE is required}:${IMAGE_TAG:?IMAGE_TAG is required}
     container_name: bugsy_app
@@ -42,6 +50,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
+      app_state_redis:
+        condition: service_started
     env_file:
       - .env
     environment:
@@ -49,8 +59,10 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-WARNING}
       DB_HOST: db
       DB_PORT: 5432
-      APP_REDIS_HOST: redis
+      APP_REDIS_HOST: app_state_redis
       APP_REDIS_PORT: 6379
+      DB_WRITE_REDIS_HOST: redis
+      DB_WRITE_REDIS_PORT: 6379
     ports:
       - "${APP_BIND_ADDRESS:-0.0.0.0}:${APP_PORT_LOCAL:-8091}:8091"
     volumes:
@@ -75,8 +87,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
-      app:
-        condition: service_healthy
     env_file:
       - .env
     environment:
@@ -84,8 +94,8 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-WARNING}
       DB_HOST: db
       DB_PORT: 5432
-      APP_REDIS_HOST: redis
-      APP_REDIS_PORT: 6379
+      DB_WRITE_REDIS_HOST: redis
+      DB_WRITE_REDIS_PORT: 6379
     volumes:
       - hf_cache:/root/.cache/huggingface
       - ./performance_logs:/app/performance_logs:rw

@@ -46,8 +46,8 @@ class DbWriteWorker:
         self.flush_ms = config.DB_WRITE_FLUSH_MS
         self.logger_db = QueryLoggerService()
         self.redis = redis.Redis(
-            host=config.APP_REDIS_HOST,
-            port=config.APP_REDIS_PORT,
+            host=config.DB_WRITE_REDIS_HOST,
+            port=config.DB_WRITE_REDIS_PORT,
             decode_responses=True,
         )
 

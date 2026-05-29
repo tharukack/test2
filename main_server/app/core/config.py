@@ -95,6 +95,8 @@ class Config:
     ASR_REDIS_PORT=int(os.getenv("ASR_REDIS_PORT", os.getenv("REDIS_PORT", "6379")))
     APP_REDIS_HOST=os.getenv("APP_REDIS_HOST", "redis")
     APP_REDIS_PORT=int(os.getenv("APP_REDIS_PORT", "6379"))
+    DB_WRITE_REDIS_HOST=os.getenv("DB_WRITE_REDIS_HOST", APP_REDIS_HOST)
+    DB_WRITE_REDIS_PORT=int(os.getenv("DB_WRITE_REDIS_PORT", str(APP_REDIS_PORT)))
     ASR_INPUT_STREAM_KEY=os.getenv("ASR_INPUT_STREAM_KEY", "asr:input")
     ASR_OUTPUT_STREAM_KEY=os.getenv("ASR_OUTPUT_STREAM_KEY", "asr:output")
 

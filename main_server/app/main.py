@@ -47,7 +47,7 @@ async def lifespan(app: FastAPI):
     await initRedis(app)
     chat_history.set_client(app.state.app_redis)
     session_manager.set_client(app.state.app_redis)
-    db_write_events.set_client(app.state.app_redis)
+    db_write_events.set_client(app.state.db_write_redis)
     app.state.session_cleanup_task = asyncio.create_task(session_manager.cleanup_loop())
     app.state.semantic_cache_combinable_backfill_task = asyncio.create_task(
         _backfill_combinable_answers_on_startup()

@@ -121,9 +121,11 @@ class SessionManager:
         session.lastActive = time.time()
         key = self._session_key(session.patientId)
         payload = session.to_redis_hash()
+        pipe = self._redis.pipeline(transaction=False)
         if payload:
-            await self._redis.hset(key, mapping=payload)
-        await self._redis.expire(key, SESSION_TIMEOUT_SECONDS)
+            pipe.hset(key, mapping=payload)
+        pipe.expire(key, SESSION_TIMEOUT_SECONDS)
+        await pipe.execute()
 
     async def update_fields(self, patient_id: str, fields: dict[str, Any]):
         self._ensure_client()
@@ -139,14 +141,14 @@ class SessionManager:
             if value is not None
         }
 
-        if mapping:
-            await self._redis.hset(key, mapping=mapping)
-
         delete_fields = [field for field, value in effective_fields.items() if value is None]
+        pipe = self._redis.pipeline(transaction=False)
+        if mapping:
+            pipe.hset(key, mapping=mapping)
         if delete_fields:
-            await self._redis.hdel(key, *delete_fields)
-
-        await self._redis.expire(key, SESSION_TIMEOUT_SECONDS)
+            pipe.hdel(key, *delete_fields)
+        pipe.expire(key, SESSION_TIMEOUT_SECONDS)
+        await pipe.execute()
 
     async def delete_session(self, patient_id: str):
         self._ensure_client()

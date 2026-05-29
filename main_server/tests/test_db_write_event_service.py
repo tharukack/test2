@@ -201,6 +201,22 @@ class DbWriteEventPublisherTests(unittest.IsolatedAsyncioTestCase):
         payload = json.loads(fields["payload"])["payload"]
         self.assertEqual(payload["response_source"], "semantic_cache_single")
 
+    async def test_publisher_uses_assigned_db_write_redis_client(self):
+        logger_db = _FakeLoggerDb()
+        app_state_redis = _FakeRedis()
+        db_write_redis = _FakeRedis()
+        publisher = DbWriteEventPublisher(logger_db)
+        publisher.set_client(db_write_redis)
+
+        await publisher.finish_turn(
+            turn_id=uuid.uuid4(),
+            llm_response="Done.",
+            response_source="general_llm",
+        )
+
+        self.assertEqual(app_state_redis.xadd_calls, [])
+        self.assertEqual(len(db_write_redis.xadd_calls), 1)
+
     async def test_mark_small_talk_cache_hits_enqueues_event(self):
         logger_db = _FakeLoggerDb()
         redis = _FakeRedis()
