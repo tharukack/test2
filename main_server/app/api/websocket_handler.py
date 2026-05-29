@@ -284,6 +284,7 @@ async def websocket_endpoint(ws: WebSocket):
                         await db_write_events.finish_turn(
                             turn_id=turn_id,
                             llm_response=assistant_message,
+                            response_source="mobile",
                         )
 
                     case MessageType.SYNC_TRANSCRIPTION:
