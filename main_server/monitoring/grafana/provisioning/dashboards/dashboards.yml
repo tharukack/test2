@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: Bugsy Dashboards
+    orgId: 1
+    folder: Bugsy
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards
