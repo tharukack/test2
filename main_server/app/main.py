@@ -1,5 +1,13 @@
 from fastapi import FastAPI
-from app.api.websocket_handler import router as ws_router, session_manager, chat_history, semantic_cache, small_talk_cache, db_write_events
+from app.api.websocket_handler import (
+    router as ws_router,
+    session_manager,
+    chat_history,
+    semantic_cache,
+    small_talk_cache,
+    db_write_events,
+    logger_db,
+)
 import uvicorn
 from app.core.config import Config
 from app.core.logging_config import setup_logging, uvicorn_log_level
@@ -12,6 +20,7 @@ from app.db.pool import init_pool, get_pool
 from app.db.init_db import init_tables
 from app.scripts.backfill_semantic_cache_combinable_answers import backfill_combinable_answers
 from app.services.transcription.redis_service import initRedis, closeRedis
+from app.services.session.session_service import SESSION_TIMEOUT_SECONDS
 
 
 config = Config()
@@ -19,6 +28,7 @@ setup_logging()
 logger = logging.getLogger(__name__)
 STARTUP_COMBINABLE_BACKFILL_LIMIT = 100
 STARTUP_COMBINABLE_BACKFILL_CONCURRENCY = 2
+STALE_SESSION_CHECK_INTERVAL_SECONDS = 60
 
 
 async def _backfill_combinable_answers_on_startup() -> None:
@@ -36,6 +46,24 @@ async def _backfill_combinable_answers_on_startup() -> None:
     except Exception:
         logger.exception("Startup semantic cache combinable answer backfill failed")
 
+
+async def _stale_db_session_cleanup_loop() -> None:
+    while True:
+        try:
+            active_session_ids = await session_manager.active_session_ids()
+            ended_count = await logger_db.finish_stale_sessions(
+                max_idle_seconds=SESSION_TIMEOUT_SECONDS,
+                active_session_ids=active_session_ids,
+            )
+            if ended_count:
+                logger.info("Ended stale inactive DB sessions count=%s", ended_count)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Stale DB session cleanup failed")
+
+        await asyncio.sleep(STALE_SESSION_CHECK_INTERVAL_SECONDS)
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # ---- startup ----
@@ -49,6 +77,9 @@ async def lifespan(app: FastAPI):
     session_manager.set_client(app.state.app_redis)
     db_write_events.set_client(app.state.db_write_redis)
     app.state.session_cleanup_task = asyncio.create_task(session_manager.cleanup_loop())
+    app.state.stale_db_session_cleanup_task = asyncio.create_task(
+        _stale_db_session_cleanup_loop()
+    )
     app.state.semantic_cache_combinable_backfill_task = asyncio.create_task(
         _backfill_combinable_answers_on_startup()
     )
@@ -57,7 +88,12 @@ async def lifespan(app: FastAPI):
 
     # ---- shutdown ----
     app.state.session_cleanup_task.cancel()
+    app.state.stale_db_session_cleanup_task.cancel()
     app.state.semantic_cache_combinable_backfill_task.cancel()
+    try:
+        await app.state.stale_db_session_cleanup_task
+    except asyncio.CancelledError:
+        pass
     try:
         await app.state.semantic_cache_combinable_backfill_task
     except asyncio.CancelledError:

@@ -64,9 +64,13 @@ docker-compose up --build
 - PG admin host: db
 
 
+
+## comands
 wscat -c wss://bugsy.staging.heartbug.com.au/ws
 
 docker compose -f docker-compose-gpu.yml up
+
+
 
 
 ## Stats
@@ -152,3 +156,8 @@ python3 main_server/tests/stress/openai_clean_load_test.py \
 python3 main_server/tests/stress/openai_response_stream_load_test.py \
   --concurrent-users 25 \
   --rounds 2
+
+
+## run grafana
+
+docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d

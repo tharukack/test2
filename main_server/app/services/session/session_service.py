@@ -154,6 +154,27 @@ class SessionManager:
         self._ensure_client()
         await self._redis.delete(self._session_key(patient_id))
 
+    async def active_session_ids(self) -> set[str]:
+        self._ensure_client()
+        session_ids: set[str] = set()
+        cursor: int | str = 0
+
+        while True:
+            cursor, keys = await self._redis.scan(
+                cursor=cursor,
+                match="bugsy:session:*",
+                count=500,
+            )
+            for key in keys:
+                session_id = await self._redis.hget(key, "sessionId")
+                if session_id:
+                    session_ids.add(str(session_id))
+
+            if int(cursor) == 0:
+                break
+
+        return session_ids
+
     async def unregister(self, patient_id: Optional[str], ws: Optional[WebSocket] = None):
         if not patient_id or not self.is_current_socket(patient_id, ws):
             return

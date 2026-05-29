@@ -107,6 +107,16 @@ class _FakeRedis:
         stop = None if end == -1 else end + 1
         return items[start:stop]
 
+    async def scan(self, cursor=0, match=None, count=None):
+        keys = list(self.hashes.keys())
+        if match and match.endswith("*"):
+            prefix = match[:-1]
+            keys = [key for key in keys if key.startswith(prefix)]
+        return 0, keys
+
+    async def hget(self, key, field):
+        return self.hashes[key].get(field)
+
 
 class ChatHistoryPipelineTests(unittest.IsolatedAsyncioTestCase):
     async def test_temp_append_uses_single_pipeline(self):
@@ -211,6 +221,16 @@ class SessionPipelineTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("lastActive", commands[0][2])
         self.assertEqual(commands[1], ("hdel", key, ("lastRequestId",)))
         self.assertEqual(commands[2], ("expire", key, SESSION_TIMEOUT_SECONDS))
+
+    async def test_active_session_ids_reads_session_hashes(self):
+        redis = _FakeRedis()
+        manager = SessionManager()
+        manager.set_client(redis)
+        session_id = str(uuid.uuid4())
+        redis.hashes["bugsy:session:patient-1"]["sessionId"] = session_id
+        redis.hashes["other:key"]["sessionId"] = str(uuid.uuid4())
+
+        self.assertEqual(await manager.active_session_ids(), {session_id})
 
 
 if __name__ == "__main__":

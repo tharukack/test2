@@ -80,6 +80,65 @@ class QueryLoggerService:
                 WHERE session_id=$1
             """, session_id, status)
 
+    async def finish_stale_sessions(
+        self,
+        *,
+        max_idle_seconds: int,
+        active_session_ids: Optional[set[str]] = None,
+    ) -> int:
+        runtime_active_session_ids: list[uuid.UUID] = []
+        for session_id in active_session_ids or set():
+            try:
+                runtime_active_session_ids.append(uuid.UUID(str(session_id)))
+            except (TypeError, ValueError):
+                continue
+
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                """
+                WITH candidates AS (
+                    SELECT s.session_id, s.started_at
+                    FROM conversation_sessions s
+                    WHERE s.ended_at IS NULL
+                      AND NOT (s.session_id = ANY($2::uuid[]))
+                ),
+                activity AS (
+                    SELECT c.session_id, c.started_at AS activity_at
+                    FROM candidates c
+
+                    UNION ALL
+
+                    SELECT t.session_id, COALESCE(t.completed_at, t.updated_at, t.created_at) AS activity_at
+                    FROM conversation_turns t
+                    INNER JOIN candidates c ON c.session_id = t.session_id
+
+                    UNION ALL
+
+                    SELECT m.session_id, m.created_at AS activity_at
+                    FROM conversation_messages m
+                    INNER JOIN candidates c ON c.session_id = m.session_id
+                ),
+                stale_sessions AS (
+                    SELECT session_id
+                    FROM activity
+                    GROUP BY session_id
+                    HAVING MAX(activity_at) <= NOW() - ($1::double precision * INTERVAL '1 second')
+                )
+                UPDATE conversation_sessions s
+                SET status = 'ended',
+                    ended_at = NOW()
+                FROM stale_sessions stale
+                WHERE s.session_id = stale.session_id
+                  AND s.ended_at IS NULL
+                RETURNING s.session_id
+                """,
+                float(max_idle_seconds),
+                runtime_active_session_ids,
+            )
+
+        return len(rows)
+
     async def add_message(
         self,
         session_id: uuid.UUID,
