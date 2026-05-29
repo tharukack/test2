@@ -109,7 +109,8 @@ class LLMService:
         self.model = model
         self.client = client
         self.timeout = timeout
-        self._chat_semaphore = asyncio.Semaphore(config.OPEN_AI_MAX_CONCURRENT)
+        self._clean_semaphore = asyncio.Semaphore(config.OPEN_AI_CLEAN_MAX_CONCURRENT)
+        self._response_semaphore = asyncio.Semaphore(config.OPEN_AI_RESPONSE_MAX_CONCURRENT)
         self._web_search_semaphore = asyncio.Semaphore(config.OPEN_AI_WEB_MAX_CONCURRENT)
 
     def _span(self, perf_trace, name: str):
@@ -160,7 +161,7 @@ class LLMService:
         )
 
         try:
-            await self._acquire(self._chat_semaphore, perf_trace, "openai_clean_wait")
+            await self._acquire(self._clean_semaphore, perf_trace, "openai_clean_wait")
             try:
                 with self._span(perf_trace, "openai_clean_request"):
                     response = await self.client.chat.completions.create(
@@ -169,7 +170,7 @@ class LLMService:
                         messages= messages
                     )
             finally:
-                self._chat_semaphore.release()
+                self._clean_semaphore.release()
 
             return OpenAICleanResponse(**json.loads(response.choices[0].message.content))
 
@@ -212,7 +213,7 @@ class LLMService:
         first_token_recorded = False
         first_token_span_name = f"{span_prefix}_first_token"
 
-        await self._acquire(self._chat_semaphore, perf_trace, wait_span_name)
+        await self._acquire(self._response_semaphore, perf_trace, wait_span_name)
         try:
             request_started_at = time.perf_counter()
             with self._span(perf_trace, create_span_name):
@@ -261,7 +262,7 @@ class LLMService:
                     stream_read_span_name,
                     stream_read_ms,
                 )
-            self._chat_semaphore.release()
+            self._response_semaphore.release()
 
 
     async def stream_response_phrases(
@@ -327,7 +328,7 @@ class LLMService:
         messages = self._build_cached_answer_combiner_messages(raw_text, answers)
 
         try:
-            await self._acquire(self._chat_semaphore, perf_trace, "openai_cache_combiner_wait")
+            await self._acquire(self._response_semaphore, perf_trace, "openai_cache_combiner_wait")
             try:
                 request_started_at = time.perf_counter()
                 with self._span(perf_trace, "openai_cache_combiner_openai_request"):
@@ -338,7 +339,7 @@ class LLMService:
                         max_tokens=OPENAI_CACHE_COMBINER_MAX_TOKENS,
                     )
             finally:
-                self._chat_semaphore.release()
+                self._response_semaphore.release()
 
             text = response.choices[0].message.content
             if perf_trace is not None and getattr(perf_trace, "enabled", False):
@@ -411,7 +412,7 @@ class LLMService:
         ]
 
         try:
-            await self._acquire(self._chat_semaphore, perf_trace, "openai_combinable_answer_wait")
+            await self._acquire(self._response_semaphore, perf_trace, "openai_combinable_answer_wait")
             try:
                 with self._span(perf_trace, "openai_combinable_answer_request"):
                     response = await self.client.chat.completions.create(
@@ -421,7 +422,7 @@ class LLMService:
                         max_tokens=OPENAI_COMBINABLE_ANSWER_MAX_TOKENS,
                     )
             finally:
-                self._chat_semaphore.release()
+                self._response_semaphore.release()
         except Exception:
             logger.exception("OpenAI combinable answer generation failed")
             return None, "request_failed"
@@ -511,7 +512,7 @@ class LLMService:
         ]
 
         try:
-            await self._acquire(self._chat_semaphore, perf_trace, "openai_agreement_wait")
+            await self._acquire(self._clean_semaphore, perf_trace, "openai_agreement_wait")
             try:
                 with self._span(perf_trace, "openai_agreement_request"):
                     resp = await self.client.chat.completions.create(
@@ -520,7 +521,7 @@ class LLMService:
                         messages=messages,
                     )
             finally:
-                self._chat_semaphore.release()
+                self._clean_semaphore.release()
 
             return OpenAIAgreementDecision(**json.loads(resp.choices[0].message.content))
 

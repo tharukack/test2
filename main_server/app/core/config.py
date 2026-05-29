@@ -26,6 +26,12 @@ class Config:
     OPEN_AI_KEY = os.getenv("OPEN_AI_KEY", "")
     OPEN_AI_MODEL = os.getenv("OPEN_AI_MODEL", "")
     OPEN_AI_MAX_CONCURRENT = int(os.getenv("OPEN_AI_MAX_CONCURRENT", "50"))
+    OPEN_AI_CLEAN_MAX_CONCURRENT = int(
+        os.getenv("OPEN_AI_CLEAN_MAX_CONCURRENT", str(OPEN_AI_MAX_CONCURRENT))
+    )
+    OPEN_AI_RESPONSE_MAX_CONCURRENT = int(
+        os.getenv("OPEN_AI_RESPONSE_MAX_CONCURRENT", str(OPEN_AI_MAX_CONCURRENT))
+    )
     OPEN_AI_WEB_MAX_CONCURRENT = int(os.getenv("OPEN_AI_WEB_MAX_CONCURRENT", "10"))
 
     # Semantic response cache
