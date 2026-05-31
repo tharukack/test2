@@ -198,6 +198,115 @@ describe("getConversationDetail", async () => {
   });
 });
 
+describe("getConversationDetails", async () => {
+  const { getConversationDetails } = await import("@/lib/dashboard");
+
+  beforeEach(() => {
+    query.mockReset();
+  });
+
+  it("loads details for multiple sessions in the requested order", async () => {
+    const sessionOne = "11111111-1111-4111-8111-111111111111";
+    const sessionTwo = "22222222-2222-4222-8222-222222222222";
+
+    query
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            session_id: sessionTwo,
+            patient_id: "patient-2",
+            user_display_name: "Patient Two",
+            device_id: "device-2",
+            started_at: "2026-04-02T00:00:00.000Z",
+            ended_at: null,
+            status: "active",
+            can_end_manually: false,
+            duration_seconds: 90,
+            turn_count: 1,
+            message_count: 0,
+            last_message_at: null,
+            small_talk_turns: 0,
+            web_search_turns: 0,
+            semantic_cache_turns: 0,
+            small_talk_cache_turns: 0,
+          },
+          {
+            session_id: sessionOne,
+            patient_id: "patient-1",
+            user_display_name: "Patient One",
+            device_id: "device-1",
+            started_at: "2026-04-01T00:00:00.000Z",
+            ended_at: null,
+            status: "active",
+            can_end_manually: false,
+            duration_seconds: 60,
+            turn_count: 1,
+            message_count: 1,
+            last_message_at: "2026-04-01T00:00:03.000Z",
+            small_talk_turns: 0,
+            web_search_turns: 0,
+            semantic_cache_turns: 1,
+            small_talk_cache_turns: 0,
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            session_id: sessionOne,
+            message_id: "33333333-3333-4333-8333-333333333333",
+            turn_id: "44444444-4444-4444-8444-444444444444",
+            patient_id: "patient-1",
+            role: "assistant",
+            text: "Cached answer",
+            synced_with_hb: false,
+            created_at: "2026-04-01T00:00:03.000Z",
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            session_id: sessionTwo,
+            turn_id: "55555555-5555-4555-8555-555555555555",
+            request_id: "request-2",
+            patient_id: "patient-2",
+            raw_query: "Are you there?",
+            cleaned_queries: null,
+            normalized_queries: null,
+            classification: null,
+            is_small_talk: false,
+            needs_web_search: false,
+            kb_item_ids: null,
+            calming_response: null,
+            small_talk_response: null,
+            final_response_text: "Yes, I'm here.",
+            response_source: "mobile",
+            semantic_cache_hit: false,
+            semantic_cache_score: null,
+            semantic_cache_mode: null,
+            semantic_cache_ids: null,
+            semantic_cache_combiner_model: null,
+            small_talk_cache_hit: false,
+            small_talk_cache_score: null,
+            status: "completed",
+            created_at: "2026-04-02T00:00:00.000Z",
+            updated_at: "2026-04-02T00:00:01.000Z",
+            completed_at: "2026-04-02T00:00:02.000Z",
+            duration_seconds: 2,
+          },
+        ],
+      });
+
+    const result = await getConversationDetails([sessionOne, sessionTwo]);
+
+    expect(result.map((item) => item.session.sessionId)).toEqual([sessionOne, sessionTwo]);
+    expect(result[0].messages[0].text).toBe("Cached answer");
+    expect(result[1].turns[0].responseSource).toBe("mobile");
+    expect(query).toHaveBeenCalledTimes(3);
+  });
+});
+
 describe("endConversationSessionManually", async () => {
   const { endConversationSessionManually } = await import("@/lib/dashboard");
 

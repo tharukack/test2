@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ReactNode, useState } from "react";
+import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle } from "lucide-react";
 
 import { SourceBadge } from "@/components/SourceBadge";
@@ -26,7 +26,7 @@ type ChatsViewProps = {
   options: ChatsFilterOptions;
   result: SessionListResult;
   selectedSessionId: string;
-  detail: SessionDetail | null;
+  details: SessionDetail[];
 };
 
 function formatSessionStamp(value: string) {
@@ -57,6 +57,51 @@ function getManualEndButtonTitle(session: SessionListItem) {
   return "Available 48 hours after session start";
 }
 
+type TranscriptEntry = {
+  key: string;
+  role: string;
+  text: string;
+  createdAt: string;
+  source?: string | null;
+};
+
+function getTurnResponse(turn: SessionDetail["turns"][number]) {
+  return turn.finalResponseText || turn.smallTalkResponse || turn.calmingResponse || "";
+}
+
+function buildTranscriptEntries(detail: SessionDetail): TranscriptEntry[] {
+  if (detail.messages.length > 0) {
+    return detail.messages.map((message) => ({
+      key: message.messageId,
+      role: message.role,
+      text: message.text,
+      createdAt: message.createdAt,
+    }));
+  }
+
+  return detail.turns.flatMap((turn) => {
+    const entries: TranscriptEntry[] = [
+      {
+        key: `${turn.turnId}-query`,
+        role: "user",
+        text: turn.rawQuery,
+        createdAt: turn.createdAt,
+      },
+    ];
+    const response = getTurnResponse(turn);
+    if (response) {
+      entries.push({
+        key: `${turn.turnId}-response`,
+        role: "assistant",
+        text: response,
+        createdAt: turn.completedAt || turn.updatedAt || turn.createdAt,
+        source: turn.responseSource,
+      });
+    }
+    return entries;
+  });
+}
+
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="space-y-2">
@@ -78,7 +123,7 @@ function Score({ label, value }: { label: string; value: number }) {
   );
 }
 
-export function ChatsView({ filters, options, result, selectedSessionId, detail }: ChatsViewProps) {
+export function ChatsView({ filters, options, result, selectedSessionId, details }: ChatsViewProps) {
   const router = useRouter();
   const [userId, setUserId] = useState(filters.patientId);
   const [deviceId, setDeviceId] = useState(filters.deviceId);
@@ -89,6 +134,59 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
   const [responseSource, setResponseSource] = useState(filters.responseSource);
   const [endingSessionId, setEndingSessionId] = useState<string | null>(null);
   const [endError, setEndError] = useState("");
+  const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
+  const transcriptScrollRef = useRef<HTMLDivElement | null>(null);
+
+  const detailBySessionId = useMemo(() => {
+    return new Map(details.map((item) => [item.session.sessionId, item]));
+  }, [details]);
+  const orderedDetails = useMemo(
+    () => result.items.flatMap((item) => {
+      const sessionDetail = detailBySessionId.get(item.sessionId);
+      return sessionDetail ? [sessionDetail] : [];
+    }),
+    [detailBySessionId, result.items],
+  );
+  const [activeSessionId, setActiveSessionId] = useState(selectedSessionId || orderedDetails[0]?.session.sessionId || "");
+  const activeDetail = detailBySessionId.get(activeSessionId) ?? orderedDetails[0] ?? null;
+
+  useEffect(() => {
+    const nextActive = selectedSessionId || orderedDetails[0]?.session.sessionId || "";
+    setActiveSessionId(nextActive);
+  }, [orderedDetails, selectedSessionId]);
+
+  useEffect(() => {
+    const root = transcriptScrollRef.current;
+    if (!root || orderedDetails.length === 0) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visibleEntry = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        const visibleSessionId = visibleEntry?.target.getAttribute("data-session-id");
+        if (visibleSessionId) {
+          setActiveSessionId(visibleSessionId);
+        }
+      },
+      {
+        root,
+        rootMargin: "-20% 0px -55% 0px",
+        threshold: [0.15, 0.35, 0.6],
+      },
+    );
+
+    for (const item of orderedDetails) {
+      const element = sectionRefs.current[item.session.sessionId];
+      if (element) {
+        observer.observe(element);
+      }
+    }
+
+    return () => observer.disconnect();
+  }, [orderedDetails]);
 
   function apply(next: Partial<DashboardFilters> = {}) {
     const query = toSearchParams({
@@ -135,6 +233,11 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
     } finally {
       setEndingSessionId(null);
     }
+  }
+
+  function selectSession(nextSessionId: string) {
+    setActiveSessionId(nextSessionId);
+    sectionRefs.current[nextSessionId]?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function renderManualEndButton(session: SessionListItem, label = "End") {
@@ -241,15 +344,15 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
             <ScrollArea className="min-h-0 flex-1 pr-3">
               <div className="space-y-2">
                 {result.items.map((item) => {
-                  const active = selectedSessionId === item.sessionId;
-                  const href = `/chats?${withSelection(filters, result.page, item.sessionId)}`;
+                  const active = activeSessionId === item.sessionId;
 
                   return (
-                    <Link
+                    <button
                       key={item.sessionId}
-                      href={href}
+                      type="button"
+                      onClick={() => selectSession(item.sessionId)}
                       className={cn(
-                        "block rounded-lg border bg-background p-3 text-sm transition-colors hover:bg-accent",
+                        "block w-full rounded-lg border bg-background p-3 text-left text-sm transition-colors hover:bg-accent",
                         active && "border-primary bg-primary/5",
                       )}
                     >
@@ -266,7 +369,7 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
                           <Badge variant="success">{item.semanticCacheTurns + item.smallTalkCacheTurns} cache</Badge>
                         ) : null}
                       </div>
-                    </Link>
+                    </button>
                   );
                 })}
                 {result.items.length === 0 ? (
@@ -279,7 +382,7 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
 
             <div className="flex items-center justify-between gap-2">
               <Button asChild variant="outline" size="sm" aria-disabled={result.page <= 1}>
-                <Link href={result.page <= 1 ? "#" : `/chats?${withSelection(filters, result.page - 1, selectedSessionId)}`}>
+                <Link href={result.page <= 1 ? "#" : `/chats?${withSelection(filters, result.page - 1, activeSessionId)}`}>
                   Prev
                 </Link>
               </Button>
@@ -288,7 +391,7 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
               </span>
               <Button asChild variant="outline" size="sm" aria-disabled={result.page >= result.totalPages}>
                 <Link
-                  href={result.page >= result.totalPages ? "#" : `/chats?${withSelection(filters, result.page + 1, selectedSessionId)}`}
+                  href={result.page >= result.totalPages ? "#" : `/chats?${withSelection(filters, result.page + 1, activeSessionId)}`}
                 >
                   Next
                 </Link>
@@ -298,9 +401,9 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
         </Card>
 
         <Card className="xl:h-[calc(100vh-220px)]">
-          {!detail ? (
+          {orderedDetails.length === 0 ? (
             <CardContent className="grid h-[520px] place-items-center text-sm text-muted-foreground">
-              Select a session to inspect the full transcript.
+              No transcript data is available for the current filters.
             </CardContent>
           ) : (
             <>
@@ -308,46 +411,86 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
                 <div>
                   <CardTitle>Transcript</CardTitle>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {detail.session.userDisplayName}
-                    {detail.session.deviceId ? ` - Device ${detail.session.deviceId}` : ""}
+                    Continuous chat view across {orderedDetails.length} session{orderedDetails.length === 1 ? "" : "s"}
                   </p>
                 </div>
-                <div className="flex flex-wrap justify-end gap-2">
-                  <Badge variant={detail.session.status === "active" ? "success" : "secondary"}>{detail.session.status}</Badge>
-                  {renderManualEndButton(detail.session, "End session")}
-                </div>
+                {activeDetail ? (
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Badge variant={activeDetail.session.status === "active" ? "success" : "secondary"}>{activeDetail.session.status}</Badge>
+                    {renderManualEndButton(activeDetail.session, "End session")}
+                  </div>
+                ) : null}
               </CardHeader>
               <CardContent className="h-[calc(100%-88px)]">
-                <ScrollArea className="h-full pr-3">
-                  <div className="space-y-3">
-                    {detail.messages.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">No messages available for this session.</p>
-                    ) : (
-                      detail.messages.map((message) => (
-                        <article
-                          key={message.messageId}
-                          className={cn(
-                            "rounded-lg border p-4",
-                            message.role === "assistant" ? "mr-10 bg-secondary/50" : "ml-10 bg-accent/55",
-                          )}
+                <div ref={transcriptScrollRef} className="h-full overflow-y-auto pr-3">
+                  <div className="space-y-8">
+                    {orderedDetails.map((sessionDetail) => {
+                      const transcriptEntries = buildTranscriptEntries(sessionDetail);
+                      return (
+                        <section
+                          key={sessionDetail.session.sessionId}
+                          ref={(element) => {
+                            sectionRefs.current[sessionDetail.session.sessionId] = element;
+                          }}
+                          data-session-id={sessionDetail.session.sessionId}
+                          className="scroll-mt-4"
                         >
-                          <div className="mb-2 flex items-center justify-between gap-2">
-                            <Badge variant={message.role === "assistant" ? "default" : "success"}>{message.role}</Badge>
-                            <span className="text-xs text-muted-foreground">{formatDateTime(message.createdAt)}</span>
+                          <div className="sticky top-0 z-10 mb-4 border-b bg-card/95 py-3 backdrop-blur">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                              <div>
+                                <div className="font-semibold">{formatSessionStamp(sessionDetail.session.startedAt)}</div>
+                                <div className="text-xs text-muted-foreground">
+                                  {sessionDetail.session.userDisplayName}
+                                  {sessionDetail.session.deviceId ? ` - Device ${sessionDetail.session.deviceId}` : ""}
+                                </div>
+                              </div>
+                              <div className="flex flex-wrap gap-2">
+                                <Badge variant={sessionDetail.session.status === "active" ? "success" : "secondary"}>
+                                  {sessionDetail.session.status}
+                                </Badge>
+                                <Badge variant="outline">{sessionDetail.session.turnCount} turns</Badge>
+                              </div>
+                            </div>
                           </div>
-                          <p className="whitespace-pre-wrap text-sm leading-6">{message.text}</p>
-                        </article>
-                      ))
-                    )}
+
+                          <div className="space-y-3">
+                            {transcriptEntries.length === 0 ? (
+                              <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+                                No messages or completed turn responses are available for this session.
+                              </p>
+                            ) : (
+                              transcriptEntries.map((entry) => (
+                                <article
+                                  key={entry.key}
+                                  className={cn(
+                                    "rounded-lg border p-4",
+                                    entry.role === "assistant" ? "mr-10 bg-secondary/50" : "ml-10 bg-accent/55",
+                                  )}
+                                >
+                                  <div className="mb-2 flex items-center justify-between gap-2">
+                                    <div className="flex flex-wrap gap-2">
+                                      <Badge variant={entry.role === "assistant" ? "default" : "success"}>{entry.role}</Badge>
+                                      {entry.source ? <SourceBadge source={entry.source} /> : null}
+                                    </div>
+                                    <span className="text-xs text-muted-foreground">{formatDateTime(entry.createdAt)}</span>
+                                  </div>
+                                  <p className="whitespace-pre-wrap text-sm leading-6">{entry.text}</p>
+                                </article>
+                              ))
+                            )}
+                          </div>
+                        </section>
+                      );
+                    })}
                   </div>
-                </ScrollArea>
+                </div>
               </CardContent>
             </>
           )}
         </Card>
 
         <Card className="xl:h-[calc(100vh-220px)]">
-          {!detail ? (
+          {!activeDetail ? (
             <CardContent className="grid h-[520px] place-items-center text-sm text-muted-foreground">
               Session diagnostics will appear here.
             </CardContent>
@@ -355,6 +498,9 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
             <>
               <CardHeader>
                 <CardTitle>Turn Diagnostics</CardTitle>
+                <p className="text-sm text-muted-foreground">
+                  {formatSessionStamp(activeDetail.session.startedAt)} - {activeDetail.session.sessionId.slice(0, 8)}
+                </p>
               </CardHeader>
               <CardContent className="h-[calc(100%-72px)]">
                 <ScrollArea className="h-full pr-3">
@@ -362,23 +508,23 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
                     <div className="grid gap-3 sm:grid-cols-3">
                       <div>
                         <p className="text-xs text-muted-foreground">Turns</p>
-                        <p className="text-xl font-bold">{detail.session.turnCount}</p>
+                        <p className="text-xl font-bold">{activeDetail.session.turnCount}</p>
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground">Messages</p>
-                        <p className="text-xl font-bold">{detail.session.messageCount}</p>
+                        <p className="text-xl font-bold">{activeDetail.session.messageCount}</p>
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground">Duration</p>
-                        <p className="text-xl font-bold">{formatDuration(detail.session.durationSeconds)}</p>
+                        <p className="text-xl font-bold">{formatDuration(activeDetail.session.durationSeconds)}</p>
                       </div>
                     </div>
 
                     <div className="space-y-3">
-                      <Score label="KB hit rate" value={detail.insights.kbHitRate} />
-                      <Score label="Semantic cache" value={detail.insights.semanticCacheRate} />
-                      <Score label="Small-talk cache" value={detail.insights.smallTalkCacheRate} />
-                      <Score label="Web search" value={detail.insights.webSearchRate} />
+                      <Score label="KB hit rate" value={activeDetail.insights.kbHitRate} />
+                      <Score label="Semantic cache" value={activeDetail.insights.semanticCacheRate} />
+                      <Score label="Small-talk cache" value={activeDetail.insights.smallTalkCacheRate} />
+                      <Score label="Web search" value={activeDetail.insights.webSearchRate} />
                     </div>
 
                     <Separator />
@@ -386,10 +532,10 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
                     <div>
                       <h3 className="mb-2 text-sm font-semibold">Response sources</h3>
                       <div className="flex flex-wrap gap-2">
-                        {detail.insights.responseSourceCounts.map((item) => (
+                        {activeDetail.insights.responseSourceCounts.map((item) => (
                           <SourceBadge key={item.label} source={`${item.label} (${item.value})`} />
                         ))}
-                        {detail.insights.responseSourceCounts.length === 0 ? (
+                        {activeDetail.insights.responseSourceCounts.length === 0 ? (
                           <p className="text-sm text-muted-foreground">No response sources recorded.</p>
                         ) : null}
                       </div>
@@ -398,7 +544,7 @@ export function ChatsView({ filters, options, result, selectedSessionId, detail 
                     <Separator />
 
                     <div className="space-y-3">
-                      {detail.turns.map((turn) => (
+                      {activeDetail.turns.map((turn) => (
                         <article key={turn.turnId} className="rounded-lg border bg-background p-4">
                           <div className="mb-3 flex flex-wrap gap-2">
                             <Badge variant="secondary">{turn.status}</Badge>

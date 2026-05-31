@@ -1,5 +1,5 @@
 import { ChatsView } from "@/components/ChatsView";
-import { getChatsFilterOptions, getConversationDetail, getConversations } from "@/lib/dashboard";
+import { getChatsFilterOptions, getConversationDetails, getConversations } from "@/lib/dashboard";
 import { parseFilters } from "@/lib/filters";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ export default async function ChatsPage({
   const [result, options] = await Promise.all([getConversations(filters), getChatsFilterOptions(filters)]);
 
   const selectedSessionId = selectedSessionParam || result.items[0]?.sessionId || "";
-  const detail = selectedSessionId ? await getConversationDetail(selectedSessionId) : null;
+  const details = await getConversationDetails(result.items.map((item) => item.sessionId));
 
   return (
     <ChatsView
@@ -24,7 +24,7 @@ export default async function ChatsPage({
       options={options}
       result={result}
       selectedSessionId={selectedSessionId}
-      detail={detail}
+      details={details}
     />
   );
 }

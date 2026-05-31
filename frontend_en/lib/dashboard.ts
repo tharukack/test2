@@ -188,6 +188,107 @@ function normalizeSeriesRows(rows: Array<Record<string, unknown>>) {
   }));
 }
 
+function countTopValues<T extends { label: string; value: number }>(items: T[]) {
+  return items.sort((a, b) => b.value - a.value).slice(0, 8);
+}
+
+function mapMessageRow(row: Record<string, unknown>): SessionDetail["messages"][number] {
+  return {
+    messageId: String(row.message_id),
+    turnId: row.turn_id ? String(row.turn_id) : null,
+    patientId: String(row.patient_id),
+    role: String(row.role),
+    text: String(row.text),
+    syncedWithHb: Boolean(row.synced_with_hb),
+    createdAt: String(row.created_at),
+  };
+}
+
+function mapTurnRow(row: Record<string, unknown>): SessionDetail["turns"][number] {
+  return {
+    turnId: String(row.turn_id),
+    requestId: String(row.request_id),
+    patientId: String(row.patient_id),
+    rawQuery: String(row.raw_query),
+    cleanedQueries: (row.cleaned_queries as string[] | null) ?? null,
+    normalizedQueries: (row.normalized_queries as string[] | null) ?? null,
+    classification: (row.classification as SessionDetail["turns"][number]["classification"]) ?? null,
+    isSmallTalk: Boolean(row.is_small_talk),
+    needsWebSearch: Boolean(row.needs_web_search),
+    kbItemIds: (row.kb_item_ids as string[] | null) ?? null,
+    calmingResponse: row.calming_response ? String(row.calming_response) : null,
+    smallTalkResponse: row.small_talk_response ? String(row.small_talk_response) : null,
+    finalResponseText: row.final_response_text ? String(row.final_response_text) : null,
+    responseSource: row.response_source ? String(row.response_source) : null,
+    semanticCacheHit: Boolean(row.semantic_cache_hit),
+    semanticCacheScore: row.semantic_cache_score == null ? null : Number(row.semantic_cache_score),
+    semanticCacheMode: row.semantic_cache_mode ? String(row.semantic_cache_mode) : null,
+    semanticCacheIds: Array.isArray(row.semantic_cache_ids) ? row.semantic_cache_ids.map(String) : null,
+    semanticCacheCombinerModel: row.semantic_cache_combiner_model ? String(row.semantic_cache_combiner_model) : null,
+    smallTalkCacheHit: Boolean(row.small_talk_cache_hit),
+    smallTalkCacheScore: row.small_talk_cache_score == null ? null : Number(row.small_talk_cache_score),
+    status: String(row.status),
+    createdAt: String(row.created_at),
+    updatedAt: row.updated_at ? String(row.updated_at) : null,
+    completedAt: row.completed_at ? String(row.completed_at) : null,
+    durationSeconds: row.duration_seconds === null ? null : Number(row.duration_seconds),
+  };
+}
+
+function buildSessionInsights(
+  messages: SessionDetail["messages"],
+  turns: SessionDetail["turns"],
+): SessionDetail["insights"] {
+  const messageRoleMap = new Map<string, number>();
+  for (const message of messages) {
+    messageRoleMap.set(message.role, (messageRoleMap.get(message.role) ?? 0) + 1);
+  }
+
+  const intentMap = new Map<string, number>();
+  const categoryMap = new Map<string, number>();
+  const subcategoryMap = new Map<string, number>();
+  const responseSourceMap = new Map<string, number>();
+
+  for (const turn of turns) {
+    const source = turn.responseSource || "unknown";
+    responseSourceMap.set(source, (responseSourceMap.get(source) ?? 0) + 1);
+
+    for (const item of turn.classification ?? []) {
+      intentMap.set(item.intent, (intentMap.get(item.intent) ?? 0) + 1);
+      categoryMap.set(item.category, (categoryMap.get(item.category) ?? 0) + 1);
+      subcategoryMap.set(item.subcategory, (subcategoryMap.get(item.subcategory) ?? 0) + 1);
+    }
+  }
+
+  return {
+    messageRoleCounts: countTopValues(Array.from(messageRoleMap.entries()).map(([label, value]) => ({ label, value }))),
+    intentCounts: countTopValues(Array.from(intentMap.entries()).map(([label, value]) => ({ label, value }))),
+    categoryCounts: countTopValues(Array.from(categoryMap.entries()).map(([label, value]) => ({ label, value }))),
+    subcategoryCounts: countTopValues(Array.from(subcategoryMap.entries()).map(([label, value]) => ({ label, value }))),
+    responseSourceCounts: countTopValues(
+      Array.from(responseSourceMap.entries()).map(([label, value]) => ({ label, value })),
+    ),
+    kbHitRate: safeRate(turns.filter((turn) => (turn.kbItemIds?.length ?? 0) > 0).length, turns.length),
+    webSearchRate: safeRate(turns.filter((turn) => turn.needsWebSearch).length, turns.length),
+    smallTalkRate: safeRate(turns.filter((turn) => turn.isSmallTalk).length, turns.length),
+    semanticCacheRate: safeRate(turns.filter((turn) => turn.semanticCacheHit).length, turns.length),
+    smallTalkCacheRate: safeRate(turns.filter((turn) => turn.smallTalkCacheHit).length, turns.length),
+  };
+}
+
+function buildSessionDetail(
+  sessionRow: Record<string, unknown>,
+  messages: SessionDetail["messages"],
+  turns: SessionDetail["turns"],
+): SessionDetail {
+  return {
+    session: mapSessionRow(sessionRow),
+    messages,
+    turns,
+    insights: buildSessionInsights(messages, turns),
+  };
+}
+
 async function getTrendSeries(
   table: "conversation_sessions" | "conversation_turns" | "conversation_messages",
   dateColumn: "started_at" | "created_at",
@@ -458,88 +559,135 @@ export async function getConversationDetail(sessionId: string): Promise<SessionD
     ),
   ]);
 
-  const messages = messagesResult.rows.map((row) => ({
-    messageId: String(row.message_id),
-    turnId: row.turn_id ? String(row.turn_id) : null,
-    patientId: String(row.patient_id),
-    role: String(row.role),
-    text: String(row.text),
-    syncedWithHb: Boolean(row.synced_with_hb),
-    createdAt: String(row.created_at),
-  }));
+  const messages = messagesResult.rows.map(mapMessageRow);
+  const turns = turnsResult.rows.map(mapTurnRow);
 
-  const turns = turnsResult.rows.map((row) => ({
-    turnId: String(row.turn_id),
-    requestId: String(row.request_id),
-    patientId: String(row.patient_id),
-    rawQuery: String(row.raw_query),
-    cleanedQueries: (row.cleaned_queries as string[] | null) ?? null,
-    normalizedQueries: (row.normalized_queries as string[] | null) ?? null,
-    classification: (row.classification as SessionDetail["turns"][number]["classification"]) ?? null,
-    isSmallTalk: Boolean(row.is_small_talk),
-    needsWebSearch: Boolean(row.needs_web_search),
-    kbItemIds: (row.kb_item_ids as string[] | null) ?? null,
-    calmingResponse: row.calming_response ? String(row.calming_response) : null,
-    smallTalkResponse: row.small_talk_response ? String(row.small_talk_response) : null,
-    finalResponseText: row.final_response_text ? String(row.final_response_text) : null,
-    responseSource: row.response_source ? String(row.response_source) : null,
-    semanticCacheHit: Boolean(row.semantic_cache_hit),
-    semanticCacheScore: row.semantic_cache_score == null ? null : Number(row.semantic_cache_score),
-    semanticCacheMode: row.semantic_cache_mode ? String(row.semantic_cache_mode) : null,
-    semanticCacheIds: Array.isArray(row.semantic_cache_ids) ? row.semantic_cache_ids.map(String) : null,
-    semanticCacheCombinerModel: row.semantic_cache_combiner_model ? String(row.semantic_cache_combiner_model) : null,
-    smallTalkCacheHit: Boolean(row.small_talk_cache_hit),
-    smallTalkCacheScore: row.small_talk_cache_score == null ? null : Number(row.small_talk_cache_score),
-    status: String(row.status),
-    createdAt: String(row.created_at),
-    updatedAt: row.updated_at ? String(row.updated_at) : null,
-    completedAt: row.completed_at ? String(row.completed_at) : null,
-    durationSeconds: row.duration_seconds === null ? null : Number(row.duration_seconds),
-  }));
+  return buildSessionDetail(sessionRow, messages, turns);
+}
 
-  const countValues = <T extends { label: string; value: number }>(items: T[]) =>
-    items.sort((a, b) => b.value - a.value).slice(0, 8);
-
-  const messageRoleMap = new Map<string, number>();
-  for (const message of messages) {
-    messageRoleMap.set(message.role, (messageRoleMap.get(message.role) ?? 0) + 1);
+export async function getConversationDetails(sessionIds: string[]): Promise<SessionDetail[]> {
+  const uniqueSessionIds = Array.from(new Set(sessionIds.filter(Boolean)));
+  if (uniqueSessionIds.length === 0) {
+    return [];
   }
 
-  const intentMap = new Map<string, number>();
-  const categoryMap = new Map<string, number>();
-  const subcategoryMap = new Map<string, number>();
-  const responseSourceMap = new Map<string, number>();
+  const db = getDb();
+  const [sessionsResult, messagesResult, turnsResult] = await Promise.all([
+    db.query(
+      `
+        SELECT
+          s.session_id,
+          s.patient_id,
+          ${USER_DISPLAY_AGG_SQL} AS user_display_name,
+          s.device_id,
+          s.started_at,
+          s.ended_at,
+          s.status,
+          ${MANUAL_END_ELIGIBLE_SQL} AS can_end_manually,
+          COALESCE(EXTRACT(EPOCH FROM (COALESCE(s.ended_at, NOW()) - s.started_at)), 0)::float AS duration_seconds,
+          COUNT(DISTINCT t.turn_id)::int AS turn_count,
+          COUNT(DISTINCT m.message_id)::int AS message_count,
+          MAX(m.created_at) AS last_message_at,
+          COUNT(DISTINCT t.turn_id) FILTER (WHERE t.is_small_talk = TRUE)::int AS small_talk_turns,
+          COUNT(DISTINCT t.turn_id) FILTER (WHERE t.needs_web_search = TRUE)::int AS web_search_turns,
+          COUNT(DISTINCT t.turn_id) FILTER (WHERE t.semantic_cache_hit = TRUE)::int AS semantic_cache_turns,
+          COUNT(DISTINCT t.turn_id) FILTER (WHERE t.small_talk_cache_hit = TRUE)::int AS small_talk_cache_turns
+        FROM conversation_sessions s
+        LEFT JOIN user_data ud ON ud.patient_id = s.patient_id
+        LEFT JOIN conversation_turns t ON t.session_id = s.session_id
+        LEFT JOIN conversation_messages m ON m.session_id = s.session_id
+        WHERE s.session_id = ANY($1::uuid[])
+        GROUP BY s.session_id
+      `,
+      [uniqueSessionIds],
+    ),
+    db.query(
+      `
+        SELECT
+          session_id,
+          message_id,
+          turn_id,
+          patient_id,
+          role,
+          text,
+          synced_with_hb,
+          created_at
+        FROM conversation_messages
+        WHERE session_id = ANY($1::uuid[])
+        ORDER BY session_id ASC, created_at ASC
+      `,
+      [uniqueSessionIds],
+    ),
+    db.query(
+      `
+        SELECT
+          session_id,
+          turn_id,
+          request_id,
+          patient_id,
+          raw_query,
+          cleaned_queries,
+          normalized_queries,
+          classification,
+          is_small_talk,
+          needs_web_search,
+          kb_item_ids,
+          calming_response,
+          small_talk_response,
+          final_response_text,
+          response_source,
+          semantic_cache_hit,
+          semantic_cache_score,
+          semantic_cache_mode,
+          semantic_cache_ids,
+          semantic_cache_combiner_model,
+          small_talk_cache_hit,
+          small_talk_cache_score,
+          status,
+          created_at,
+          updated_at,
+          completed_at,
+          CASE
+            WHEN completed_at IS NULL THEN NULL
+            ELSE EXTRACT(EPOCH FROM (completed_at - created_at))
+          END::float AS duration_seconds
+        FROM conversation_turns
+        WHERE session_id = ANY($1::uuid[])
+        ORDER BY session_id ASC, created_at ASC
+      `,
+      [uniqueSessionIds],
+    ),
+  ]);
 
-  for (const turn of turns) {
-    const source = turn.responseSource || "unknown";
-    responseSourceMap.set(source, (responseSourceMap.get(source) ?? 0) + 1);
-
-    for (const item of turn.classification ?? []) {
-      intentMap.set(item.intent, (intentMap.get(item.intent) ?? 0) + 1);
-      categoryMap.set(item.category, (categoryMap.get(item.category) ?? 0) + 1);
-      subcategoryMap.set(item.subcategory, (subcategoryMap.get(item.subcategory) ?? 0) + 1);
-    }
+  const messagesBySession = new Map<string, SessionDetail["messages"]>();
+  for (const row of messagesResult.rows) {
+    const sessionId = String(row.session_id);
+    const messages = messagesBySession.get(sessionId) ?? [];
+    messages.push(mapMessageRow(row));
+    messagesBySession.set(sessionId, messages);
   }
 
-  return {
-    session: mapSessionRow(sessionRow),
-    messages,
-    turns,
-    insights: {
-      messageRoleCounts: countValues(Array.from(messageRoleMap.entries()).map(([label, value]) => ({ label, value }))),
-      intentCounts: countValues(Array.from(intentMap.entries()).map(([label, value]) => ({ label, value }))),
-      categoryCounts: countValues(Array.from(categoryMap.entries()).map(([label, value]) => ({ label, value }))),
-      subcategoryCounts: countValues(Array.from(subcategoryMap.entries()).map(([label, value]) => ({ label, value }))),
-      responseSourceCounts: countValues(
-        Array.from(responseSourceMap.entries()).map(([label, value]) => ({ label, value })),
-      ),
-      kbHitRate: safeRate(turns.filter((turn) => (turn.kbItemIds?.length ?? 0) > 0).length, turns.length),
-      webSearchRate: safeRate(turns.filter((turn) => turn.needsWebSearch).length, turns.length),
-      smallTalkRate: safeRate(turns.filter((turn) => turn.isSmallTalk).length, turns.length),
-      semanticCacheRate: safeRate(turns.filter((turn) => turn.semanticCacheHit).length, turns.length),
-      smallTalkCacheRate: safeRate(turns.filter((turn) => turn.smallTalkCacheHit).length, turns.length),
-    },
-  };
+  const turnsBySession = new Map<string, SessionDetail["turns"]>();
+  for (const row of turnsResult.rows) {
+    const sessionId = String(row.session_id);
+    const turns = turnsBySession.get(sessionId) ?? [];
+    turns.push(mapTurnRow(row));
+    turnsBySession.set(sessionId, turns);
+  }
+
+  const detailsBySession = new Map<string, SessionDetail>();
+  for (const row of sessionsResult.rows) {
+    const sessionId = String(row.session_id);
+    detailsBySession.set(
+      sessionId,
+      buildSessionDetail(row, messagesBySession.get(sessionId) ?? [], turnsBySession.get(sessionId) ?? []),
+    );
+  }
+
+  return sessionIds.flatMap((sessionId) => {
+    const detail = detailsBySession.get(sessionId);
+    return detail ? [detail] : [];
+  });
 }
 
 export async function endConversationSessionManually(sessionId: string): Promise<ManualEndSessionResult> {
