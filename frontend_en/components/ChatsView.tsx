@@ -427,86 +427,71 @@ export function ChatsView({ filters, options, result, selectedSessionId, details
               No transcript data is available for the current filters.
             </CardContent>
           ) : (
-            <>
-              <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
-                <div>
-                  <CardTitle>Transcript</CardTitle>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Continuous chat view across {timelineDetails.length} session{timelineDetails.length === 1 ? "" : "s"}
-                  </p>
-                </div>
-                {activeDetail ? (
-                  <div className="flex flex-wrap justify-end gap-2">
-                    <Badge variant={activeDetail.session.status === "active" ? "success" : "secondary"}>{activeDetail.session.status}</Badge>
-                    {renderManualEndButton(activeDetail.session, "End session")}
-                  </div>
-                ) : null}
-              </CardHeader>
-              <CardContent className="h-[calc(100%-88px)]">
-                <div ref={transcriptScrollRef} className="h-full overflow-y-auto pr-3">
-                  <div className="space-y-8">
-                    {timelineDetails.map((sessionDetail) => {
-                      const transcriptEntries = buildTranscriptEntries(sessionDetail);
-                      return (
-                        <section
-                          key={sessionDetail.session.sessionId}
-                          ref={(element) => {
-                            sectionRefs.current[sessionDetail.session.sessionId] = element;
-                          }}
-                          data-session-id={sessionDetail.session.sessionId}
-                          className="scroll-mt-4"
-                        >
-                          <div className="sticky top-0 z-10 mb-4 border-b bg-card/95 py-3 backdrop-blur">
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                              <div>
-                                <div className="font-semibold">{formatSessionStamp(sessionDetail.session.startedAt)}</div>
-                                <div className="text-xs text-muted-foreground">
-                                  {sessionDetail.session.userDisplayName}
-                                  {sessionDetail.session.deviceId ? ` - Device ${sessionDetail.session.deviceId}` : ""}
-                                </div>
-                              </div>
-                              <div className="flex flex-wrap gap-2">
-                                <Badge variant={sessionDetail.session.status === "active" ? "success" : "secondary"}>
-                                  {sessionDetail.session.status}
-                                </Badge>
-                                <Badge variant="outline">{sessionDetail.session.turnCount} turns</Badge>
+            <CardContent className="h-[520px] p-4 xl:h-full">
+              <div ref={transcriptScrollRef} className="h-full overflow-y-auto pr-3">
+                <div className="space-y-8">
+                  {timelineDetails.map((sessionDetail) => {
+                    const transcriptEntries = buildTranscriptEntries(sessionDetail);
+                    return (
+                      <section
+                        key={sessionDetail.session.sessionId}
+                        ref={(element) => {
+                          sectionRefs.current[sessionDetail.session.sessionId] = element;
+                        }}
+                        data-session-id={sessionDetail.session.sessionId}
+                        className="scroll-mt-4"
+                      >
+                        <div className="sticky top-0 z-10 mb-4 border-b bg-card/95 py-3 backdrop-blur">
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                              <div className="font-semibold">{formatSessionStamp(sessionDetail.session.startedAt)}</div>
+                              <div className="text-xs text-muted-foreground">
+                                {sessionDetail.session.userDisplayName}
+                                {sessionDetail.session.deviceId ? ` - Device ${sessionDetail.session.deviceId}` : ""}
                               </div>
                             </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Badge variant={sessionDetail.session.status === "active" ? "success" : "secondary"}>
+                                {sessionDetail.session.status}
+                              </Badge>
+                              <Badge variant="outline">{sessionDetail.session.turnCount} turns</Badge>
+                              {sessionDetail.session.canEndManually ? renderManualEndButton(sessionDetail.session, "End session") : null}
+                            </div>
                           </div>
+                        </div>
 
-                          <div className="space-y-3">
-                            {transcriptEntries.length === 0 ? (
-                              <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
-                                No messages or completed turn responses are available for this session.
-                              </p>
-                            ) : (
-                              transcriptEntries.map((entry) => (
-                                <article
-                                  key={entry.key}
-                                  className={cn(
-                                    "rounded-lg border p-4",
-                                    entry.role === "assistant" ? "mr-10 bg-secondary/50" : "ml-10 bg-accent/55",
-                                  )}
-                                >
-                                  <div className="mb-2 flex items-center justify-between gap-2">
-                                    <div className="flex flex-wrap gap-2">
-                                      <Badge variant={entry.role === "assistant" ? "default" : "success"}>{entry.role}</Badge>
-                                      {entry.source ? <SourceBadge source={entry.source} /> : null}
-                                    </div>
-                                    <span className="text-xs text-muted-foreground">{formatDateTime(entry.createdAt)}</span>
+                        <div className="space-y-3">
+                          {transcriptEntries.length === 0 ? (
+                            <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+                              No messages or completed turn responses are available for this session.
+                            </p>
+                          ) : (
+                            transcriptEntries.map((entry) => (
+                              <article
+                                key={entry.key}
+                                className={cn(
+                                  "rounded-lg border p-4",
+                                  entry.role === "assistant" ? "mr-10 bg-secondary/50" : "ml-10 bg-accent/55",
+                                )}
+                              >
+                                <div className="mb-2 flex items-center justify-between gap-2">
+                                  <div className="flex flex-wrap gap-2">
+                                    <Badge variant={entry.role === "assistant" ? "default" : "success"}>{entry.role}</Badge>
+                                    {entry.source ? <SourceBadge source={entry.source} /> : null}
                                   </div>
-                                  <p className="whitespace-pre-wrap text-sm leading-6">{entry.text}</p>
-                                </article>
-                              ))
-                            )}
-                          </div>
-                        </section>
-                      );
-                    })}
-                  </div>
+                                  <span className="text-xs text-muted-foreground">{formatDateTime(entry.createdAt)}</span>
+                                </div>
+                                <p className="whitespace-pre-wrap text-sm leading-6">{entry.text}</p>
+                              </article>
+                            ))
+                          )}
+                        </div>
+                      </section>
+                    );
+                  })}
                 </div>
-              </CardContent>
-            </>
+              </div>
+            </CardContent>
           )}
         </Card>
 
