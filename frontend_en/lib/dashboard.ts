@@ -312,6 +312,7 @@ async function getTrendSeries(
   table: "conversation_sessions" | "conversation_turns" | "conversation_messages",
   dateColumn: "started_at" | "created_at",
   filters: DashboardFilters,
+  options?: { completedTurnsOnly?: boolean },
 ) {
   const db = getDb();
 
@@ -340,6 +341,7 @@ async function getTrendSeries(
       FROM ${joinTable} ${alias}
       INNER JOIN conversation_sessions s ON s.session_id = ${alias}.session_id
       ${whereSql}
+      ${table === "conversation_turns" && options?.completedTurnsOnly ? "AND t.final_response_text IS NOT NULL" : ""}
       GROUP BY 1
       ORDER BY 1
     `,
@@ -914,6 +916,11 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
         SELECT t.*
         FROM conversation_turns t
         INNER JOIN filtered_sessions s ON s.session_id = t.session_id
+      ),
+      metric_turns AS (
+        SELECT *
+        FROM filtered_turns
+        WHERE final_response_text IS NOT NULL
       )
       SELECT
         (
@@ -927,11 +934,11 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
           WHERE status = 'active' OR ended_at IS NULL
         ) AS active_sessions,
         (SELECT COUNT(*)::int FROM filtered_sessions) AS total_chats,
-        (SELECT COUNT(*)::int FROM filtered_turns) AS total_turns,
+        (SELECT COUNT(*)::int FROM metric_turns) AS total_turns,
         COALESCE(
           (
             SELECT AVG(EXTRACT(EPOCH FROM (completed_at - created_at)))
-            FROM filtered_turns
+            FROM metric_turns
             WHERE completed_at IS NOT NULL
           ),
           0
@@ -940,14 +947,14 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
           (
             (
               SELECT COUNT(*) FILTER (WHERE needs_web_search = TRUE)::float
-              FROM filtered_turns
-            ) / NULLIF((SELECT COUNT(*)::float FROM filtered_turns), 0)
+              FROM metric_turns
+            ) / NULLIF((SELECT COUNT(*)::float FROM metric_turns), 0)
           ) * 100,
           0
         )::float AS web_search_rate,
         (
           SELECT COUNT(*) FILTER (WHERE needs_web_search = TRUE)::int
-          FROM filtered_turns
+          FROM metric_turns
         ) AS web_search_turns,
         COALESCE(
           (
@@ -956,8 +963,8 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
                 WHERE cleaned_queries IS NOT NULL
                   AND COALESCE(small_talk_cache_hit, FALSE) = FALSE
               )::float
-              FROM filtered_turns
-            ) / NULLIF((SELECT COUNT(*)::float FROM filtered_turns), 0)
+              FROM metric_turns
+            ) / NULLIF((SELECT COUNT(*)::float FROM metric_turns), 0)
           ) * 100,
           0
         )::float AS clean_response_hit_rate,
@@ -966,7 +973,7 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
             WHERE cleaned_queries IS NOT NULL
               AND COALESCE(small_talk_cache_hit, FALSE) = FALSE
           )::int
-          FROM filtered_turns
+          FROM metric_turns
         ) AS clean_response_turns,
         COALESCE(
           (
@@ -974,14 +981,14 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
               SELECT COUNT(*) FILTER (
                 WHERE response_source = 'general_llm'
               )::float
-              FROM filtered_turns
-            ) / NULLIF((SELECT COUNT(*)::float FROM filtered_turns), 0)
+              FROM metric_turns
+            ) / NULLIF((SELECT COUNT(*)::float FROM metric_turns), 0)
           ) * 100,
           0
         )::float AS final_llm_hit_rate,
         (
           SELECT COUNT(*) FILTER (WHERE response_source = 'general_llm')::int
-          FROM filtered_turns
+          FROM metric_turns
         ) AS final_llm_turns,
         COALESCE(
           (
@@ -989,22 +996,22 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
               SELECT COUNT(*) FILTER (
                 WHERE response_source = 'agreement_response'
               )::float
-              FROM filtered_turns
-            ) / NULLIF((SELECT COUNT(*)::float FROM filtered_turns), 0)
+              FROM metric_turns
+            ) / NULLIF((SELECT COUNT(*)::float FROM metric_turns), 0)
           ) * 100,
           0
         )::float AS agreement_hit_rate,
         (
           SELECT COUNT(*) FILTER (WHERE response_source = 'agreement_response')::int
-          FROM filtered_turns
+          FROM metric_turns
         ) AS agreement_turns,
         (SELECT COUNT(*)::int FROM conversation_messages m INNER JOIN filtered_sessions s ON s.session_id = m.session_id) AS total_messages,
         COALESCE(
           (
             (
               SELECT COUNT(*) FILTER (WHERE COALESCE(jsonb_array_length(kb_item_ids), 0) > 0)::float
-              FROM filtered_turns
-            ) / NULLIF((SELECT COUNT(*)::float FROM filtered_turns), 0)
+              FROM metric_turns
+            ) / NULLIF((SELECT COUNT(*)::float FROM metric_turns), 0)
           ) * 100,
           0
         )::float AS kb_hit_rate,
@@ -1012,8 +1019,8 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
           (
             (
               SELECT COUNT(*) FILTER (WHERE is_small_talk = TRUE)::float
-              FROM filtered_turns
-            ) / NULLIF((SELECT COUNT(*)::float FROM filtered_turns), 0)
+              FROM metric_turns
+            ) / NULLIF((SELECT COUNT(*)::float FROM metric_turns), 0)
           ) * 100,
           0
         )::float AS small_talk_rate,
@@ -1021,21 +1028,21 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
           (
             (
               SELECT COUNT(*) FILTER (WHERE semantic_cache_hit = TRUE OR small_talk_cache_hit = TRUE)::float
-              FROM filtered_turns
-            ) / NULLIF((SELECT COUNT(*)::float FROM filtered_turns), 0)
+              FROM metric_turns
+            ) / NULLIF((SELECT COUNT(*)::float FROM metric_turns), 0)
           ) * 100,
           0
         )::float AS cache_hit_rate,
         (
           SELECT COUNT(*) FILTER (WHERE semantic_cache_hit = TRUE OR small_talk_cache_hit = TRUE)::int
-          FROM filtered_turns
+          FROM metric_turns
         ) AS cache_hit_turns,
         COALESCE(
           (
             (
               SELECT COUNT(*) FILTER (WHERE semantic_cache_hit = TRUE)::float
-              FROM filtered_turns
-            ) / NULLIF((SELECT COUNT(*)::float FROM filtered_turns), 0)
+              FROM metric_turns
+            ) / NULLIF((SELECT COUNT(*)::float FROM metric_turns), 0)
           ) * 100,
           0
         )::float AS semantic_cache_rate,
@@ -1043,8 +1050,8 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
           (
             (
               SELECT COUNT(*) FILTER (WHERE small_talk_cache_hit = TRUE)::float
-              FROM filtered_turns
-            ) / NULLIF((SELECT COUNT(*)::float FROM filtered_turns), 0)
+              FROM metric_turns
+            ) / NULLIF((SELECT COUNT(*)::float FROM metric_turns), 0)
           ) * 100,
           0
         )::float AS small_talk_cache_rate
@@ -1091,6 +1098,7 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
         FROM conversation_turns t
         INNER JOIN conversation_sessions s ON s.session_id = t.session_id
         ${whereSql}
+        AND t.final_response_text IS NOT NULL
         GROUP BY 1
         ORDER BY value DESC, label ASC
         LIMIT 8
@@ -1099,7 +1107,7 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
     ),
     getTrendSeries("conversation_sessions", "started_at", filters),
     getTrendSeries("conversation_messages", "created_at", filters),
-    getTrendSeries("conversation_turns", "created_at", filters),
+    getTrendSeries("conversation_turns", "created_at", filters, { completedTurnsOnly: true }),
   ]);
 
   const row = result.rows[0];
