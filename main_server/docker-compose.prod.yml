@@ -59,9 +59,9 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-WARNING}
       DB_HOST: db
       DB_PORT: 5432
-      APP_REDIS_HOST: app_state_redis
+      APP_REDIS_HOST: bugsy_app_state_redis
       APP_REDIS_PORT: 6379
-      DB_WRITE_REDIS_HOST: redis
+      DB_WRITE_REDIS_HOST: bugsy_app_redis
       DB_WRITE_REDIS_PORT: 6379
     ports:
       - "${APP_BIND_ADDRESS:-0.0.0.0}:${APP_PORT_LOCAL:-8091}:8091"
@@ -94,7 +94,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-WARNING}
       DB_HOST: db
       DB_PORT: 5432
-      DB_WRITE_REDIS_HOST: redis
+      DB_WRITE_REDIS_HOST: bugsy_app_redis
       DB_WRITE_REDIS_PORT: 6379
     volumes:
       - hf_cache:/root/.cache/huggingface

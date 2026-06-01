@@ -94,7 +94,7 @@ Edit `.env` to adjust behavior:
 - CUDA_VISIBLE_DEVICES: GPU index list when using CUDA (e.g., `0`)
 - ASR_MODEL: model name (e.g., `nvidia/parakeet-tdt-0.6b-v2`)
 - ASR_MAX_BATCH / ASR_MAX_WAIT_MS / ASR_MAX_AUDIO_SEC: batching controls
-- REDIS_HOST / REDIS_PORT: defaults to `redis:6379` (container)
+- REDIS_HOST / REDIS_PORT: defaults to `redis:6379` in code, but Docker Compose overrides this to `asr_redis:6379` to avoid shared-network hostname collisions.
 - ASR_STREAM_KEY / ASR_GROUP / ASR_CONSUMER: Redis Streams settings
 - LOG_LEVEL: logging level (e.g., `INFO`)
 

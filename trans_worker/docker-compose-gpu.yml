@@ -13,6 +13,9 @@ services:
       dockerfile: Dockerfile.gpu
     networks: [bugsy_net]
     env_file: .env
+    environment:
+      REDIS_HOST: asr_redis
+      REDIS_PORT: 6379
     depends_on:
       - redis
     gpus: all

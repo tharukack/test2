@@ -96,6 +96,6 @@ docker compose -f docker-compose.yml -f docker-compose.monitoring.yml exec prome
 - The compose stack runs from `main_server`.
 - The Docker network is the existing external `bugsy_net`.
 - Postgres service name is `db`.
-- Durable Redis service name is `redis`.
-- Fast runtime Redis service name is `app_state_redis`.
+- Durable Redis container hostname is `bugsy_app_redis`.
+- Fast runtime Redis container hostname is `bugsy_app_state_redis`.
 - Grafana is the only monitoring service exposed publicly by default.

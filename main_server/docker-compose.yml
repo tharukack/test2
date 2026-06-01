@@ -53,9 +53,9 @@ services:
       # Override host/port so it works *inside* the compose network
       DB_HOST: db
       DB_PORT: 5432
-      APP_REDIS_HOST: app_state_redis
+      APP_REDIS_HOST: bugsy_app_state_redis
       APP_REDIS_PORT: 6379
-      DB_WRITE_REDIS_HOST: redis
+      DB_WRITE_REDIS_HOST: bugsy_app_redis
       DB_WRITE_REDIS_PORT: 6379
 
       # If you use a single DATABASE_URL or DATABASE_ADMIN_URL, you can also override them like:
@@ -91,7 +91,7 @@ services:
     environment:
       DB_HOST: db
       DB_PORT: 5432
-      DB_WRITE_REDIS_HOST: redis
+      DB_WRITE_REDIS_HOST: bugsy_app_redis
       DB_WRITE_REDIS_PORT: 6379
     volumes:
       - hf_cache:/root/.cache/huggingface

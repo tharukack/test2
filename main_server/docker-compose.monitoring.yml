@@ -96,7 +96,7 @@ services:
     networks:
       - bugsy_net
     command:
-      - "--redis.addr=redis://redis:6379"
+      - "--redis.addr=redis://bugsy_app_redis:6379"
     depends_on:
       redis:
         condition: service_started
@@ -108,7 +108,7 @@ services:
     networks:
       - bugsy_net
     command:
-      - "--redis.addr=redis://app_state_redis:6379"
+      - "--redis.addr=redis://bugsy_app_state_redis:6379"
     depends_on:
       app_state_redis:
         condition: service_started

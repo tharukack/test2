@@ -24,6 +24,9 @@ services:
       context: .
       dockerfile: Dockerfile.cpu
     env_file: .env
+    environment:
+      REDIS_HOST: asr_redis
+      REDIS_PORT: 6379
     networks: [bugsy_net]
     depends_on:
       - redis
