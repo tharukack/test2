@@ -921,6 +921,7 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
         SELECT *
         FROM filtered_turns
         WHERE final_response_text IS NOT NULL
+          AND LOWER(COALESCE(response_source, '')) <> 'mobile'
       )
       SELECT
         (

@@ -157,7 +157,7 @@ export function DashboardView({ overview, filters }: DashboardViewProps) {
         <div className="flex flex-col gap-2">
           <h1 className="text-2xl font-bold tracking-normal">Dashboard</h1>
           <p className="text-sm text-muted-foreground">
-            Live conversation volume, sources, and cache coverage. Percentage cards use turns with a recorded response.
+            Live conversation volume, sources, and cache coverage. KPI percentages use server-processed turns with a recorded response.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
