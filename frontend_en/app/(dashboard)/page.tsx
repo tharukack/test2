@@ -1,7 +1,6 @@
 import { DashboardView } from "@/components/DashboardView";
 import { getDashboardOverview } from "@/lib/dashboard";
-import { formatFilterDate, parseFilters } from "@/lib/filters";
-import { DashboardFilters } from "@/lib/types";
+import { parseFilters } from "@/lib/filters";
 
 export const dynamic = "force-dynamic";
 
@@ -10,14 +9,8 @@ export default async function DashboardPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const parsed = parseFilters(await searchParams);
-  const liveFilters: DashboardFilters = {
-    ...parsed,
-    from: "1970-01-01",
-    to: formatFilterDate(new Date()),
-    page: 1,
-  };
-  const overview = await getDashboardOverview(liveFilters);
+  const filters = parseFilters(await searchParams);
+  const overview = await getDashboardOverview({ ...filters, page: 1 });
 
-  return <DashboardView overview={overview} />;
+  return <DashboardView overview={overview} filters={filters} />;
 }

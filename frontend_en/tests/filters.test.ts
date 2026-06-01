@@ -17,6 +17,12 @@ describe("parseFilters", () => {
     expect(result.pageSize).toBe(25);
     expect(result.sortBy).toBe("started_at");
     expect(result.sortDir).toBe("desc");
+    expect(result.timeRange).toBe("all");
+  });
+
+  it("keeps only supported dashboard time ranges", () => {
+    expect(parseFilters({ timeRange: "last_hour" }).timeRange).toBe("last_hour");
+    expect(parseFilters({ timeRange: "invalid" }).timeRange).toBe("all");
   });
 
   it("keeps only supported boolean flags", () => {

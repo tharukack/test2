@@ -21,16 +21,32 @@ const USER_DISPLAY_SQL = `COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', ud.first_name, ud
 const USER_DISPLAY_AGG_SQL = `MAX(${USER_DISPLAY_SQL})`;
 const MANUAL_END_ELIGIBILITY_MS = 48 * 60 * 60 * 1000;
 const MANUAL_END_ELIGIBLE_SQL = `(s.ended_at IS NULL AND s.started_at <= NOW() - INTERVAL '48 hours')`;
+const TIME_RANGE_INTERVALS: Partial<Record<DashboardFilters["timeRange"], string>> = {
+  last_hour: "1 hour",
+  last_day: "1 day",
+  last_week: "7 days",
+  last_two_weeks: "14 days",
+  last_month: "1 month",
+  last_three_months: "3 months",
+  last_year: "1 year",
+};
 
 function buildSessionFilters(filters: DashboardFilters): SqlParts {
   const conditions: string[] = [];
   const params: unknown[] = [];
   let index = 1;
 
-  conditions.push(`s.started_at >= $${index++}::date`);
-  params.push(filters.from);
-  conditions.push(`s.started_at < ($${index++}::date + interval '1 day')`);
-  params.push(filters.to);
+  const relativeInterval = TIME_RANGE_INTERVALS[filters.timeRange];
+  if (relativeInterval) {
+    conditions.push(`s.started_at >= NOW() - $${index++}::interval`);
+    params.push(relativeInterval);
+    conditions.push("s.started_at <= NOW()");
+  } else {
+    conditions.push(`s.started_at >= $${index++}::date`);
+    params.push(filters.from);
+    conditions.push(`s.started_at < ($${index++}::date + interval '1 day')`);
+    params.push(filters.to);
+  }
 
   if (filters.patientId) {
     conditions.push(`s.patient_id ILIKE $${index++}`);
@@ -925,6 +941,40 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
           ) * 100,
           0
         )::float AS web_search_rate,
+        COALESCE(
+          (
+            (
+              SELECT COUNT(*) FILTER (
+                WHERE cleaned_queries IS NOT NULL
+                  AND COALESCE(small_talk_cache_hit, FALSE) = FALSE
+              )::float
+              FROM filtered_turns
+            ) / NULLIF((SELECT COUNT(*)::float FROM filtered_turns), 0)
+          ) * 100,
+          0
+        )::float AS clean_response_hit_rate,
+        COALESCE(
+          (
+            (
+              SELECT COUNT(*) FILTER (
+                WHERE response_source = 'general_llm'
+              )::float
+              FROM filtered_turns
+            ) / NULLIF((SELECT COUNT(*)::float FROM filtered_turns), 0)
+          ) * 100,
+          0
+        )::float AS final_llm_hit_rate,
+        COALESCE(
+          (
+            (
+              SELECT COUNT(*) FILTER (
+                WHERE response_source = 'agreement_response'
+              )::float
+              FROM filtered_turns
+            ) / NULLIF((SELECT COUNT(*)::float FROM filtered_turns), 0)
+          ) * 100,
+          0
+        )::float AS agreement_hit_rate,
         (SELECT COUNT(*)::int FROM conversation_messages m INNER JOIN filtered_sessions s ON s.session_id = m.session_id) AS total_messages,
         COALESCE(
           (
@@ -1034,6 +1084,9 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
       totalChats: Number(row.total_chats ?? 0),
       avgTurnProcessingSeconds: Number(row.avg_turn_processing_seconds ?? 0),
       webSearchRate: Number(row.web_search_rate ?? 0),
+      cleanResponseHitRate: Number(row.clean_response_hit_rate ?? 0),
+      finalLlmHitRate: Number(row.final_llm_hit_rate ?? 0),
+      agreementHitRate: Number(row.agreement_hit_rate ?? 0),
       totalMessages: Number(row.total_messages ?? 0),
       kbHitRate: Number(row.kb_hit_rate ?? 0),
       smallTalkRate: Number(row.small_talk_rate ?? 0),

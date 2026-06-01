@@ -25,6 +25,9 @@ describe("getDashboardOverview", async () => {
             total_chats: 12,
             avg_turn_processing_seconds: 8.4,
             web_search_rate: 27.5,
+            clean_response_hit_rate: 72.3,
+            final_llm_hit_rate: 44.4,
+            agreement_hit_rate: 11.1,
             total_messages: 42,
             kb_hit_rate: 61.2,
             small_talk_rate: 14.3,
@@ -68,6 +71,7 @@ describe("getDashboardOverview", async () => {
     const result = await getDashboardOverview({
       from: "2026-04-01",
       to: "2026-04-07",
+      timeRange: "all",
       patientId: "",
       sessionId: "",
       deviceId: "",
@@ -90,6 +94,9 @@ describe("getDashboardOverview", async () => {
     expect(result.kpis.totalChats).toBe(12);
     expect(result.kpis.avgTurnProcessingSeconds).toBe(8.4);
     expect(result.kpis.webSearchRate).toBe(27.5);
+    expect(result.kpis.cleanResponseHitRate).toBe(72.3);
+    expect(result.kpis.finalLlmHitRate).toBe(44.4);
+    expect(result.kpis.agreementHitRate).toBe(11.1);
     expect(result.kpis.totalMessages).toBe(42);
     expect(result.kpis.kbHitRate).toBe(61.2);
     expect(result.kpis.smallTalkRate).toBe(14.3);

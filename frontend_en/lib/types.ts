@@ -1,6 +1,7 @@
 export type DashboardFilters = {
   from: string;
   to: string;
+  timeRange: "all" | "last_hour" | "last_day" | "last_week" | "last_two_weeks" | "last_month" | "last_three_months" | "last_year";
   patientId: string;
   sessionId: string;
   deviceId: string;
@@ -46,6 +47,9 @@ export type DashboardOverview = {
     totalChats: number;
     avgTurnProcessingSeconds: number;
     webSearchRate: number;
+    cleanResponseHitRate: number;
+    finalLlmHitRate: number;
+    agreementHitRate: number;
     totalMessages: number;
     kbHitRate: number;
     smallTalkRate: number;

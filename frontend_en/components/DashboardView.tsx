@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import {
-  Activity,
   DatabaseZap,
-  MessageSquare,
+  Brain,
+  CheckCircle2,
+  FileCheck2,
   Search,
   Users,
 } from "lucide-react";
@@ -24,15 +26,29 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { toSearchParams } from "@/lib/filters";
 import { formatDuration, formatNumber, formatPercent } from "@/lib/format";
-import { DashboardOverview } from "@/lib/types";
+import { DashboardFilters, DashboardOverview } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 type DashboardViewProps = {
   overview: DashboardOverview;
+  filters: DashboardFilters;
 };
 
 const chartColors = ["#2563eb", "#0f9f7a", "#64748b", "#d97706", "#7c3aed", "#dc2626"];
+const timeRangeOptions: Array<{ label: string; value: DashboardFilters["timeRange"] }> = [
+  { label: "All", value: "all" },
+  { label: "Last hour", value: "last_hour" },
+  { label: "Day", value: "last_day" },
+  { label: "Week", value: "last_week" },
+  { label: "2 weeks", value: "last_two_weeks" },
+  { label: "Month", value: "last_month" },
+  { label: "3 months", value: "last_three_months" },
+  { label: "Year", value: "last_year" },
+];
 
 function mergeTrendData(overview: DashboardOverview) {
   const lookup = new Map<string, { day: string; chats: number; turns: number; messages: number }>();
@@ -100,7 +116,20 @@ function DistributionRows({ items }: { items: Array<{ label: string; value: numb
   );
 }
 
-export function DashboardView({ overview }: DashboardViewProps) {
+function dashboardRangeHref(filters: DashboardFilters, timeRange: DashboardFilters["timeRange"]) {
+  if (timeRange === "all") {
+    return "/";
+  }
+
+  const query = toSearchParams({
+    ...filters,
+    timeRange,
+    page: 1,
+  });
+  return `/?${query}`;
+}
+
+export function DashboardView({ overview, filters }: DashboardViewProps) {
   const trendData = mergeTrendData(overview);
   const statusData = overview.distributions.status.map((item, index) => ({
     ...item,
@@ -114,15 +143,36 @@ export function DashboardView({ overview }: DashboardViewProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold tracking-normal">Dashboard</h1>
-        <p className="text-sm text-muted-foreground">Live conversation volume, sources, and cache coverage.</p>
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+        <div className="flex flex-col gap-2">
+          <h1 className="text-2xl font-bold tracking-normal">Dashboard</h1>
+          <p className="text-sm text-muted-foreground">
+            Live conversation volume, sources, and cache coverage. Percentage cards use total turns in the selected range.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {timeRangeOptions.map((option) => {
+            const active = filters.timeRange === option.value;
+            return (
+              <Button
+                key={option.value}
+                asChild
+                size="sm"
+                variant={active ? "default" : "outline"}
+                className={cn("h-8 px-3", active && "pointer-events-none")}
+              >
+                <Link href={dashboardRangeHref(filters, option.value)}>{option.label}</Link>
+              </Button>
+            );
+          })}
+        </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
         <MetricCard label="Active Users" value={formatNumber(overview.kpis.activeUsers)} icon={Users} />
-        <MetricCard label="Active Sessions" value={formatNumber(overview.kpis.activeSessions)} icon={Activity} />
-        <MetricCard label="Total Chats" value={formatNumber(overview.kpis.totalChats)} icon={MessageSquare} />
+        <MetricCard label="Clean Response" value={formatPercent(overview.kpis.cleanResponseHitRate)} icon={FileCheck2} />
+        <MetricCard label="LLM Final Response" value={formatPercent(overview.kpis.finalLlmHitRate)} icon={Brain} />
+        <MetricCard label="Agreement LLM" value={formatPercent(overview.kpis.agreementHitRate)} icon={CheckCircle2} />
         <MetricCard label="Web Search" value={formatPercent(overview.kpis.webSearchRate)} icon={Search} />
         <MetricCard label="Cache Hits" value={formatPercent(overview.kpis.cacheHitRate)} icon={DatabaseZap} />
       </div>

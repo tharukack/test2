@@ -3,6 +3,16 @@ import { DashboardFilters } from "@/lib/types";
 const DEFAULT_PAGE_SIZE = 25;
 const SORT_FIELDS = new Set(["started_at", "ended_at", "patient_id", "status"]);
 const SORT_DIRECTIONS = new Set(["asc", "desc"]);
+const TIME_RANGES = new Set([
+  "all",
+  "last_hour",
+  "last_day",
+  "last_week",
+  "last_two_weeks",
+  "last_month",
+  "last_three_months",
+  "last_year",
+]);
 
 export function formatFilterDate(date: Date): string {
   const year = date.getFullYear();
@@ -32,6 +42,10 @@ function normalizeFlag(value: string | null): string {
   return value === "true" || value === "false" ? value : "";
 }
 
+function normalizeTimeRange(value: string | null): DashboardFilters["timeRange"] {
+  return TIME_RANGES.has(value ?? "") ? (value as DashboardFilters["timeRange"]) : "all";
+}
+
 export function parseFilters(input: URLSearchParams | Record<string, string | string[] | undefined>): DashboardFilters {
   const params =
     input instanceof URLSearchParams
@@ -52,6 +66,7 @@ export function parseFilters(input: URLSearchParams | Record<string, string | st
   return {
     from: normalizeText(params.get("from")) || defaults.from,
     to: normalizeText(params.get("to")) || defaults.to,
+    timeRange: normalizeTimeRange(params.get("timeRange")),
     patientId: normalizeText(params.get("userId")) || normalizeText(params.get("patientId")),
     sessionId: normalizeText(params.get("sessionId")),
     deviceId: normalizeText(params.get("deviceId")),
