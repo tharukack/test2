@@ -136,7 +136,7 @@ def check_only_general_small_talk(classifications: List[ClassificationItem]) -> 
 
 def check_only_cancel_command(classifications: List[ClassificationItem]) -> bool:
     """
-    Returns True if all classification items indicate CANCEL_STICKER_ORDER_CMD, CANCEL_SHOW_HEART_TRACE_CMD, CANCEL_MANUAL_RECORDING_CMD.
+    Returns True if all classification items indicate a supported cancel command.
     Otherwise returns False.
     """
 
@@ -144,7 +144,8 @@ def check_only_cancel_command(classifications: List[ClassificationItem]) -> bool
 
         if item.intent == MainIntentGroup.COMMAND_INTENT and (item.category == CommandIntent.CANCEL_MANUAL_RECORDING_CMD 
                                                               or item.category == CommandIntent.CANCEL_STICKER_ORDER_CMD 
-                                                              or item.category == CommandIntent.CANCEL_SHOW_HEART_TRACE_CMD):
+                                                              or item.category == CommandIntent.CANCEL_SHOW_HEART_TRACE_CMD
+                                                              or item.category == CommandIntent.CANCEL_REMIND_RECONNECT_BUG_CMD):
             return True
 
         return False
@@ -154,6 +155,21 @@ def check_only_cancel_command(classifications: List[ClassificationItem]) -> bool
 
     # Check all items
     return all(is_cancel_command(item) for item in classifications)
+
+def check_only_cancel_reconnect_reminder_command(classifications: List[ClassificationItem]) -> bool:
+    """
+    Returns True if all classification items cancel a reconnect reminder.
+    Otherwise returns False.
+    """
+
+    if not classifications:
+        return False
+
+    return all(
+        item.intent == MainIntentGroup.COMMAND_INTENT
+        and item.category == CommandIntent.CANCEL_REMIND_RECONNECT_BUG_CMD
+        for item in classifications
+    )
 
 def check_connectivity_data_needed(classifications: List[ClassificationItem]) -> bool:
     """

@@ -82,6 +82,7 @@ class ConnectToHumanData(BaseModel):
 class ReconnectReminderData(BaseModel):
     remindPeriod: Optional[str] = None
     responseText: Optional[str] = None
+    cancel: Optional[bool] = False
 
 class PatientInfo(BaseModel):
     firstName: Optional[str] = ""

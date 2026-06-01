@@ -212,6 +212,7 @@ INTENT:
     - CANCEL_STICKER_ORDER_CMD
     - CANCEL_MANUAL_RECORDING_CMD
     - CANCEL_SHOW_HEART_TRACE_CMD
+    - CANCEL_REMIND_RECONNECT_BUG_CMD
     - BUGSY_CONTROL_CMD:
         - REPEAT_TALK
         - END_TALK
@@ -496,6 +497,18 @@ COMMAND_INTENT:
         Do NOT use CONNECTIVITY_CMD for these reminder requests.
         Use CONNECTIVITY_CMD only when the user wants an immediate connection check.
         If the user asks for an unrelated reminder, classify as UNSUPPORTED_CMD.
+
+    CANCEL_REMIND_RECONNECT_BUG_CMD:
+        Commands cancelling, declining, stopping, or refusing a reconnect reminder.
+        Use this when the user is cancelling a reminder to reconnect the Bug,
+        HeartBug device, leads, Bluetooth, or phone connection.
+        Examples:
+            - "cancel the reconnect reminder"
+            - "don't remind me to reconnect"
+            - "stop that reconnect reminder"
+            - "no need to remind me"
+            - "cancel that reminder" when chat_history shows the active topic is a reconnect reminder.
+        Do NOT use BUGSY_CONTROL_CMD → END_TALK for cancelling only the reminder.
 
     CONTACT_MOBILE_CMD:
         CONTACT_HEARTBUG:

@@ -697,13 +697,33 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
             requestId=msg.requestId,
             data= ReconnectReminderData(
                 remindPeriod=remind_period,
-                responseText=response_text
+                responseText=response_text,
+                cancel=False,
             )
         )
 
         await _send_json_response(ws, response_msg.model_dump(), trace, "reconnect_reminder", final=True)
         await chat_history.add_assistant_message_temp(session, response_text, turn_id=turn_id)
         await finalize_turn(response_text, route="reconnect_reminder_action")
+        return
+
+    async def cancelReconnectReminder():
+        response_msg = WSResponse(
+            type=MessageType.PROCESS_RECONNECT_REMINDER,
+            requestId=msg.requestId,
+            data=ReconnectReminderData(
+                cancel=True,
+            )
+        )
+
+        await _send_json_response(
+            ws,
+            response_msg.model_dump(),
+            trace,
+            "reconnect_reminder_cancel",
+            final=True,
+        )
+        await finalize_turn("", route="reconnect_reminder_cancel_action")
         return
     
     async def openDialerMobile(dialerType: ContactMobileCmdSub):
@@ -1056,6 +1076,10 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
         return
 
     # checking classification only on cancel a commamd
+    if(check_only_cancel_reconnect_reminder_command(llmCleanResponse.classification)):
+        await cancelReconnectReminder()
+        return
+
     if(check_only_cancel_command(llmCleanResponse.classification)):
         resp = "All good mate, I won't go ahead. I'm here if you need anything else."
         response_msg = WSResponseStream(
