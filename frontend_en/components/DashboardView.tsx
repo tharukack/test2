@@ -42,6 +42,9 @@ const chartColors = ["#2563eb", "#0f9f7a", "#64748b", "#d97706", "#7c3aed", "#dc
 const timeRangeOptions: Array<{ label: string; value: DashboardFilters["timeRange"] }> = [
   { label: "All", value: "all" },
   { label: "Last hour", value: "last_hour" },
+  { label: "3 hours", value: "last_3_hours" },
+  { label: "6 hours", value: "last_6_hours" },
+  { label: "12 hours", value: "last_12_hours" },
   { label: "Day", value: "last_day" },
   { label: "Week", value: "last_week" },
   { label: "2 weeks", value: "last_two_weeks" },
@@ -73,10 +76,12 @@ function mergeTrendData(overview: DashboardOverview) {
 function MetricCard({
   label,
   value,
+  detail,
   icon: Icon,
 }: {
   label: string;
   value: string;
+  detail?: string;
   icon: typeof Users;
 }) {
   return (
@@ -85,6 +90,7 @@ function MetricCard({
         <div>
           <p className="text-sm text-muted-foreground">{label}</p>
           <p className="mt-2 text-2xl font-bold">{value}</p>
+          {detail ? <p className="mt-1 text-xs text-muted-foreground">{detail}</p> : null}
         </div>
         <div className="grid h-10 w-10 place-items-center rounded-md bg-primary/10 text-primary">
           <Icon className="h-5 w-5" />
@@ -92,6 +98,10 @@ function MetricCard({
       </CardContent>
     </Card>
   );
+}
+
+function turnCountDetail(count: number, totalTurns: number) {
+  return `${formatNumber(count)} of ${formatNumber(totalTurns)} turns`;
 }
 
 function DistributionRows({ items }: { items: Array<{ label: string; value: number }> }) {
@@ -170,11 +180,36 @@ export function DashboardView({ overview, filters }: DashboardViewProps) {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
         <MetricCard label="Active Users" value={formatNumber(overview.kpis.activeUsers)} icon={Users} />
-        <MetricCard label="Clean Response" value={formatPercent(overview.kpis.cleanResponseHitRate)} icon={FileCheck2} />
-        <MetricCard label="LLM Final Response" value={formatPercent(overview.kpis.finalLlmHitRate)} icon={Brain} />
-        <MetricCard label="Agreement LLM" value={formatPercent(overview.kpis.agreementHitRate)} icon={CheckCircle2} />
-        <MetricCard label="Web Search" value={formatPercent(overview.kpis.webSearchRate)} icon={Search} />
-        <MetricCard label="Cache Hits" value={formatPercent(overview.kpis.cacheHitRate)} icon={DatabaseZap} />
+        <MetricCard
+          label="Clean Response"
+          value={formatPercent(overview.kpis.cleanResponseHitRate)}
+          detail={turnCountDetail(overview.kpis.cleanResponseTurns, overview.kpis.totalTurns)}
+          icon={FileCheck2}
+        />
+        <MetricCard
+          label="LLM Final Response"
+          value={formatPercent(overview.kpis.finalLlmHitRate)}
+          detail={turnCountDetail(overview.kpis.finalLlmTurns, overview.kpis.totalTurns)}
+          icon={Brain}
+        />
+        <MetricCard
+          label="Agreement LLM"
+          value={formatPercent(overview.kpis.agreementHitRate)}
+          detail={turnCountDetail(overview.kpis.agreementTurns, overview.kpis.totalTurns)}
+          icon={CheckCircle2}
+        />
+        <MetricCard
+          label="Web Search"
+          value={formatPercent(overview.kpis.webSearchRate)}
+          detail={turnCountDetail(overview.kpis.webSearchTurns, overview.kpis.totalTurns)}
+          icon={Search}
+        />
+        <MetricCard
+          label="Cache Hits"
+          value={formatPercent(overview.kpis.cacheHitRate)}
+          detail={turnCountDetail(overview.kpis.cacheHitTurns, overview.kpis.totalTurns)}
+          icon={DatabaseZap}
+        />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">

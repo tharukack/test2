@@ -6,6 +6,9 @@ const SORT_DIRECTIONS = new Set(["asc", "desc"]);
 const TIME_RANGES = new Set([
   "all",
   "last_hour",
+  "last_3_hours",
+  "last_6_hours",
+  "last_12_hours",
   "last_day",
   "last_week",
   "last_two_weeks",

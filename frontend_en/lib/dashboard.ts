@@ -23,6 +23,9 @@ const MANUAL_END_ELIGIBILITY_MS = 48 * 60 * 60 * 1000;
 const MANUAL_END_ELIGIBLE_SQL = `(s.ended_at IS NULL AND s.started_at <= NOW() - INTERVAL '48 hours')`;
 const TIME_RANGE_INTERVALS: Partial<Record<DashboardFilters["timeRange"], string>> = {
   last_hour: "1 hour",
+  last_3_hours: "3 hours",
+  last_6_hours: "6 hours",
+  last_12_hours: "12 hours",
   last_day: "1 day",
   last_week: "7 days",
   last_two_weeks: "14 days",
@@ -924,6 +927,7 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
           WHERE status = 'active' OR ended_at IS NULL
         ) AS active_sessions,
         (SELECT COUNT(*)::int FROM filtered_sessions) AS total_chats,
+        (SELECT COUNT(*)::int FROM filtered_turns) AS total_turns,
         COALESCE(
           (
             SELECT AVG(EXTRACT(EPOCH FROM (completed_at - created_at)))
@@ -941,6 +945,10 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
           ) * 100,
           0
         )::float AS web_search_rate,
+        (
+          SELECT COUNT(*) FILTER (WHERE needs_web_search = TRUE)::int
+          FROM filtered_turns
+        ) AS web_search_turns,
         COALESCE(
           (
             (
@@ -953,6 +961,13 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
           ) * 100,
           0
         )::float AS clean_response_hit_rate,
+        (
+          SELECT COUNT(*) FILTER (
+            WHERE cleaned_queries IS NOT NULL
+              AND COALESCE(small_talk_cache_hit, FALSE) = FALSE
+          )::int
+          FROM filtered_turns
+        ) AS clean_response_turns,
         COALESCE(
           (
             (
@@ -964,6 +979,10 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
           ) * 100,
           0
         )::float AS final_llm_hit_rate,
+        (
+          SELECT COUNT(*) FILTER (WHERE response_source = 'general_llm')::int
+          FROM filtered_turns
+        ) AS final_llm_turns,
         COALESCE(
           (
             (
@@ -975,6 +994,10 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
           ) * 100,
           0
         )::float AS agreement_hit_rate,
+        (
+          SELECT COUNT(*) FILTER (WHERE response_source = 'agreement_response')::int
+          FROM filtered_turns
+        ) AS agreement_turns,
         (SELECT COUNT(*)::int FROM conversation_messages m INNER JOIN filtered_sessions s ON s.session_id = m.session_id) AS total_messages,
         COALESCE(
           (
@@ -1003,6 +1026,10 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
           ) * 100,
           0
         )::float AS cache_hit_rate,
+        (
+          SELECT COUNT(*) FILTER (WHERE semantic_cache_hit = TRUE OR small_talk_cache_hit = TRUE)::int
+          FROM filtered_turns
+        ) AS cache_hit_turns,
         COALESCE(
           (
             (
@@ -1082,15 +1109,21 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
       activeUsers: Number(row.active_users ?? 0),
       activeSessions: Number(row.active_sessions ?? 0),
       totalChats: Number(row.total_chats ?? 0),
+      totalTurns: Number(row.total_turns ?? 0),
       avgTurnProcessingSeconds: Number(row.avg_turn_processing_seconds ?? 0),
       webSearchRate: Number(row.web_search_rate ?? 0),
+      webSearchTurns: Number(row.web_search_turns ?? 0),
       cleanResponseHitRate: Number(row.clean_response_hit_rate ?? 0),
+      cleanResponseTurns: Number(row.clean_response_turns ?? 0),
       finalLlmHitRate: Number(row.final_llm_hit_rate ?? 0),
+      finalLlmTurns: Number(row.final_llm_turns ?? 0),
       agreementHitRate: Number(row.agreement_hit_rate ?? 0),
+      agreementTurns: Number(row.agreement_turns ?? 0),
       totalMessages: Number(row.total_messages ?? 0),
       kbHitRate: Number(row.kb_hit_rate ?? 0),
       smallTalkRate: Number(row.small_talk_rate ?? 0),
       cacheHitRate: Number(row.cache_hit_rate ?? 0),
+      cacheHitTurns: Number(row.cache_hit_turns ?? 0),
       semanticCacheRate: Number(row.semantic_cache_rate ?? 0),
       smallTalkCacheRate: Number(row.small_talk_cache_rate ?? 0),
     },

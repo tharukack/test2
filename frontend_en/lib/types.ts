@@ -1,7 +1,18 @@
 export type DashboardFilters = {
   from: string;
   to: string;
-  timeRange: "all" | "last_hour" | "last_day" | "last_week" | "last_two_weeks" | "last_month" | "last_three_months" | "last_year";
+  timeRange:
+    | "all"
+    | "last_hour"
+    | "last_3_hours"
+    | "last_6_hours"
+    | "last_12_hours"
+    | "last_day"
+    | "last_week"
+    | "last_two_weeks"
+    | "last_month"
+    | "last_three_months"
+    | "last_year";
   patientId: string;
   sessionId: string;
   deviceId: string;
@@ -45,15 +56,21 @@ export type DashboardOverview = {
     activeUsers: number;
     activeSessions: number;
     totalChats: number;
+    totalTurns: number;
     avgTurnProcessingSeconds: number;
     webSearchRate: number;
+    webSearchTurns: number;
     cleanResponseHitRate: number;
+    cleanResponseTurns: number;
     finalLlmHitRate: number;
+    finalLlmTurns: number;
     agreementHitRate: number;
+    agreementTurns: number;
     totalMessages: number;
     kbHitRate: number;
     smallTalkRate: number;
     cacheHitRate: number;
+    cacheHitTurns: number;
     semanticCacheRate: number;
     smallTalkCacheRate: number;
   };

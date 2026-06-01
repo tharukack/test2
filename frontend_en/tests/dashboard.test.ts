@@ -23,15 +23,21 @@ describe("getDashboardOverview", async () => {
             active_users: 4,
             active_sessions: 7,
             total_chats: 12,
+            total_turns: 18,
             avg_turn_processing_seconds: 8.4,
             web_search_rate: 27.5,
+            web_search_turns: 5,
             clean_response_hit_rate: 72.3,
+            clean_response_turns: 13,
             final_llm_hit_rate: 44.4,
+            final_llm_turns: 8,
             agreement_hit_rate: 11.1,
+            agreement_turns: 2,
             total_messages: 42,
             kb_hit_rate: 61.2,
             small_talk_rate: 14.3,
             cache_hit_rate: 27.7,
+            cache_hit_turns: 5,
             semantic_cache_rate: 22.2,
             small_talk_cache_rate: 5.5,
           },
@@ -92,15 +98,21 @@ describe("getDashboardOverview", async () => {
     expect(result.kpis.activeUsers).toBe(4);
     expect(result.kpis.activeSessions).toBe(7);
     expect(result.kpis.totalChats).toBe(12);
+    expect(result.kpis.totalTurns).toBe(18);
     expect(result.kpis.avgTurnProcessingSeconds).toBe(8.4);
     expect(result.kpis.webSearchRate).toBe(27.5);
+    expect(result.kpis.webSearchTurns).toBe(5);
     expect(result.kpis.cleanResponseHitRate).toBe(72.3);
+    expect(result.kpis.cleanResponseTurns).toBe(13);
     expect(result.kpis.finalLlmHitRate).toBe(44.4);
+    expect(result.kpis.finalLlmTurns).toBe(8);
     expect(result.kpis.agreementHitRate).toBe(11.1);
+    expect(result.kpis.agreementTurns).toBe(2);
     expect(result.kpis.totalMessages).toBe(42);
     expect(result.kpis.kbHitRate).toBe(61.2);
     expect(result.kpis.smallTalkRate).toBe(14.3);
     expect(result.kpis.cacheHitRate).toBe(27.7);
+    expect(result.kpis.cacheHitTurns).toBe(5);
     expect(result.kpis.semanticCacheRate).toBe(22.2);
     expect(result.kpis.smallTalkCacheRate).toBe(5.5);
     expect(result.trends.chats).toEqual([
