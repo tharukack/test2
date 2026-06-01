@@ -147,17 +147,38 @@ export function ChatsView({ filters, options, result, selectedSessionId, details
     }),
     [detailBySessionId, result.items],
   );
-  const [activeSessionId, setActiveSessionId] = useState(selectedSessionId || orderedDetails[0]?.session.sessionId || "");
-  const activeDetail = detailBySessionId.get(activeSessionId) ?? orderedDetails[0] ?? null;
+  const timelineDetails = useMemo(() => [...orderedDetails].reverse(), [orderedDetails]);
+  const latestSessionId = timelineDetails[timelineDetails.length - 1]?.session.sessionId || "";
+  const [activeSessionId, setActiveSessionId] = useState(selectedSessionId || latestSessionId);
+  const activeDetail = detailBySessionId.get(activeSessionId) ?? timelineDetails[timelineDetails.length - 1] ?? null;
 
   useEffect(() => {
-    const nextActive = selectedSessionId || orderedDetails[0]?.session.sessionId || "";
+    const nextActive = selectedSessionId || latestSessionId;
     setActiveSessionId(nextActive);
-  }, [orderedDetails, selectedSessionId]);
+  }, [latestSessionId, selectedSessionId]);
 
   useEffect(() => {
     const root = transcriptScrollRef.current;
-    if (!root || orderedDetails.length === 0) {
+    if (!root || timelineDetails.length === 0) {
+      return;
+    }
+
+    const targetSessionId = selectedSessionId || latestSessionId;
+    const frameId = window.requestAnimationFrame(() => {
+      if (selectedSessionId && sectionRefs.current[targetSessionId]) {
+        sectionRefs.current[targetSessionId]?.scrollIntoView({ block: "start" });
+        return;
+      }
+
+      root.scrollTop = root.scrollHeight;
+    });
+
+    return () => window.cancelAnimationFrame(frameId);
+  }, [latestSessionId, selectedSessionId, timelineDetails]);
+
+  useEffect(() => {
+    const root = transcriptScrollRef.current;
+    if (!root || timelineDetails.length === 0) {
       return;
     }
 
@@ -178,7 +199,7 @@ export function ChatsView({ filters, options, result, selectedSessionId, details
       },
     );
 
-    for (const item of orderedDetails) {
+    for (const item of timelineDetails) {
       const element = sectionRefs.current[item.session.sessionId];
       if (element) {
         observer.observe(element);
@@ -186,7 +207,7 @@ export function ChatsView({ filters, options, result, selectedSessionId, details
     }
 
     return () => observer.disconnect();
-  }, [orderedDetails]);
+  }, [timelineDetails]);
 
   function apply(next: Partial<DashboardFilters> = {}) {
     const query = toSearchParams({
@@ -401,7 +422,7 @@ export function ChatsView({ filters, options, result, selectedSessionId, details
         </Card>
 
         <Card className="xl:h-[calc(100vh-220px)]">
-          {orderedDetails.length === 0 ? (
+          {timelineDetails.length === 0 ? (
             <CardContent className="grid h-[520px] place-items-center text-sm text-muted-foreground">
               No transcript data is available for the current filters.
             </CardContent>
@@ -411,7 +432,7 @@ export function ChatsView({ filters, options, result, selectedSessionId, details
                 <div>
                   <CardTitle>Transcript</CardTitle>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Continuous chat view across {orderedDetails.length} session{orderedDetails.length === 1 ? "" : "s"}
+                    Continuous chat view across {timelineDetails.length} session{timelineDetails.length === 1 ? "" : "s"}
                   </p>
                 </div>
                 {activeDetail ? (
@@ -424,7 +445,7 @@ export function ChatsView({ filters, options, result, selectedSessionId, details
               <CardContent className="h-[calc(100%-88px)]">
                 <div ref={transcriptScrollRef} className="h-full overflow-y-auto pr-3">
                   <div className="space-y-8">
-                    {orderedDetails.map((sessionDetail) => {
+                    {timelineDetails.map((sessionDetail) => {
                       const transcriptEntries = buildTranscriptEntries(sessionDetail);
                       return (
                         <section
