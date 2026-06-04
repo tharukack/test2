@@ -136,6 +136,9 @@ class DbWriteEventPublisher:
         calming_response: str,
         small_talk_response: str,
         classification: Optional[list[dict]] = None,
+        clean_retry: bool = False,
+        clean_repaired: bool = False,
+        clean_reask: bool = False,
         perf_trace=None,
     ):
         norm_pairs = self._logger_db.build_norm_pairs(normalized_list or [])
@@ -150,6 +153,9 @@ class DbWriteEventPublisher:
                 calming_response=calming_response,
                 small_talk_response=small_talk_response,
                 classification=classification,
+                clean_retry=clean_retry,
+                clean_repaired=clean_repaired,
+                clean_reask=clean_reask,
                 perf_trace=perf_trace,
             )
 
@@ -162,6 +168,9 @@ class DbWriteEventPublisher:
             "calming_response": calming_response or "",
             "small_talk_response": small_talk_response or "",
             "classification": classification,
+            "clean_retry": clean_retry,
+            "clean_repaired": clean_repaired,
+            "clean_reask": clean_reask,
         }
 
         async def enqueue_in_background() -> None:

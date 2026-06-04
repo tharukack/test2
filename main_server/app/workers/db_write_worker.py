@@ -229,6 +229,9 @@ class DbWriteWorker:
                 calming_response=payload.get("calming_response") or "",
                 small_talk_response=payload.get("small_talk_response") or "",
                 classification=payload.get("classification"),
+                clean_retry=bool(payload.get("clean_retry", False)),
+                clean_repaired=bool(payload.get("clean_repaired", False)),
+                clean_reask=bool(payload.get("clean_reask", False)),
             )
             return
 

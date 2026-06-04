@@ -23,7 +23,13 @@ from app.prompts.llm_prompts_open_ai import (
 from app.types.output_llm_type import *
 from openai import OpenAI, AsyncOpenAI
 from app.core.config import Config
-from app.types.output_llm_type import OpenAICleanResponse, OpenAIWebSearchResponse, OpenAIAgreementDecision
+from app.types.output_llm_type import (
+    CleanResponseValidationError,
+    OpenAICleanResponse,
+    OpenAIAgreementDecision,
+    OpenAIWebSearchResponse,
+    validate_clean_response_payload,
+)
 from app.utils.text_utils import ends_with_urlish, parse_llm_json
 from app.services.chat_history_manager import ChatHistoryManager
 from datetime import datetime
@@ -42,6 +48,7 @@ BUGSY_RESPONSE_FORMAT = {
     "type": "json_schema",
     "json_schema": {
         "name": "BugsyPipelineResponse",
+        "strict": True,
         "schema": OpenAICleanResponse.model_json_schema()
     }
 }
@@ -67,6 +74,7 @@ AGREEMENT_RESPONSE_FORMAT = {
     "type": "json_schema",
     "json_schema": {
         "name": "agreement_decision",
+        "strict": True,
         "schema": {
             "type": "object",
             "properties": {
@@ -93,6 +101,13 @@ class CachedAnswerForOpenAICombiner:
     response_text: str
     cache_id: str
     score: float
+
+
+@dataclass(frozen=True)
+class CleanTranscriptionResult:
+    response: Optional[OpenAICleanResponse]
+    clean_retry: bool = False
+    clean_repaired: bool = False
 
 
 class LLMService:
@@ -131,6 +146,67 @@ class LLMService:
         with self._span(perf_trace, wait_span_name):
             await semaphore.acquire()
 
+    async def _create_clean_completion(self, messages: list, perf_trace, span_name: str):
+        await self._acquire(self._clean_semaphore, perf_trace, "openai_clean_wait")
+        try:
+            with self._span(perf_trace, span_name):
+                return await self.client.chat.completions.create(
+                    model=self.model,
+                    response_format=BUGSY_RESPONSE_FORMAT,
+                    messages=messages,
+                )
+        finally:
+            self._clean_semaphore.release()
+
+    def _parse_clean_completion(self, content: str | None, perf_trace, attempt: int) -> tuple[OpenAICleanResponse, bool]:
+        if not content:
+            raise CleanResponseValidationError("OpenAI clean response was empty")
+
+        try:
+            payload = json.loads(content)
+        except json.JSONDecodeError as exc:
+            raise CleanResponseValidationError(f"OpenAI clean response was not valid JSON: {exc}") from exc
+
+        result, repaired_count = validate_clean_response_payload(payload)
+        if repaired_count:
+            logger.warning(
+                "Repaired %s malformed classification item(s) in clean_transcription response attempt=%s",
+                repaired_count,
+                attempt,
+            )
+            if perf_trace is not None and getattr(perf_trace, "enabled", False):
+                perf_trace.set_metadata(classification_repair_count=repaired_count)
+
+        if perf_trace is not None and getattr(perf_trace, "enabled", False):
+            perf_trace.set_metadata(clean_response_validated_attempt=attempt)
+
+        return result, repaired_count > 0
+
+    def _build_clean_retry_messages(
+        self,
+        messages: list,
+        previous_content: str | None,
+        validation_error: CleanResponseValidationError,
+    ) -> list:
+        error_text = " ".join(str(validation_error).split())[:1500]
+        retry_instruction = (
+            "Your previous BugsyPipelineResponse failed server-side validation. "
+            "Return only a corrected JSON object that matches the JSON Schema and classification rules. "
+            "Do not change the user's meaning. "
+            f"Validation error: {error_text}"
+        )
+        retry_messages = list(messages)
+        if previous_content:
+            retry_messages.append({
+                "role": "assistant",
+                "content": previous_content[:3000],
+            })
+        retry_messages.append({
+            "role": "user",
+            "content": retry_instruction,
+        })
+        return retry_messages
+
     # 1. Non-streaming call (cleaning)
 
     async def clean_transcription(
@@ -138,7 +214,7 @@ class LLMService:
         raw_text: str = "",
         chat_history: list = [],
         perf_trace=None,
-    ) -> Optional[str]:
+    ) -> CleanTranscriptionResult:
         """
         Internal method to call openAI api.
         """
@@ -161,18 +237,41 @@ class LLMService:
         )
 
         try:
-            await self._acquire(self._clean_semaphore, perf_trace, "openai_clean_wait")
+            response = await self._create_clean_completion(
+                messages,
+                perf_trace,
+                "openai_clean_request",
+            )
+            content = response.choices[0].message.content
             try:
-                with self._span(perf_trace, "openai_clean_request"):
-                    response = await self.client.chat.completions.create(
-                        model=self.model,
-                        response_format=BUGSY_RESPONSE_FORMAT,
-                        messages= messages
-                    )
-            finally:
-                self._clean_semaphore.release()
+                result, repaired = self._parse_clean_completion(content, perf_trace, attempt=1)
+                return CleanTranscriptionResult(response=result, clean_repaired=repaired)
+            except CleanResponseValidationError as first_error:
+                logger.warning("Clean response validation failed; retrying once: %s", first_error)
+                if perf_trace is not None and getattr(perf_trace, "enabled", False):
+                    perf_trace.set_metadata(clean_response_validation_retry=True)
 
-            return OpenAICleanResponse(**json.loads(response.choices[0].message.content))
+                retry_response = await self._create_clean_completion(
+                    self._build_clean_retry_messages(messages, content, first_error),
+                    perf_trace,
+                    "openai_clean_retry_request",
+                )
+                retry_content = retry_response.choices[0].message.content
+                try:
+                    result, repaired = self._parse_clean_completion(retry_content, perf_trace, attempt=2)
+                    return CleanTranscriptionResult(
+                        response=result,
+                        clean_retry=True,
+                        clean_repaired=repaired,
+                    )
+                except CleanResponseValidationError as second_error:
+                    logger.error("Clean response validation failed after retry: %s", second_error)
+                    if perf_trace is not None and getattr(perf_trace, "enabled", False):
+                        perf_trace.set_metadata(
+                            clean_response_validation_failed=True,
+                            clean_response_validation_error=" ".join(str(second_error).split())[:1000],
+                        )
+                    return CleanTranscriptionResult(response=None, clean_retry=True)
 
         except httpx.RequestError as e:
             logger.error(f"LLM server connection error: {e}")
@@ -181,7 +280,7 @@ class LLMService:
         except Exception as e:
             logger.exception(f"Unexpected LLM error: {e}")
 
-        return None
+        return CleanTranscriptionResult(response=None)
     
         
     # 2. TRUE streaming token generator (for voice)

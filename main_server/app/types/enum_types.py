@@ -54,6 +54,10 @@ class ContactMobileQSub(StrEnum):
     CONTACT_EMERGENCY = "CONTACT_EMERGENCY"
     CONTACT_CLINIC = "CONTACT_CLINIC"
 
+class PatientAccountSub(StrEnum):
+    ENROLLMENT_REMAINING_DAYS = "ENROLLMENT_REMAINING_DAYS"
+    PROFILE_DETAILS = "PROFILE_DETAILS"
+
 
 # ----------------------------
 # COMMAND_INTENT

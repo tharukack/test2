@@ -239,6 +239,9 @@ function mapTurnRow(row: Record<string, unknown>): SessionDetail["turns"][number
     smallTalkResponse: row.small_talk_response ? String(row.small_talk_response) : null,
     finalResponseText: row.final_response_text ? String(row.final_response_text) : null,
     responseSource: row.response_source ? String(row.response_source) : null,
+    cleanRetry: Boolean(row.clean_retry),
+    cleanRepaired: Boolean(row.clean_repaired),
+    cleanReask: Boolean(row.clean_reask),
     semanticCacheHit: Boolean(row.semantic_cache_hit),
     semanticCacheScore: row.semantic_cache_score == null ? null : Number(row.semantic_cache_score),
     semanticCacheMode: row.semantic_cache_mode ? String(row.semantic_cache_mode) : null,
@@ -557,6 +560,9 @@ export async function getConversationDetail(sessionId: string): Promise<SessionD
           small_talk_response,
           final_response_text,
           response_source,
+          clean_retry,
+          clean_repaired,
+          clean_reask,
           semantic_cache_hit,
           semantic_cache_score,
           semantic_cache_mode,
@@ -657,6 +663,9 @@ export async function getConversationDetails(sessionIds: string[]): Promise<Sess
           small_talk_response,
           final_response_text,
           response_source,
+          clean_retry,
+          clean_repaired,
+          clean_reask,
           semantic_cache_hit,
           semantic_cache_score,
           semantic_cache_mode,
@@ -979,6 +988,45 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
         COALESCE(
           (
             (
+              SELECT COUNT(*) FILTER (WHERE COALESCE(clean_retry, FALSE) = TRUE)::float
+              FROM metric_turns
+            ) / NULLIF((SELECT COUNT(*)::float FROM metric_turns), 0)
+          ) * 100,
+          0
+        )::float AS clean_retry_rate,
+        (
+          SELECT COUNT(*) FILTER (WHERE COALESCE(clean_retry, FALSE) = TRUE)::int
+          FROM metric_turns
+        ) AS clean_retry_turns,
+        COALESCE(
+          (
+            (
+              SELECT COUNT(*) FILTER (WHERE COALESCE(clean_repaired, FALSE) = TRUE)::float
+              FROM metric_turns
+            ) / NULLIF((SELECT COUNT(*)::float FROM metric_turns), 0)
+          ) * 100,
+          0
+        )::float AS clean_repaired_rate,
+        (
+          SELECT COUNT(*) FILTER (WHERE COALESCE(clean_repaired, FALSE) = TRUE)::int
+          FROM metric_turns
+        ) AS clean_repaired_turns,
+        COALESCE(
+          (
+            (
+              SELECT COUNT(*) FILTER (WHERE COALESCE(clean_reask, FALSE) = TRUE)::float
+              FROM metric_turns
+            ) / NULLIF((SELECT COUNT(*)::float FROM metric_turns), 0)
+          ) * 100,
+          0
+        )::float AS clean_reask_rate,
+        (
+          SELECT COUNT(*) FILTER (WHERE COALESCE(clean_reask, FALSE) = TRUE)::int
+          FROM metric_turns
+        ) AS clean_reask_turns,
+        COALESCE(
+          (
+            (
               SELECT COUNT(*) FILTER (
                 WHERE response_source = 'general_llm'
               )::float
@@ -1124,6 +1172,12 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
       webSearchTurns: Number(row.web_search_turns ?? 0),
       cleanResponseHitRate: Number(row.clean_response_hit_rate ?? 0),
       cleanResponseTurns: Number(row.clean_response_turns ?? 0),
+      cleanRetryRate: Number(row.clean_retry_rate ?? 0),
+      cleanRetryTurns: Number(row.clean_retry_turns ?? 0),
+      cleanRepairedRate: Number(row.clean_repaired_rate ?? 0),
+      cleanRepairedTurns: Number(row.clean_repaired_turns ?? 0),
+      cleanReaskRate: Number(row.clean_reask_rate ?? 0),
+      cleanReaskTurns: Number(row.clean_reask_turns ?? 0),
       finalLlmHitRate: Number(row.final_llm_hit_rate ?? 0),
       finalLlmTurns: Number(row.final_llm_turns ?? 0),
       agreementHitRate: Number(row.agreement_hit_rate ?? 0),

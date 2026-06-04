@@ -228,6 +228,9 @@ class QueryLoggerService:
         calming_response: str,
         small_talk_response: str,
         classification: Optional[List[Dict]] = None,
+        clean_retry: bool = False,
+        clean_repaired: bool = False,
+        clean_reask: bool = False,
         perf_trace=None,
     ) -> List[Tuple[uuid.UUID, str]]:
         """
@@ -246,6 +249,9 @@ class QueryLoggerService:
                     calming_response=calming_response,
                     small_talk_response=small_talk_response,
                     classification=classification,
+                    clean_retry=clean_retry,
+                    clean_repaired=clean_repaired,
+                    clean_reask=clean_reask,
                 )
 
         return self.build_norm_pairs(normalized_list)
@@ -261,6 +267,9 @@ class QueryLoggerService:
         calming_response: str,
         small_talk_response: str,
         classification: Optional[List[Dict]] = None,
+        clean_retry: bool = False,
+        clean_repaired: bool = False,
+        clean_reask: bool = False,
     ) -> None:
         await conn.execute("""
             UPDATE conversation_turns
@@ -271,6 +280,9 @@ class QueryLoggerService:
                 small_talk_response=$6,
                 classification =$7::jsonb,
                 needs_web_search=$8,
+                clean_retry=$9,
+                clean_repaired=$10,
+                clean_reask=$11,
                 updated_at=NOW()
             WHERE turn_id=$1
         """,
@@ -281,7 +293,10 @@ class QueryLoggerService:
         calming_response,
         small_talk_response,
         self.to_jsonable(classification),
-        needs_web_search
+        needs_web_search,
+        clean_retry,
+        clean_repaired,
+        clean_reask
         )
 
     async def finish_turn(

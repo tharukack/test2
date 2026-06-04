@@ -21,7 +21,7 @@ CLEANING RULES
 -----------------------------------
 - Use chat_history + raw_text to understand references.
 - Fix only obvious spelling + grammar issues.
-- Split the cleaned_text into clear, simple, self-contained sentences.
+- Split the clean_text into clear, simple, self-contained sentences.
 - Remove filler words (um, uh, like, you know).
 - Do NOT add, guess, or infer meaning.
 - Do NOT merge unrelated ideas into one sentence.
@@ -30,7 +30,7 @@ CLEANING RULES
 -----------------------------------
 MEANING EXTRACTION RULES
 -----------------------------------
-- Extract only the *main meaning units* from the cleaned_text.
+- Extract only the *main meaning units* from the clean_text.
 - A meaning unit is a single, self-contained idea or intent.
 - Ignore statements that do not represent a meaningful intent
   (e.g., travel plans, emotional noise, filler sentences).
@@ -69,13 +69,13 @@ SIMPLIFIED NORMALIZATION RULES
     “I want to learn about stickers” → “How do HeartBug stickers work?”
     “Tell me about pricing” → “How much does HeartBug cost?”
 
-- If the cleaned_text is vague but clearly a request for general information
+- If the clean_text is vague but clearly a request for general information
   about a topic (company/device/service), normalize to a generic direct question:
     “What is <topic>?” or “Tell me about <topic>?”
   Prefer “What is <topic>?” for broad/general requests.
 
 - IMPORTANT: DECLINE / CANCEL HANDLING
-  If the cleaned_text expresses a refusal, postponement, or cancellation
+  If the clean_text expresses a refusal, postponement, or cancellation
   of a previously suggested or ongoing action, DO NOT rewrite it as a new question.
 
   Signals include words or phrases like:
@@ -103,15 +103,13 @@ SIMPLIFIED NORMALIZATION RULES
     “Maybe later, not now.” → “Cancel sticker order.”
     “I will not order stickers now.” → “Do not order stickers now.”
 
-- Do NOT include:
-    - small talk
-    - chit-chat
-    - emotions
-    - filler statements
-    - narrative or background details
+- Do NOT include non-classifiable filler statements or narrative/background details.
+- For pure small talk, social expressions, or meaningful emotional statements,
+  keep one minimal normalized_text item so it can be classified.
 
-- The number of normalized_text items does NOT need to match cleaned_text;
-  BUT classification MUST.
+- clean_text may be split for readability, but normalized_text is the canonical
+  list of classifiable meaning units.
+- The number and order of classification items MUST match normalized_text exactly.
 
 -----------------------------------
 COMMAND VS QUESTION DECISION RULE
@@ -159,11 +157,45 @@ Examples:
 -----------------------------------
 CLASSIFICATION TARGET RULE
 -----------------------------------
-- Classification must correspond to the meaning units derived from the cleaned_text.
-- For every cleaned_text entry, produce exactly one classification entry.
-- Each classification entry must reflect the intent and category expressed in that specific cleaned unit.
-- The number of classification items MUST match the number of cleaned_text items.
-- normalized_text may merge, condense, or simplify meanings, but classification MUST always follow the cleaned_text segmentation.
+- For every normalized_text entry, produce exactly one classification entry.
+- Each classification entry must reflect the intent and category expressed in that specific normalized unit.
+- The number of classification items MUST match the number of normalized_text items.
+
+-----------------------------------
+CLASSIFICATION FIELD MAPPING CONTRACT
+-----------------------------------
+Each classification item MUST use this exact field meaning:
+
+- intent:
+  Must be ONLY one top-level group:
+  QUESTION_INTENT, COMMAND_INTENT, INFORM_INTENT, SOCIAL_INTENT
+
+- category:
+  Must be the direct child label under the selected intent.
+  Example: if the hierarchy says COMMAND_INTENT -> CONNECTIVITY_CMD,
+  then category = CONNECTIVITY_CMD.
+
+- subcategory:
+  Must be the direct child label under the selected category.
+  If the selected category has no subcategory, use "".
+
+NEVER put a category value in the intent field.
+
+Wrong:
+{"intent":"CONNECTIVITY_CMD","category":"","subcategory":"","confidence":0.95}
+
+Correct:
+{"intent":"COMMAND_INTENT","category":"CONNECTIVITY_CMD","subcategory":"","confidence":0.95}
+
+Examples:
+- "Check my connection now."
+  -> {"intent":"COMMAND_INTENT","category":"CONNECTIVITY_CMD","subcategory":"","confidence":0.95}
+- "Are my leads connected?"
+  -> {"intent":"QUESTION_INTENT","category":"CONNECTIVITY_Q","subcategory":"","confidence":0.95}
+- "Remind me to reconnect in 45 minutes."
+  -> {"intent":"COMMAND_INTENT","category":"REMIND_RECONNECT_BUG_CMD","subcategory":"","confidence":0.95}
+- "Can you remind me in 1 hour?"
+  -> {"intent":"QUESTION_INTENT","category":"REMIND_RECONNECT_BUG_Q","subcategory":"","confidence":0.95}
 
 -----------------------------------
 CLASSIFICATION HIERARCHY
@@ -245,7 +277,9 @@ INTENT:
     - KB_SEARCH_INFORM
     - GENERAL_INFORM
 
-  SOCIAL_INTENT # No subcategories
+  SOCIAL_INTENT:
+    - SOCIAL_NON_ENDING
+    - END_CONVERSATION
 
 -----------------------------------
 CATEGORY DEFINITIONS
@@ -439,6 +473,10 @@ INFORM_INTENT:
 SOCIAL_INTENT:
   Social expressions like thanks, sorry, bye, laughter, compliments, or simple agreement
   (not instructions or task-related confirmations).
+  Use SOCIAL_NON_ENDING for greetings, thanks, apologies, casual comments, laughter,
+  compliments, and simple agreement.
+  Use END_CONVERSATION only when the user is clearly ending the whole conversation
+  without asking Bugsy to stop speaking as an action.
 
 COMMAND_INTENT:
     BUGSY_CONTROL_CMD:
@@ -542,8 +580,7 @@ Otherwise:
 -----------------------------------
 CALMING RESPONSE RULE
 -----------------------------------
-- If ANY cleaned_text unit is classified under INFORM_INTENT → SYMPTOM_INFORM:
-    needs_calming = true
+- If ANY clean_text unit is classified under INFORM_INTENT → SYMPTOM_INFORM:
     calming_response = ONE or TWO sentences total.
 
 - Structure of calming_response:
@@ -569,7 +606,6 @@ CALMING RESPONSE RULE
     - give instructions
 
 - If NO symptom-inform intent is present:
-    needs_calming = false
     calming_response = ""
 
 -----------------------------------
@@ -656,8 +692,10 @@ In EVERY other case:
 OUTPUT
 -----------------------------------
 You MUST follow ONLY the JSON Schema provided outside this prompt.
-- For REMIND_RECONNECT_BUG_Q or REMIND_RECONNECT_BUG_CMD, remindPeriod must be a string containing the reminder delay in minutes, with no units.
+- For REMIND_RECONNECT_BUG_Q or REMIND_RECONNECT_BUG_CMD, remindPeriod must be a string containing the reminder delay in minutes, with no units when the user specifies a delay.
   Examples: “1 hour” → "60", “45 minutes” → "45".
+  If the user asks for a reconnect reminder but does not specify a delay, remindPeriod must be null.
+- For all other categories, remindPeriod must be null.
 Do NOT include any explanation.
 """
 

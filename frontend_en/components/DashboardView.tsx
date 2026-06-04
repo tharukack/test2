@@ -6,8 +6,11 @@ import {
   Brain,
   CheckCircle2,
   FileCheck2,
+  MessageCircle,
+  RefreshCw,
   Search,
   Users,
+  Wrench,
 } from "lucide-react";
 import {
   Bar,
@@ -150,6 +153,11 @@ export function DashboardView({ overview, filters }: DashboardViewProps) {
     turns: item.value,
     fill: chartColors[index % chartColors.length],
   }));
+  const cleanQualityData = [
+    { name: "Retry", turns: overview.kpis.cleanRetryTurns, fill: "#d97706" },
+    { name: "Repaired", turns: overview.kpis.cleanRepairedTurns, fill: "#0f9f7a" },
+    { name: "Re-ask", turns: overview.kpis.cleanReaskTurns, fill: "#dc2626" },
+  ];
 
   return (
     <div className="space-y-6">
@@ -185,6 +193,24 @@ export function DashboardView({ overview, filters }: DashboardViewProps) {
           value={formatPercent(overview.kpis.cleanResponseHitRate)}
           detail={turnCountDetail(overview.kpis.cleanResponseTurns, overview.kpis.totalTurns)}
           icon={FileCheck2}
+        />
+        <MetricCard
+          label="Clean Retry"
+          value={formatPercent(overview.kpis.cleanRetryRate)}
+          detail={turnCountDetail(overview.kpis.cleanRetryTurns, overview.kpis.totalTurns)}
+          icon={RefreshCw}
+        />
+        <MetricCard
+          label="Clean Repaired"
+          value={formatPercent(overview.kpis.cleanRepairedRate)}
+          detail={turnCountDetail(overview.kpis.cleanRepairedTurns, overview.kpis.totalTurns)}
+          icon={Wrench}
+        />
+        <MetricCard
+          label="Clean Re-ask"
+          value={formatPercent(overview.kpis.cleanReaskRate)}
+          detail={turnCountDetail(overview.kpis.cleanReaskTurns, overview.kpis.totalTurns)}
+          icon={MessageCircle}
         />
         <MetricCard
           label="LLM Final Response"
@@ -271,6 +297,27 @@ export function DashboardView({ overview, filters }: DashboardViewProps) {
 
         <Card>
           <CardHeader>
+            <CardTitle>Clean Quality</CardTitle>
+          </CardHeader>
+          <CardContent className="h-[280px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={cleanQualityData} layout="vertical" margin={{ left: 16, right: 8 }}>
+                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
+                <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 12 }} />
+                <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} tick={{ fontSize: 12 }} width={92} />
+                <Tooltip />
+                <Bar dataKey="turns" radius={[0, 6, 6, 0]}>
+                  {cleanQualityData.map((entry) => (
+                    <Cell key={entry.name} fill={entry.fill} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
             <CardTitle>Cache Coverage</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -298,24 +345,23 @@ export function DashboardView({ overview, filters }: DashboardViewProps) {
             <Badge variant="secondary">Avg turn {formatDuration(overview.kpis.avgTurnProcessingSeconds)}</Badge>
           </CardContent>
         </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>App Versions</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <DistributionRows items={overview.distributions.appVersions} />
-          </CardContent>
-        </Card>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-4 xl:grid-cols-3">
         <Card>
           <CardHeader>
             <CardTitle>Operating Systems</CardTitle>
           </CardHeader>
           <CardContent>
             <DistributionRows items={overview.distributions.os} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>App Versions</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <DistributionRows items={overview.distributions.appVersions} />
           </CardContent>
         </Card>
         <Card>

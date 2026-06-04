@@ -64,13 +64,22 @@ def _clean_response(
     classification: list[ClassificationItem],
     needs_web_search: bool = False,
 ) -> OpenAICleanResponse:
+    has_symptom = any(
+        item.intent == "INFORM_INTENT"
+        and item.category == "SYMPTOM_INFORM"
+        for item in classification
+    )
     return OpenAICleanResponse(
         clean_text=normalized_text,
         normalized_text=normalized_text,
         classification=classification,
         is_small_talk=False,
         small_talk_response="",
-        calming_response="",
+        calming_response=(
+            "Sorry you are not feeling well. Would you like me to start a manual recording?"
+            if has_symptom
+            else ""
+        ),
         needs_web_search=needs_web_search,
         remindPeriod=None,
     )
@@ -285,14 +294,14 @@ class SemanticResponseCacheServiceTests(unittest.TestCase):
             classification=[
                 ClassificationItem(
                     intent="QUESTION_INTENT",
-                    category="COMPANY_KB_Q",
-                    subcategory="GENERAL",
+                    category="GENERAL_Q",
+                    subcategory="NON_MEDICAL",
                     confidence=0.95,
                 ),
                 ClassificationItem(
                     intent="QUESTION_INTENT",
-                    category="COMPANY_KB_Q",
-                    subcategory="GENERAL",
+                    category="GENERAL_Q",
+                    subcategory="NON_MEDICAL",
                     confidence=0.95,
                 ),
             ],

@@ -62,6 +62,12 @@ export type DashboardOverview = {
     webSearchTurns: number;
     cleanResponseHitRate: number;
     cleanResponseTurns: number;
+    cleanRetryRate: number;
+    cleanRetryTurns: number;
+    cleanRepairedRate: number;
+    cleanRepairedTurns: number;
+    cleanReaskRate: number;
+    cleanReaskTurns: number;
     finalLlmHitRate: number;
     finalLlmTurns: number;
     agreementHitRate: number;
@@ -162,6 +168,9 @@ export type SessionTurn = {
   smallTalkResponse: string | null;
   finalResponseText: string | null;
   responseSource: string | null;
+  cleanRetry: boolean;
+  cleanRepaired: boolean;
+  cleanReask: boolean;
   semanticCacheHit: boolean;
   semanticCacheScore: number | null;
   semanticCacheMode: string | null;

@@ -33,6 +33,9 @@ export function TurnList({ turns }: TurnListProps) {
                   <SourceBadge source={turn.responseSource} />
                   {turn.isSmallTalk ? <Badge variant="outline">small talk</Badge> : null}
                   {turn.needsWebSearch ? <Badge variant="warning">web search</Badge> : null}
+                  {turn.cleanRetry ? <Badge variant="warning">clean retry</Badge> : null}
+                  {turn.cleanRepaired ? <Badge variant="outline">clean repaired</Badge> : null}
+                  {turn.cleanReask ? <Badge variant="destructive">clean re-ask</Badge> : null}
                   {turn.semanticCacheHit ? <Badge variant="success">semantic cache</Badge> : null}
                   {turn.smallTalkCacheHit ? <Badge variant="success">small-talk cache</Badge> : null}
                 </div>

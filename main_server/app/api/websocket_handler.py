@@ -849,15 +849,69 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
         with trace.span("chat_history_get_history"):
             history = await chat_history.get_history(session.patientId)
         with trace.span("clean_classification"):
-            llmCleanResponse: OpenAICleanResponse = await llm.clean_transcription(
+            clean_result = await llm.clean_transcription(
                 raw_text=transcription,
                 chat_history=history,
                 perf_trace=trace,
             )
+            llmCleanResponse: Optional[OpenAICleanResponse] = clean_result.response
+            clean_retry = clean_result.clean_retry
+            clean_repaired = clean_result.clean_repaired
 
         ### History update 1: user query
         with trace.span("chat_history_add_user_temp"):
             await chat_history.add_user_message_temp(session, transcription, turn_id=turn_id)
+
+        if llmCleanResponse is None:
+            fallback_response = "Sorry, I didn't catch that properly. Could you say that again?"
+            logger.warning(
+                "Clean/classification failed after retry for patient_id=%s request_id=%s",
+                session.patientId,
+                msg.requestId,
+            )
+            trace.set_route("classification_failed")
+            trace.set_status("classification_failed")
+            trace.set_metadata(
+                clean_retry=clean_retry,
+                clean_repaired=clean_repaired,
+                clean_reask=True,
+            )
+
+            await db_write_events.save_cleaning_and_classification(
+                turn_id=turn_id,
+                cleaned_list=[],
+                normalized_list=[],
+                is_small_talk=False,
+                calming_response="",
+                small_talk_response="",
+                classification=[],
+                needs_web_search=False,
+                clean_retry=clean_retry,
+                clean_repaired=clean_repaired,
+                clean_reask=True,
+                perf_trace=trace,
+            )
+
+            response_msg = WSResponseStream(
+                requestId=msg.requestId,
+                data=StreamData(
+                    chunk=fallback_response,
+                    isFinal=False,
+                )
+            )
+            await _send_json_response(ws, response_msg.model_dump(), trace, "classification_failed_chunk")
+            await _send_json_response(
+                ws,
+                WSResponseStreamFinal(requestId=msg.requestId).model_dump(),
+                trace,
+                "classification_failed_final",
+                final=True,
+            )
+            with trace.span("chat_history_add_assistant_temp"):
+                await chat_history.add_assistant_message_temp(session, fallback_response, turn_id=turn_id)
+            await finalize_turn(fallback_response, status="failed", route="classification_failed")
+            return
+
         logger.info(llmCleanResponse)
 
         ## DB update 2 is queued after start_turn; fallback writes synchronously if Redis fails.
@@ -870,6 +924,9 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
             small_talk_response=llmCleanResponse.small_talk_response,
             classification=llmCleanResponse.classification,
             needs_web_search=llmCleanResponse.needs_web_search,
+            clean_retry=clean_retry,
+            clean_repaired=clean_repaired,
+            clean_reask=False,
             perf_trace=trace,
         )
         trace.set_metadata(
@@ -877,6 +934,9 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
             classification_items=len(llmCleanResponse.classification or []),
             needs_web_search=llmCleanResponse.needs_web_search,
             is_small_talk=llmCleanResponse.is_small_talk,
+            clean_retry=clean_retry,
+            clean_repaired=clean_repaired,
+            clean_reask=False,
         )
 
     direct_routing_started_ms = trace.elapsed_ms() if trace.enabled else None

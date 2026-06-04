@@ -77,6 +77,9 @@ class DbWriteEventPublisherTests(unittest.IsolatedAsyncioTestCase):
             calming_response="",
             small_talk_response="",
             classification=[{"intent": "QUESTION_INTENT"}],
+            clean_retry=True,
+            clean_repaired=True,
+            clean_reask=False,
         )
 
         await publisher.drain_background_tasks()
@@ -86,6 +89,10 @@ class DbWriteEventPublisherTests(unittest.IsolatedAsyncioTestCase):
         stream, fields = redis.xadd_calls[0]
         self.assertEqual(stream, DB_WRITE_STREAM_KEY)
         self.assertEqual(fields["event_type"], EVENT_TURN_CLEANED)
+        payload = json.loads(fields["payload"])["payload"]
+        self.assertTrue(payload["clean_retry"])
+        self.assertTrue(payload["clean_repaired"])
+        self.assertFalse(payload["clean_reask"])
         self.assertEqual(logger_db.saved_cleaning, [])
 
     async def test_save_cleaning_falls_back_when_redis_enqueue_fails(self):
@@ -103,6 +110,7 @@ class DbWriteEventPublisherTests(unittest.IsolatedAsyncioTestCase):
             calming_response="",
             small_talk_response="",
             classification=[],
+            clean_reask=True,
         )
 
         with self.assertLogs("app.services.db_write_event_service", level="ERROR"):
@@ -113,6 +121,7 @@ class DbWriteEventPublisherTests(unittest.IsolatedAsyncioTestCase):
             logger_db.saved_cleaning[0]["normalized_list"],
             ["can i wear heartbug swimming?"],
         )
+        self.assertTrue(logger_db.saved_cleaning[0]["clean_reask"])
 
     async def test_save_cleaning_returns_norm_pairs_before_background_enqueue_finishes(self):
         class BlockingRedis(_FakeRedis):

@@ -29,6 +29,12 @@ describe("getDashboardOverview", async () => {
             web_search_turns: 5,
             clean_response_hit_rate: 72.3,
             clean_response_turns: 13,
+            clean_retry_rate: 5.6,
+            clean_retry_turns: 1,
+            clean_repaired_rate: 11.1,
+            clean_repaired_turns: 2,
+            clean_reask_rate: 16.7,
+            clean_reask_turns: 3,
             final_llm_hit_rate: 44.4,
             final_llm_turns: 8,
             agreement_hit_rate: 11.1,
@@ -104,6 +110,12 @@ describe("getDashboardOverview", async () => {
     expect(result.kpis.webSearchTurns).toBe(5);
     expect(result.kpis.cleanResponseHitRate).toBe(72.3);
     expect(result.kpis.cleanResponseTurns).toBe(13);
+    expect(result.kpis.cleanRetryRate).toBe(5.6);
+    expect(result.kpis.cleanRetryTurns).toBe(1);
+    expect(result.kpis.cleanRepairedRate).toBe(11.1);
+    expect(result.kpis.cleanRepairedTurns).toBe(2);
+    expect(result.kpis.cleanReaskRate).toBe(16.7);
+    expect(result.kpis.cleanReaskTurns).toBe(3);
     expect(result.kpis.finalLlmHitRate).toBe(44.4);
     expect(result.kpis.finalLlmTurns).toBe(8);
     expect(result.kpis.agreementHitRate).toBe(11.1);
