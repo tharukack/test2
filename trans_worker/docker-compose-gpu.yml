@@ -6,6 +6,7 @@ services:
     networks: [bugsy_net]
     ports:
       - "6380:6379"
+    restart: unless-stopped
 
   asr_worker:
     build:
@@ -19,6 +20,7 @@ services:
     depends_on:
       - redis
     gpus: all
+    restart: unless-stopped
 
 networks:
   bugsy_net:

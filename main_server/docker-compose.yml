@@ -4,6 +4,7 @@ services:
     image: pgvector/pgvector:pg16
     networks: [bugsy_net]
     container_name: bugsy_postgres
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${DB_NAME:-heartbug}
       POSTGRES_USER: ${DB_USER:-heartbug_user}
@@ -23,6 +24,7 @@ services:
     networks: [bugsy_net]
     container_name: bugsy_app_redis
     command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    restart: unless-stopped
     ports:
       - "${APP_REDIS_PORT_LOCAL:-6379}:6379"
     volumes:
@@ -31,6 +33,7 @@ services:
   app_state_redis:
     image: redis:7
     networks: [bugsy_net]
+    restart: unless-stopped
     container_name: bugsy_app_state_redis
     command: ["redis-server", "--save", "", "--appendonly", "no"]
 
@@ -39,6 +42,7 @@ services:
       context: .
       dockerfile: Dockerfile
     networks: [bugsy_net]
+    restart: unless-stopped
     container_name: bugsy_app
     depends_on:
       db:
@@ -80,6 +84,7 @@ services:
       context: .
       dockerfile: Dockerfile
     networks: [bugsy_net]
+    restart: unless-stopped
     container_name: bugsy_db_writer
     depends_on:
       db:
