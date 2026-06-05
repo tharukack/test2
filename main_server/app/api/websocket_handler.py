@@ -24,6 +24,7 @@ from app.services.query_logger_service import QueryLoggerService
 from app.utils.text_templates import SHORT_FILLER, WEB_SEARCH_FILLER_LONG
 from app.services.query_manager import QueryManager
 from app.services.auth_service import AuthService
+from app.services.websocket_rate_limiter import WebSocketRateLimiter
 from app.services.semantic_response_cache_service import (
     DETERMINISTIC_COMBINER_MODEL,
     SemanticCacheCandidate,
@@ -58,6 +59,10 @@ logger_db = QueryLoggerService()
 db_write_events = DbWriteEventPublisher(logger_db)
 query_manager = QueryManager()
 auth_service = AuthService()
+websocket_rate_limiter = WebSocketRateLimiter(
+    enabled=config.WS_PRE_AUTH_RATE_LIMIT_ENABLED,
+    max_per_minute=config.WS_PRE_AUTH_RATE_LIMIT_PER_MINUTE,
+)
 keywordCorrector = KeywordCorrector( max_k_safe=1, max_k_agg=2)
 session_manager.set_drop_hook(chat_history.drop)
 chat_history.set_message_logger(db_write_events)
@@ -72,6 +77,31 @@ def _extract_bearer_token(authorization_header: str | None) -> str | None:
         return None
 
     return credentials.strip()
+
+
+def _get_websocket_client_ip(ws: WebSocket) -> str:
+    cf_ip = ws.headers.get("cf-connecting-ip")
+    if cf_ip:
+        return cf_ip.strip()
+
+    real_ip = ws.headers.get("x-real-ip")
+    if real_ip:
+        return real_ip.strip()
+
+    forwarded_for = ws.headers.get("x-forwarded-for")
+    if forwarded_for:
+        return forwarded_for.split(",", 1)[0].strip()
+
+    if ws.client is not None and ws.client.host:
+        return ws.client.host
+
+    return "unknown"
+
+
+def _get_app_redis_from_websocket(ws: WebSocket):
+    app = ws.scope.get("app")
+    state = getattr(app, "state", None)
+    return getattr(state, "app_redis", None)
 
 
 async def _send_json_response(ws: WebSocket, payload: dict, perf_trace, response_type: str, *, final: bool = False):
@@ -90,6 +120,25 @@ async def _send_json_response(ws: WebSocket, payload: dict, perf_trace, response
 async def websocket_endpoint(ws: WebSocket):
     pending_audio_meta = None
     session: BugsySession | None = None
+
+    client_ip = _get_websocket_client_ip(ws)
+    rate_limit = await websocket_rate_limiter.check(
+        _get_app_redis_from_websocket(ws),
+        client_ip,
+    )
+    if not rate_limit.allowed:
+        logger.warning(
+            "WebSocket pre-auth rate limit exceeded ip=%s count=%s limit=%s retry_after_s=%s",
+            client_ip,
+            rate_limit.count,
+            config.WS_PRE_AUTH_RATE_LIMIT_PER_MINUTE,
+            rate_limit.retry_after_seconds,
+        )
+        await ws.close(
+            code=4408,
+            reason=f"Too many connection attempts. Retry in {rate_limit.retry_after_seconds}s",
+        )
+        return
 
     access_token = _extract_bearer_token(ws.headers.get("authorization"))
     if not access_token:

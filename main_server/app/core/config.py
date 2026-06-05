@@ -79,6 +79,10 @@ class Config:
     AUTH_TIMEOUT_S = float(os.getenv("AUTH_TIMEOUT_S", "10.0"))
     AUTH_TEST_BYPASS_TOKEN = os.getenv("AUTH_TEST_BYPASS_TOKEN","")
 
+    # WebSocket pre-auth handshake rate limiting
+    WS_PRE_AUTH_RATE_LIMIT_ENABLED = os.getenv("WS_PRE_AUTH_RATE_LIMIT_ENABLED", "true").lower() == "true"
+    WS_PRE_AUTH_RATE_LIMIT_PER_MINUTE = int(os.getenv("WS_PRE_AUTH_RATE_LIMIT_PER_MINUTE", "30"))
+
     #KB_DIRS
     KB_DIR=os.getenv("KB_DIR", "knowledge_base/hybrid")
     INDEX_DIR=os.getenv("INDEX_DIR", "knowledge_base/faiss_data")
