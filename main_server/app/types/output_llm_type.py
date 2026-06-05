@@ -265,8 +265,6 @@ class OpenAICleanResponse(BaseModel):
         if has_reminder:
             if remind_period and not remind_period.isdigit():
                 errors.append("remindPeriod must contain only minutes as digits")
-        elif self.remindPeriod is not None:
-            errors.append("remindPeriod must be null for non-reminder classifications")
 
         if self.needs_web_search:
             if not self.classification:
@@ -288,8 +286,6 @@ class OpenAICleanResponse(BaseModel):
         )
         if has_symptom and not (self.calming_response or "").strip():
             errors.append("calming_response is required for SYMPTOM_INFORM classifications")
-        if not has_symptom and (self.calming_response or "").strip():
-            errors.append("calming_response must be empty when there is no SYMPTOM_INFORM classification")
 
         if errors:
             raise ValueError("; ".join(errors))
