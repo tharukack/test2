@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Copy, Download } from "lucide-react";
 
 import { SourceBadge } from "@/components/SourceBadge";
 import { Alert } from "@/components/ui/alert";
@@ -102,6 +102,97 @@ function buildTranscriptEntries(detail: SessionDetail): TranscriptEntry[] {
   });
 }
 
+function cleanFilenamePart(value: string) {
+  return value.trim().replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+function buildTranscriptExportText(details: SessionDetail[]) {
+  const lines: string[] = [
+    "Bugsy Chat Export",
+    `Generated: ${formatDateTime(new Date().toISOString())}`,
+    `Loaded sessions: ${details.length}`,
+    "",
+  ];
+
+  for (const detail of details) {
+    const session = detail.session;
+    const transcriptEntries = buildTranscriptEntries(detail);
+
+    lines.push(`Session ${session.sessionId}`);
+    lines.push(`User: ${session.userDisplayName} (${session.patientId})`);
+    lines.push(`Device: ${session.deviceId || "-"}`);
+    lines.push(`Status: ${session.status}`);
+    lines.push(`Started: ${formatDateTime(session.startedAt)}`);
+    lines.push(`Ended: ${formatDateTime(session.endedAt)}`);
+    lines.push(`Duration: ${formatDuration(session.durationSeconds)}`);
+    lines.push(`Turns: ${session.turnCount}`);
+    lines.push("");
+
+    if (transcriptEntries.length === 0) {
+      lines.push("No messages or completed turn responses are available for this session.");
+    } else {
+      for (const entry of transcriptEntries) {
+        const source = entry.source ? ` [${entry.source}]` : "";
+        lines.push(`[${formatDateTime(entry.createdAt)}] ${entry.role}${source}`);
+        lines.push(entry.text);
+        lines.push("");
+      }
+    }
+
+    lines.push("-".repeat(72));
+    lines.push("");
+  }
+
+  return lines.join("\n").trimEnd() + "\n";
+}
+
+function buildSimpleTranscriptExportText(details: SessionDetail[]) {
+  const lines: string[] = [];
+
+  for (const detail of details) {
+    for (const entry of buildTranscriptEntries(detail)) {
+      lines.push(`${entry.role}: ${entry.text}`);
+      lines.push("");
+    }
+  }
+
+  return lines.join("\n").trimEnd() + "\n";
+}
+
+function buildTranscriptFilename(details: SessionDetail[]) {
+  if (details.length === 1) {
+    const session = details[0].session;
+    return `bugsy-chat-${cleanFilenamePart(session.sessionId.slice(0, 8))}.txt`;
+  }
+
+  const firstDay = details[0]?.session.startedAt.slice(0, 10);
+  const lastDay = details[details.length - 1]?.session.startedAt.slice(0, 10);
+  const range = firstDay && lastDay ? `${firstDay}-to-${lastDay}` : "loaded";
+  return `bugsy-chats-${cleanFilenamePart(range)}.txt`;
+}
+
+async function writeClipboardText(text: string) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+
+  const textArea = document.createElement("textarea");
+  textArea.value = text;
+  textArea.readOnly = true;
+  textArea.style.position = "fixed";
+  textArea.style.left = "-9999px";
+  document.body.appendChild(textArea);
+  textArea.select();
+
+  const copied = document.execCommand("copy");
+  textArea.remove();
+
+  if (!copied) {
+    throw new Error("Clipboard copy failed");
+  }
+}
+
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="space-y-2">
@@ -134,6 +225,7 @@ export function ChatsView({ filters, options, result, selectedSessionId, details
   const [responseSource, setResponseSource] = useState(filters.responseSource);
   const [endingSessionId, setEndingSessionId] = useState<string | null>(null);
   const [endError, setEndError] = useState("");
+  const [exportStatus, setExportStatus] = useState("");
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
   const transcriptScrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -151,11 +243,24 @@ export function ChatsView({ filters, options, result, selectedSessionId, details
   const latestSessionId = timelineDetails[timelineDetails.length - 1]?.session.sessionId || "";
   const [activeSessionId, setActiveSessionId] = useState(selectedSessionId || latestSessionId);
   const activeDetail = detailBySessionId.get(activeSessionId) ?? timelineDetails[timelineDetails.length - 1] ?? null;
+  const exportText = useMemo(() => buildTranscriptExportText(timelineDetails), [timelineDetails]);
+  const simpleExportText = useMemo(() => buildSimpleTranscriptExportText(timelineDetails), [timelineDetails]);
+  const exportFilename = useMemo(() => buildTranscriptFilename(timelineDetails), [timelineDetails]);
+  const canExportTranscript = timelineDetails.length > 0;
 
   useEffect(() => {
     const nextActive = selectedSessionId || latestSessionId;
     setActiveSessionId(nextActive);
   }, [latestSessionId, selectedSessionId]);
+
+  useEffect(() => {
+    if (!exportStatus) {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => setExportStatus(""), 2000);
+    return () => window.clearTimeout(timeoutId);
+  }, [exportStatus]);
 
   useEffect(() => {
     const root = transcriptScrollRef.current;
@@ -259,6 +364,36 @@ export function ChatsView({ filters, options, result, selectedSessionId, details
   function selectSession(nextSessionId: string) {
     setActiveSessionId(nextSessionId);
     sectionRefs.current[nextSessionId]?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function copyTranscript(text: string, status: string) {
+    if (!canExportTranscript) {
+      return;
+    }
+
+    try {
+      await writeClipboardText(text);
+      setExportStatus(status);
+    } catch {
+      setExportStatus("Copy failed");
+    }
+  }
+
+  function downloadTranscript() {
+    if (!canExportTranscript) {
+      return;
+    }
+
+    const blob = new Blob([exportText], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = exportFilename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+    setExportStatus("Downloaded");
   }
 
   function renderManualEndButton(session: SessionListItem, label = "End") {
@@ -422,12 +557,47 @@ export function ChatsView({ filters, options, result, selectedSessionId, details
         </Card>
 
         <Card className="xl:h-[calc(100vh-220px)]">
+          <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
+            <div>
+              <CardTitle>Transcript</CardTitle>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {canExportTranscript ? `${timelineDetails.length} loaded session${timelineDetails.length === 1 ? "" : "s"}` : "No loaded sessions"}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {exportStatus ? <span className="text-xs text-muted-foreground">{exportStatus}</span> : null}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!canExportTranscript}
+                onClick={() => void copyTranscript(exportText, "Copied")}
+              >
+                <Copy className="h-4 w-4" />
+                Copy
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!canExportTranscript}
+                onClick={() => void copyTranscript(simpleExportText, "Simple copied")}
+              >
+                <Copy className="h-4 w-4" />
+                Simple
+              </Button>
+              <Button type="button" size="sm" variant="outline" disabled={!canExportTranscript} onClick={downloadTranscript}>
+                <Download className="h-4 w-4" />
+                TXT
+              </Button>
+            </div>
+          </CardHeader>
           {timelineDetails.length === 0 ? (
-            <CardContent className="grid h-[520px] place-items-center text-sm text-muted-foreground">
+            <CardContent className="grid h-[520px] place-items-center text-sm text-muted-foreground xl:h-[calc(100%-88px)]">
               No transcript data is available for the current filters.
             </CardContent>
           ) : (
-            <CardContent className="h-[520px] p-4 xl:h-full">
+            <CardContent className="h-[520px] p-4 xl:h-[calc(100%-88px)]">
               <div ref={transcriptScrollRef} className="h-full overflow-y-auto pr-3">
                 <div className="space-y-8">
                   {timelineDetails.map((sessionDetail) => {
