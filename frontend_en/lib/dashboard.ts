@@ -539,7 +539,14 @@ export async function getConversationDetail(sessionId: string): Promise<SessionD
           created_at
         FROM conversation_messages
         WHERE session_id = $1::uuid
-        ORDER BY created_at ASC
+        ORDER BY
+          created_at ASC,
+          CASE role
+            WHEN 'user' THEN 0
+            WHEN 'assistant' THEN 1
+            ELSE 2
+          END ASC,
+          message_id ASC
       `,
       [sessionId],
     ),
@@ -641,7 +648,15 @@ export async function getConversationDetails(sessionIds: string[]): Promise<Sess
           created_at
         FROM conversation_messages
         WHERE session_id = ANY($1::uuid[])
-        ORDER BY session_id ASC, created_at ASC
+        ORDER BY
+          session_id ASC,
+          created_at ASC,
+          CASE role
+            WHEN 'user' THEN 0
+            WHEN 'assistant' THEN 1
+            ELSE 2
+          END ASC,
+          message_id ASC
       `,
       [uniqueSessionIds],
     ),

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, Copy, Download } from "lucide-react";
+import { AlertCircle, ChevronDown, Copy, Download } from "lucide-react";
 
 import { SourceBadge } from "@/components/SourceBadge";
 import { Alert } from "@/components/ui/alert";
@@ -65,18 +65,40 @@ type TranscriptEntry = {
   source?: string | null;
 };
 
+function getTranscriptRoleOrder(role: string) {
+  if (role === "user") {
+    return 0;
+  }
+  if (role === "assistant") {
+    return 1;
+  }
+  return 2;
+}
+
+function compareTranscriptEntries(a: TranscriptEntry, b: TranscriptEntry) {
+  const aTime = Date.parse(a.createdAt);
+  const bTime = Date.parse(b.createdAt);
+  if (Number.isFinite(aTime) && Number.isFinite(bTime) && aTime !== bTime) {
+    return aTime - bTime;
+  }
+
+  return getTranscriptRoleOrder(a.role) - getTranscriptRoleOrder(b.role);
+}
+
 function getTurnResponse(turn: SessionDetail["turns"][number]) {
   return turn.finalResponseText || turn.smallTalkResponse || turn.calmingResponse || "";
 }
 
 function buildTranscriptEntries(detail: SessionDetail): TranscriptEntry[] {
   if (detail.messages.length > 0) {
-    return detail.messages.map((message) => ({
-      key: message.messageId,
-      role: message.role,
-      text: message.text,
-      createdAt: message.createdAt,
-    }));
+    return detail.messages
+      .map((message) => ({
+        key: message.messageId,
+        role: message.role,
+        text: message.text,
+        createdAt: message.createdAt,
+      }))
+      .sort(compareTranscriptEntries);
   }
 
   return detail.turns.flatMap((turn) => {
@@ -226,8 +248,10 @@ export function ChatsView({ filters, options, result, selectedSessionId, details
   const [endingSessionId, setEndingSessionId] = useState<string | null>(null);
   const [endError, setEndError] = useState("");
   const [exportStatus, setExportStatus] = useState("");
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
   const transcriptScrollRef = useRef<HTMLDivElement | null>(null);
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
 
   const detailBySessionId = useMemo(() => {
     return new Map(details.map((item) => [item.session.sessionId, item]));
@@ -261,6 +285,40 @@ export function ChatsView({ filters, options, result, selectedSessionId, details
     const timeoutId = window.setTimeout(() => setExportStatus(""), 2000);
     return () => window.clearTimeout(timeoutId);
   }, [exportStatus]);
+
+  useEffect(() => {
+    if (!canExportTranscript) {
+      setExportMenuOpen(false);
+    }
+  }, [canExportTranscript]);
+
+  useEffect(() => {
+    if (!exportMenuOpen) {
+      return;
+    }
+
+    function handlePointerDown(event: MouseEvent) {
+      const target = event.target;
+      if (target instanceof Node && exportMenuRef.current?.contains(target)) {
+        return;
+      }
+      setExportMenuOpen(false);
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setExportMenuOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [exportMenuOpen]);
 
   useEffect(() => {
     const root = transcriptScrollRef.current;
@@ -566,30 +624,65 @@ export function ChatsView({ filters, options, result, selectedSessionId, details
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
               {exportStatus ? <span className="text-xs text-muted-foreground">{exportStatus}</span> : null}
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={!canExportTranscript}
-                onClick={() => void copyTranscript(exportText, "Copied")}
-              >
-                <Copy className="h-4 w-4" />
-                Copy
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={!canExportTranscript}
-                onClick={() => void copyTranscript(simpleExportText, "Simple copied")}
-              >
-                <Copy className="h-4 w-4" />
-                Simple
-              </Button>
-              <Button type="button" size="sm" variant="outline" disabled={!canExportTranscript} onClick={downloadTranscript}>
-                <Download className="h-4 w-4" />
-                TXT
-              </Button>
+              <div ref={exportMenuRef} className="relative">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={!canExportTranscript}
+                  aria-haspopup="menu"
+                  aria-expanded={exportMenuOpen}
+                  aria-label="Open export options"
+                  onClick={() => setExportMenuOpen((open) => !open)}
+                >
+                  <Download className="h-4 w-4" />
+                  Export
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </Button>
+                {exportMenuOpen ? (
+                  <div
+                    role="menu"
+                    className="absolute right-0 top-full z-20 mt-2 w-44 rounded-md border bg-popover p-1 text-popover-foreground shadow-lg"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="flex w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+                      onClick={() => {
+                        setExportMenuOpen(false);
+                        void copyTranscript(exportText, "Copied");
+                      }}
+                    >
+                      <Copy className="h-4 w-4" />
+                      Copy full
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="flex w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+                      onClick={() => {
+                        setExportMenuOpen(false);
+                        void copyTranscript(simpleExportText, "Simple copied");
+                      }}
+                    >
+                      <Copy className="h-4 w-4" />
+                      Copy simple
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="flex w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+                      onClick={() => {
+                        setExportMenuOpen(false);
+                        downloadTranscript();
+                      }}
+                    >
+                      <Download className="h-4 w-4" />
+                      Download TXT
+                    </button>
+                  </div>
+                ) : null}
+              </div>
             </div>
           </CardHeader>
           {timelineDetails.length === 0 ? (
