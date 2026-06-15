@@ -78,12 +78,200 @@ python main_server/tests/evaluation/transcription_accuracy/evaluate_public_asr.p
 
 The token value is not written to result files; reports only record whether a token was provided.
 
+Default local-source mix:
+
+- 40% Common Voice
+- 30% Kaggle medical speech
+- 30% L2Arctic accented English
+
 Dry run without Redis:
 
 ```bash
 python main_server/tests/evaluation/transcription_accuracy/evaluate_public_asr.py \
   --limit 10 \
   --dry-run
+```
+
+## Manual Dataset Downloads
+
+If you download datasets manually and upload them through OneDrive, extract them under:
+
+```text
+main_server/tests/evaluation/transcription_accuracy/datasets/
+```
+
+Recommended folder structure:
+
+```text
+datasets/
+  common_voice/
+    validated.tsv
+    test.tsv
+    dev.tsv
+    clips/
+      *.mp3
+  common_voice_au/
+    commonvoice-v24_en-AU.csv
+    audios/
+      *.mp3
+  commonvoice-v24_en-AU/
+    commonvoice-v24_en-AU.csv
+    commonvoice-v24_en-AU-split.csv
+    audio_files/
+      *.mp3
+  medical_speech/
+    *.csv
+    audio/
+      *.wav
+  archive/
+    medical speech transcription and intent/
+      Medical Speech, Transcription, and Intent/
+        overview-of-recordings.csv
+        recordings/
+          train/
+          test/
+          validate/
+  fleurs/
+    manifest.jsonl
+    audio/
+      *.wav
+  english_dialects/
+    *.csv
+    audio/
+      *.wav
+  L2Arctic/
+    data/
+      scripted-00000-of-00001.parquet
+      spontaneous-00000-of-00001.parquet
+```
+
+Supported manifest formats are CSV, TSV, JSONL, and Hugging Face-style Parquet audio files. The script looks for transcript columns such as `sentence`, `text`, `transcription`, `transcript`, `phrase`, or `prompt`, and audio path columns such as `path`, `audio_path`, `audio_filepath`, `file`, `filename`, `clip_path`, or `recording_path`.
+
+Download sources:
+
+- Mozilla Common Voice: https://commonvoice.mozilla.org/en/datasets
+- Common Voice v24 English en-AU subset: https://mozilladatacollective.com/datasets/cmko7havo02f5nw07rbwwhowe
+- Medical Speech, Transcription, and Intent: https://www.kaggle.com/datasets/paultimothymooney/medical-speech-transcription-and-intent
+- L2Arctic accented English: https://huggingface.co/datasets/KoelLabs/L2Arctic
+- FLEURS: https://huggingface.co/datasets/google/fleurs
+- Hugging Face medical mirror: https://huggingface.co/datasets/Hani89/medical_asr_recording_dataset
+
+For your current three-zip setup, use:
+
+```text
+datasets/
+  commonvoice-v24_en-AU/
+    commonvoice-v24_en-AU.csv
+    commonvoice-v24_en-AU-split.csv
+    audio_files/
+  archive/
+    medical speech transcription and intent/
+      Medical Speech, Transcription, and Intent/
+        overview-of-recordings.csv
+        recordings/
+          train/
+          test/
+          validate/
+  L2Arctic/
+    data/
+      scripted-00000-of-00001.parquet
+      spontaneous-00000-of-00001.parquet
+```
+
+Run using only manually downloaded data:
+
+```bash
+python main_server/tests/evaluation/transcription_accuracy/evaluate_public_asr.py \
+  --limit 200 \
+  --local-only
+```
+
+Use a different extracted dataset root:
+
+```bash
+python main_server/tests/evaluation/transcription_accuracy/evaluate_public_asr.py \
+  --limit 200 \
+  --local-data-root /path/to/extracted/asr_eval_datasets \
+  --local-only
+```
+
+If you upload a `.tar.gz` or `.zip` dataset archive to OneDrive, provide the share link at runtime:
+
+```bash
+python main_server/tests/evaluation/transcription_accuracy/evaluate_public_asr.py \
+  --limit 200 \
+  --sources common_voice \
+  --local-only \
+  --onedrive-url "https://your-onedrive-share-link"
+```
+
+Or set an environment variable:
+
+```bash
+export ASR_EVAL_ONEDRIVE_URL="https://your-onedrive-share-link"
+
+python main_server/tests/evaluation/transcription_accuracy/evaluate_public_asr.py \
+  --limit 200 \
+  --sources common_voice \
+  --local-only
+```
+
+The archive is downloaded and extracted into:
+
+```text
+main_server/tests/evaluation/transcription_accuracy/datasets/
+```
+
+The actual OneDrive URL is not written to result files. Reports only record whether a OneDrive URL was provided.
+
+You can also pass several OneDrive archive links in one run as a comma-separated list:
+
+```bash
+python main_server/tests/evaluation/transcription_accuracy/evaluate_public_asr.py \
+  --limit 200 \
+  --sources common_voice,medical,l2_arctic \
+  --local-only \
+  --onedrive-url "https://commonvoice-link,https://medical-link,https://l2arctic-link"
+```
+
+For the current public HeartBug SharePoint archives, the links are built into the script:
+
+```bash
+python main_server/tests/evaluation/transcription_accuracy/evaluate_public_asr.py \
+  --limit 200 \
+  --sources common_voice,medical,l2_arctic \
+  --local-only \
+  --use-heartbug-onedrive-links
+```
+
+With `--sources default`, the same three archives are used by default: Common Voice, medical speech, and L2Arctic.
+
+For the Kaggle medical archive shown by macOS as `archive.zip`, keep the extracted structure as-is or provide the OneDrive link directly:
+
+```bash
+python main_server/tests/evaluation/transcription_accuracy/evaluate_public_asr.py \
+  --limit 200 \
+  --sources medical \
+  --local-only \
+  --onedrive-url "https://your-medical-archive-onedrive-link"
+```
+
+If you want all three datasets in one OneDrive archive, combine them into one `.zip`/`.tar.gz` with this shape:
+
+```text
+datasets_bundle/
+  commonvoice-v24_en-AU/
+    commonvoice-v24_en-AU.csv
+    audio_files/
+  archive/
+    medical speech transcription and intent/
+      Medical Speech, Transcription, and Intent/
+        overview-of-recordings.csv
+        recordings/
+  L2Arctic/
+    data/
+      scripted-00000-of-00001.parquet
+      spontaneous-00000-of-00001.parquet
 ```
 
 ## Common Voice

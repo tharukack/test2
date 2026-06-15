@@ -16,5 +16,6 @@ app/services/__pycache__/classifier_service.cpython-311.pyc
 main_server/tests/stress/results
 main_server/tests/evaluation/**/results/
 main_server/tests/evaluation/**/cache/
+main_server/tests/evaluation/**/datasets/
 main_server/performance_logs/
 performance_logs/

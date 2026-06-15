@@ -5,6 +5,8 @@ import argparse
 import base64
 import csv
 import getpass
+import hashlib
+import http.cookiejar
 import io
 import json
 import os
@@ -12,7 +14,10 @@ import random
 import re
 import statistics
 import sys
+import tarfile
 import time
+import urllib.parse
+import urllib.request
 import uuid
 import zipfile
 from collections import defaultdict
@@ -24,12 +29,39 @@ from typing import Any, Callable
 SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_RESULTS_DIR = SCRIPT_DIR / "results"
 DEFAULT_CACHE_DIR = SCRIPT_DIR / "cache"
+DEFAULT_LOCAL_DATA_ROOT = SCRIPT_DIR / "datasets"
+
+HEARTBUG_ONEDRIVE_DATASET_URLS = {
+    "l2_arctic": (
+        "https://heartbug5-my.sharepoint.com/:u:/g/personal/tharuka_heartbug_com_au/"
+        "IQDyNg4GG73ERIm6oMY2HzDSAbgYSoLb7W7J1I2eZon792Q?e=amwysm"
+    ),
+    "common_voice": (
+        "https://heartbug5-my.sharepoint.com/:u:/g/personal/tharuka_heartbug_com_au/"
+        "IQDwYHK0FqmZTri9a-7PqbWvATRvYOhTTlWYdiyiV20vJUg?e=dJEaWd"
+    ),
+    "medical": (
+        "https://heartbug5-my.sharepoint.com/:u:/g/personal/tharuka_heartbug_com_au/"
+        "IQAmBPM7x1YFR6HMLCM5AucQAQV5z8G2eKM8_mmv10Bcrd0?e=97BBaM"
+    ),
+}
+
+HEARTBUG_ONEDRIVE_SOURCE_ALIASES = {
+    "common_voice": "common_voice",
+    "mozilla_common_voice": "common_voice",
+    "kaggle_common_voice": "common_voice",
+    "medical": "medical",
+    "hf_medical": "medical",
+    "kaggle_medical": "medical",
+    "l2_arctic": "l2_arctic",
+    "l2arctic": "l2_arctic",
+    "l2": "l2_arctic",
+}
 
 DEFAULT_SOURCE_MIX = [
     ("common_voice", 0.40),
     ("medical", 0.30),
-    ("hf_fleurs", 0.20),
-    ("hf_english_dialects", 0.10),
+    ("l2_arctic", 0.30),
 ]
 
 CRITICAL_TERMS = [
@@ -311,6 +343,10 @@ def module_available(name: str) -> bool:
         return False
 
 
+def parquet_engine_available() -> bool:
+    return module_available("pyarrow") or module_available("fastparquet")
+
+
 def make_tqdm(iterable: Any, **kwargs: Any) -> Any:
     try:
         from tqdm import tqdm
@@ -327,6 +363,10 @@ def load_dataset_module() -> tuple[Any, Any] | tuple[None, None]:
         return Audio, load_dataset
     except Exception:
         return None, None
+
+
+def env_truthy(name: str) -> bool:
+    return os.getenv(name, "").strip().lower() in {"1", "true", "yes", "y", "on"}
 
 
 def env_hf_token() -> str:
@@ -377,6 +417,11 @@ def extract_first_text(row: dict[str, Any], fields: list[str]) -> str:
         value = row.get(field)
         if value is None:
             continue
+        try:
+            if value != value:
+                continue
+        except Exception:
+            pass
         if isinstance(value, str) and value.strip():
             return value.strip()
         if isinstance(value, (int, float)):
@@ -387,6 +432,18 @@ def extract_first_text(row: dict[str, Any], fields: list[str]) -> str:
 def extract_first_metadata(row: dict[str, Any], fields: list[str]) -> str:
     value = extract_first_text(row, fields)
     return value if value else ""
+
+
+def coerce_audio_bytes(value: Any) -> bytes | None:
+    if value is None:
+        return None
+    if isinstance(value, bytes):
+        return value
+    if isinstance(value, bytearray):
+        return bytes(value)
+    if isinstance(value, memoryview):
+        return value.tobytes()
+    return None
 
 
 def extract_hf_audio(row: dict[str, Any]) -> dict[str, Any] | None:
@@ -408,15 +465,42 @@ def extract_hf_audio(row: dict[str, Any]) -> dict[str, Any] | None:
             array = value.get("array")
             sampling_rate = value.get("sampling_rate")
             path = value.get("path")
-            raw_bytes = value.get("bytes")
+            raw_bytes = coerce_audio_bytes(value.get("bytes"))
             if array is not None:
                 return {"audio_array": array, "sample_rate": sampling_rate, "audio_path": path or ""}
             if raw_bytes:
                 return {"audio_bytes": raw_bytes, "sample_rate": sampling_rate, "audio_path": path or ""}
             if path:
                 return {"audio_path": path, "sample_rate": sampling_rate}
-        elif isinstance(value, str) and value.strip():
+        else:
+            raw_bytes = coerce_audio_bytes(value)
+            if raw_bytes:
+                return {"audio_bytes": raw_bytes, "sample_rate": row_sample_rate(row), "audio_path": ""}
+            if field in {"audio", "speech"} and value is not None and not isinstance(value, str):
+                return {"audio_array": value, "sample_rate": row_sample_rate(row), "audio_path": ""}
+        if isinstance(value, str) and value.strip():
             return {"audio_path": value.strip(), "sample_rate": None}
+    return None
+
+
+def row_sample_rate(row: dict[str, Any]) -> int | None:
+    for field in ["sampling_rate", "sample_rate", "sr", "audio_sampling_rate"]:
+        value = row.get(field)
+        try:
+            if value is not None and str(value).strip():
+                return int(float(value))
+        except Exception:
+            pass
+
+    for field in ["audio", "speech"]:
+        value = row.get(field)
+        if isinstance(value, dict):
+            try:
+                sampling_rate = value.get("sampling_rate")
+                if sampling_rate is not None:
+                    return int(float(sampling_rate))
+            except Exception:
+                pass
     return None
 
 
@@ -603,6 +687,34 @@ def load_common_voice_compatible(count: int, args: argparse.Namespace, notes: li
         if samples:
             return samples
 
+    for folder in local_source_dirs(
+        args,
+        "common_voice",
+        "mozilla_common_voice",
+        "common_voice_au",
+        "common_voice_en_au",
+        "commonvoice-v24_en-AU",
+        "commonvoice-v24_en_au",
+    ):
+        samples = load_local_common_voice(folder, count, notes, args.seed)
+        if samples:
+            return samples
+        samples = scan_csv_audio_dataset(
+            root=folder,
+            count=count,
+            source_label="local_common_voice",
+            category="general_common_voice",
+            notes=notes,
+            seed=args.seed,
+            text_fields=["sentence", "text", "transcription", "transcript", "phrase", "prompt"],
+        )
+        if samples:
+            return samples
+
+    if args.local_only:
+        notes.append("common_voice: --local-only enabled; skipping online Common Voice fallbacks.")
+        return []
+
     samples = load_hf_samples(
         dataset_name="DTU54DL/common-accent",
         config=None,
@@ -687,16 +799,219 @@ def download_kaggle_dataset(slug: str, target_dir: Path, notes: list[str]) -> bo
         return False
 
 
-def find_audio_for_row(root: Path, row: dict[str, str], audio_index: dict[str, Path]) -> Path | None:
-    for field in ["path", "file", "filename", "file_name", "audio", "audio_path", "recording", "wav"]:
-        value = (row.get(field) or "").strip()
+def onedrive_api_download_url(url: str) -> str:
+    encoded = base64.urlsafe_b64encode(url.encode("utf-8")).decode("ascii").rstrip("=")
+    return f"https://api.onedrive.com/v1.0/shares/u!{encoded}/root/content"
+
+
+def url_with_download_param(url: str) -> str:
+    parsed = urllib.parse.urlparse(url)
+    query = [
+        ("download", "1"),
+        *[
+            (key, value)
+            for key, value in urllib.parse.parse_qsl(parsed.query, keep_blank_values=True)
+            if key.lower() != "download"
+        ],
+    ]
+    return urllib.parse.urlunparse(parsed._replace(query=urllib.parse.urlencode(query)))
+
+
+def onedrive_candidate_urls(url: str) -> list[str]:
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme == "file":
+        return [url]
+
+    candidates = [url_with_download_param(url), onedrive_api_download_url(url), url]
+    deduped = []
+    seen = set()
+    for candidate in candidates:
+        if candidate in seen:
+            continue
+        seen.add(candidate)
+        deduped.append(candidate)
+    return deduped
+
+
+def download_file(url: str, target_path: Path) -> None:
+    cookie_jar = http.cookiejar.CookieJar()
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cookie_jar))
+    request = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "Mozilla/5.0 (compatible; bugsy-asr-eval/1.0)",
+        },
+    )
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    with opener.open(request, timeout=120) as response:
+        total = int(response.headers.get("Content-Length") or 0)
+        downloaded = 0
+        next_log = 50 * 1024 * 1024
+        with target_path.open("wb") as fh:
+            while True:
+                chunk = response.read(1024 * 1024)
+                if not chunk:
+                    break
+                fh.write(chunk)
+                downloaded += len(chunk)
+                if downloaded >= next_log:
+                    total_text = f" / {total / (1024 * 1024):.1f} MB" if total else ""
+                    print(f"Downloaded {downloaded / (1024 * 1024):.1f} MB{total_text}")
+                    next_log += 50 * 1024 * 1024
+
+
+def archive_is_supported(path: Path) -> bool:
+    return tarfile.is_tarfile(path) or zipfile.is_zipfile(path)
+
+
+def safe_extract_tar(archive_path: Path, target_dir: Path) -> None:
+    target_dir = target_dir.resolve()
+    with tarfile.open(archive_path, "r:*") as tf:
+        for member in tf.getmembers():
+            member_path = (target_dir / member.name).resolve()
+            if target_dir != member_path and target_dir not in member_path.parents:
+                raise RuntimeError(f"Unsafe archive path: {member.name}")
+        try:
+            tf.extractall(target_dir, filter="data")
+        except TypeError:
+            tf.extractall(target_dir)
+
+
+def safe_extract_zip(archive_path: Path, target_dir: Path) -> None:
+    target_dir = target_dir.resolve()
+    with zipfile.ZipFile(archive_path) as zf:
+        for member in zf.namelist():
+            member_path = (target_dir / member).resolve()
+            if target_dir != member_path and target_dir not in member_path.parents:
+                raise RuntimeError(f"Unsafe archive path: {member}")
+        zf.extractall(target_dir)
+
+
+def extract_archive(archive_path: Path, target_dir: Path) -> None:
+    target_dir.mkdir(parents=True, exist_ok=True)
+    if tarfile.is_tarfile(archive_path):
+        safe_extract_tar(archive_path, target_dir)
+        return
+    if zipfile.is_zipfile(archive_path):
+        safe_extract_zip(archive_path, target_dir)
+        return
+    raise RuntimeError(f"Unsupported or invalid archive: {archive_path}")
+
+
+def parse_onedrive_urls(value: str) -> list[str]:
+    return [part.strip() for part in re.split(r"[\n,]+", value or "") if part.strip()]
+
+
+def heartbug_onedrive_urls_for_sources(sources_value: str) -> list[str]:
+    urls: list[str] = []
+    seen_keys: set[str] = set()
+    for source in parse_sources(sources_value):
+        key = HEARTBUG_ONEDRIVE_SOURCE_ALIASES.get(source)
+        if not key or key in seen_keys:
+            continue
+        seen_keys.add(key)
+        urls.append(HEARTBUG_ONEDRIVE_DATASET_URLS[key])
+    return urls
+
+
+def configured_onedrive_urls(args: argparse.Namespace) -> list[str]:
+    urls = parse_onedrive_urls(args.onedrive_url)
+    if getattr(args, "use_heartbug_onedrive_links", False):
+        urls.extend(heartbug_onedrive_urls_for_sources(args.sources))
+
+    deduped: list[str] = []
+    seen: set[str] = set()
+    for url in urls:
+        if url in seen:
+            continue
+        seen.add(url)
+        deduped.append(url)
+    return deduped
+
+
+def prepare_one_onedrive_archive(url: str, args: argparse.Namespace, notes: list[str]) -> None:
+    target_dir = Path(args.local_data_root)
+    target_dir.mkdir(parents=True, exist_ok=True)
+    url_hash = hashlib.sha1(url.encode("utf-8")).hexdigest()[:12]
+    marker = target_dir / f".onedrive_{url_hash}.extracted"
+    archive_path = target_dir / f"onedrive_dataset_{url_hash}.tar.gz"
+
+    if marker.exists() and not args.force_onedrive_download:
+        notes.append(f"onedrive: using existing extracted dataset for link {url_hash} at {target_dir}.")
+        return
+
+    last_error = ""
+    for candidate_url in onedrive_candidate_urls(url):
+        temp_path = archive_path.with_suffix(archive_path.suffix + ".part")
+        try:
+            if temp_path.exists():
+                temp_path.unlink()
+            print(f"Downloading OneDrive dataset archive {url_hash} to {archive_path}...")
+            download_file(candidate_url, temp_path)
+            if not archive_is_supported(temp_path):
+                raise RuntimeError("downloaded file is not a valid tar/zip archive")
+            temp_path.replace(archive_path)
+            print(f"Extracting {archive_path} to {target_dir}...")
+            extract_archive(archive_path, target_dir)
+            marker.write_text(
+                json.dumps({"url_sha1": url_hash, "archive": str(archive_path), "ts": time.time()}, indent=2),
+                encoding="utf-8",
+            )
+            notes.append(f"onedrive: downloaded and extracted dataset archive {url_hash} into {target_dir}.")
+            return
+        except Exception as exc:
+            last_error = f"{type(exc).__name__}: {exc}"
+            if temp_path.exists():
+                temp_path.unlink()
+            continue
+
+    raise RuntimeError(
+        "Failed to download/extract OneDrive dataset archive. "
+        "Make sure the link allows anonymous download of the tar/zip file. "
+        f"Last error: {last_error}"
+    )
+
+
+def prepare_onedrive_dataset(args: argparse.Namespace, notes: list[str]) -> None:
+    urls = configured_onedrive_urls(args)
+    if not urls:
+        return
+
+    for url in urls:
+        prepare_one_onedrive_archive(url, args, notes)
+
+
+def find_audio_for_row(root: Path, row: dict[str, Any], audio_index: dict[str, Path]) -> Path | None:
+    for field in [
+        "path",
+        "file",
+        "filename",
+        "file_name",
+        "audio",
+        "audio_path",
+        "audio_filepath",
+        "audio_file",
+        "file_path",
+        "clip",
+        "clip_path",
+        "recording",
+        "recording_path",
+        "wav",
+    ]:
+        value = str(row.get(field) or "").strip()
         if not value:
             continue
         candidates = [
             root / value,
             root / "clips" / value,
             root / "recordings" / value,
+            root / "recordings" / "train" / value,
+            root / "recordings" / "test" / value,
+            root / "recordings" / "validate" / value,
+            root / "recordings" / "validation" / value,
             root / "audio" / value,
+            root / "audios" / value,
+            root / "audio_files" / value,
             root / Path(value).name,
         ]
         for candidate in candidates:
@@ -711,6 +1026,23 @@ def find_audio_for_row(root: Path, row: dict[str, str], audio_index: dict[str, P
     return None
 
 
+def local_source_dirs(args: argparse.Namespace, *names: str) -> list[Path]:
+    root = Path(args.local_data_root)
+    found: list[Path] = []
+    seen: set[Path] = set()
+    for name in names:
+        direct = root / name
+        candidates = [direct] if direct.exists() else []
+        candidates.extend(path for path in root.rglob(name) if path.is_dir())
+        for candidate in candidates:
+            resolved = candidate.resolve()
+            if resolved in seen:
+                continue
+            seen.add(resolved)
+            found.append(candidate)
+    return found
+
+
 def scan_csv_audio_dataset(
     *,
     root: Path,
@@ -723,12 +1055,23 @@ def scan_csv_audio_dataset(
 ) -> list[EvalSample]:
     text_fields = text_fields or [
         "transcription",
+        "transcription_text",
         "phrase",
         "sentence",
+        "sentence_text",
         "text",
-        "prompt",
+        "raw_text",
+        "normalized_text",
         "transcript",
+        "transcript_text",
+        "raw_transcription",
+        "normalized_transcription",
+        "prompt",
         "medical_text",
+        "phrase_text",
+        "prompt_text",
+        "utterance",
+        "utterance_text",
     ]
     audio_files = [
         path
@@ -742,14 +1085,29 @@ def scan_csv_audio_dataset(
 
     csv_paths = sorted(root.rglob("*.csv"))
     tsv_paths = sorted(root.rglob("*.tsv"))
-    metadata_paths = csv_paths + tsv_paths
+    jsonl_paths = sorted(root.rglob("*.jsonl"))
+    metadata_paths = csv_paths + tsv_paths + jsonl_paths
     rows: list[EvalSample] = []
 
     for metadata_path in metadata_paths:
-        delimiter = "\t" if metadata_path.suffix.lower() == ".tsv" else ","
         with metadata_path.open("r", encoding="utf-8", errors="replace", newline="") as fh:
-            reader = csv.DictReader(fh, delimiter=delimiter)
-            for index, row in enumerate(reader, start=1):
+            if metadata_path.suffix.lower() == ".jsonl":
+                parsed_rows = []
+                for line_number, line in enumerate(fh, start=1):
+                    if not line.strip():
+                        continue
+                    try:
+                        parsed_rows.append(json.loads(line))
+                    except json.JSONDecodeError as exc:
+                        notes.append(f"{source_label}: skipped malformed JSONL row {metadata_path}:{line_number}: {exc}")
+                row_iter = parsed_rows
+            else:
+                delimiter = "\t" if metadata_path.suffix.lower() == ".tsv" else ","
+                row_iter = csv.DictReader(fh, delimiter=delimiter)
+
+            for index, row in enumerate(row_iter, start=1):
+                if not isinstance(row, dict):
+                    continue
                 reference_text = extract_first_text(row, text_fields)
                 if not reference_text:
                     continue
@@ -761,9 +1119,16 @@ def scan_csv_audio_dataset(
                         sample_id=f"{source_label}_{metadata_path.stem}_{index}",
                         source=source_label,
                         split=metadata_path.stem,
-                        source_row_id=str(row.get("id") or row.get("file") or row.get("path") or index),
+                        source_row_id=str(
+                            row.get("id")
+                            or row.get("file_name")
+                            or row.get("filename")
+                            or row.get("file")
+                            or row.get("path")
+                            or index
+                        ),
                         category=category,
-                        accent=extract_first_metadata(row, ["accent", "dialect", "locale", "language"]),
+                        accent=extract_first_metadata(row, ["accent", "accents", "dialect", "locale", "language"]),
                         speaker_id=extract_first_metadata(row, ["speaker_id", "speaker", "client_id", "user_id"]),
                         reference_text=reference_text,
                         audio_path=str(audio_path),
@@ -773,8 +1138,241 @@ def scan_csv_audio_dataset(
     rng = random.Random(seed)
     rng.shuffle(rows)
     selected = rows[:count]
-    notes.append(f"{source_label}: scanned {root} and selected {len(selected)} sample(s).")
+    notes.append(f"{source_label}: scanned local folder {root} and selected {len(selected)} sample(s).")
     return selected
+
+
+def extract_parquet_audio(
+    root: Path,
+    parquet_dir: Path,
+    row: dict[str, Any],
+    audio_index: dict[str, Path],
+) -> dict[str, Any] | None:
+    payload = extract_hf_audio(row)
+    if not payload:
+        for field in ["audio_bytes", "bytes", "wav_bytes"]:
+            raw_bytes = coerce_audio_bytes(row.get(field))
+            if raw_bytes:
+                payload = {"audio_bytes": raw_bytes, "sample_rate": row_sample_rate(row), "audio_path": ""}
+                break
+
+    if not payload:
+        for field in ["audio_array", "array", "samples"]:
+            value = row.get(field)
+            if value is not None:
+                payload = {"audio_array": value, "sample_rate": row_sample_rate(row), "audio_path": ""}
+                break
+
+    if not payload:
+        return None
+
+    audio_path = str(payload.get("audio_path") or "").strip()
+    if audio_path and not payload.get("audio_bytes") and payload.get("audio_array") is None:
+        path = Path(audio_path)
+        if path.is_absolute() and path.exists():
+            payload["audio_path"] = str(path)
+            return payload
+
+        resolved = (
+            find_audio_for_row(root, {"path": audio_path}, audio_index)
+            or find_audio_for_row(parquet_dir, {"path": audio_path}, audio_index)
+        )
+        if resolved:
+            payload["audio_path"] = str(resolved)
+
+    return payload
+
+
+def split_from_parquet_path(path: Path) -> str:
+    name = path.stem
+    if "-" in name:
+        return name.split("-", 1)[0]
+    return name
+
+
+def scan_parquet_audio_dataset(
+    *,
+    root: Path,
+    count: int,
+    source_label: str,
+    category: str,
+    notes: list[str],
+    seed: int,
+    text_fields: list[str] | None = None,
+    accent_fields: list[str] | None = None,
+    speaker_fields: list[str] | None = None,
+) -> list[EvalSample]:
+    if count <= 0:
+        return []
+
+    text_fields = text_fields or [
+        "text",
+        "sentence",
+        "transcription",
+        "transcript",
+        "normalized_text",
+        "raw_text",
+        "phrase",
+        "utterance",
+        "utterance_text",
+    ]
+    accent_fields = accent_fields or [
+        "speaker_native_language",
+        "native_language",
+        "l1",
+        "accent",
+        "dialect",
+        "locale",
+        "language",
+    ]
+    speaker_fields = speaker_fields or [
+        "speaker_code",
+        "speaker_id",
+        "speaker",
+        "client_id",
+        "user_id",
+    ]
+
+    parquet_paths = sorted(path for path in root.rglob("*.parquet") if path.is_file())
+    if not parquet_paths:
+        notes.append(f"{source_label}: no Parquet files found under {root}.")
+        return []
+
+    try:
+        import pandas as pd
+    except Exception as exc:
+        notes.append(f"{source_label}: skipped Parquet files because pandas is unavailable: {exc}")
+        return []
+
+    if not parquet_engine_available():
+        notes.append(
+            f"{source_label}: skipped Parquet files because no Parquet engine is installed. "
+            "Install requirements-eval.txt, which includes pyarrow."
+        )
+        return []
+
+    audio_files = [
+        path
+        for path in root.rglob("*")
+        if path.is_file() and path.suffix.lower() in {".wav", ".mp3", ".flac", ".m4a", ".ogg", ".aac"}
+    ]
+    audio_index: dict[str, Path] = {}
+    for path in audio_files:
+        audio_index[path.name.lower()] = path
+        audio_index[path.stem.lower()] = path
+
+    rows: list[EvalSample] = []
+    for parquet_path in parquet_paths:
+        split = split_from_parquet_path(parquet_path)
+        try:
+            data_frame = pd.read_parquet(parquet_path)
+        except Exception as exc:
+            notes.append(f"{source_label}: failed to read {parquet_path}: {type(exc).__name__}: {exc}")
+            continue
+
+        for index, row in enumerate(data_frame.to_dict("records"), start=1):
+            if not isinstance(row, dict):
+                continue
+
+            reference_text = extract_first_text(row, text_fields)
+            if not reference_text:
+                continue
+
+            audio_payload = extract_parquet_audio(root, parquet_path.parent, row, audio_index)
+            if not audio_payload:
+                continue
+
+            rows.append(
+                EvalSample(
+                    sample_id=f"{source_label}_{split}_{index}",
+                    source=source_label,
+                    split=split,
+                    source_row_id=str(
+                        row.get("id")
+                        or row.get("utterance_id")
+                        or row.get("audio_id")
+                        or row.get("path")
+                        or f"{parquet_path.name}:{index}"
+                    ),
+                    category=category,
+                    accent=extract_first_metadata(row, accent_fields),
+                    speaker_id=extract_first_metadata(row, speaker_fields),
+                    reference_text=reference_text,
+                    audio_path=audio_payload.get("audio_path") or "",
+                    audio_array=audio_payload.get("audio_array"),
+                    sample_rate=audio_payload.get("sample_rate") or row_sample_rate(row),
+                    audio_bytes=audio_payload.get("audio_bytes"),
+                    audio_duration_s=row_duration_s(row, audio_payload),
+                )
+            )
+
+    rng = random.Random(seed)
+    rng.shuffle(rows)
+    selected = rows[:count]
+    notes.append(f"{source_label}: scanned local Parquet folder {root} and selected {len(selected)} sample(s).")
+    return selected
+
+
+def load_local_scanned_source(
+    *,
+    args: argparse.Namespace,
+    names: tuple[str, ...],
+    count: int,
+    source_label: str,
+    category: str,
+    notes: list[str],
+    text_fields: list[str] | None = None,
+) -> list[EvalSample]:
+    for folder in local_source_dirs(args, *names):
+        samples = scan_csv_audio_dataset(
+            root=folder,
+            count=count,
+            source_label=source_label,
+            category=category,
+            notes=notes,
+            seed=args.seed,
+            text_fields=text_fields,
+        )
+        if samples:
+            return samples
+    notes.append(
+        f"{source_label}: no local samples found under "
+        f"{', '.join(str(Path(args.local_data_root) / name) for name in names)}."
+    )
+    return []
+
+
+def load_local_parquet_source(
+    *,
+    args: argparse.Namespace,
+    names: tuple[str, ...],
+    count: int,
+    source_label: str,
+    category: str,
+    notes: list[str],
+    text_fields: list[str] | None = None,
+    accent_fields: list[str] | None = None,
+    speaker_fields: list[str] | None = None,
+) -> list[EvalSample]:
+    for folder in local_source_dirs(args, *names):
+        samples = scan_parquet_audio_dataset(
+            root=folder,
+            count=count,
+            source_label=source_label,
+            category=category,
+            notes=notes,
+            seed=args.seed,
+            text_fields=text_fields,
+            accent_fields=accent_fields,
+            speaker_fields=speaker_fields,
+        )
+        if samples:
+            return samples
+    notes.append(
+        f"{source_label}: no local Parquet samples found under "
+        f"{', '.join(str(Path(args.local_data_root) / name) for name in names)}."
+    )
+    return []
 
 
 def load_kaggle_medical(count: int, args: argparse.Namespace, notes: list[str]) -> list[EvalSample]:
@@ -788,6 +1386,18 @@ def load_kaggle_medical(count: int, args: argparse.Namespace, notes: list[str]) 
         category="medical",
         notes=notes,
         seed=args.seed,
+        text_fields=[
+            "phrase",
+            "transcription",
+            "transcription_text",
+            "sentence",
+            "text",
+            "transcript",
+            "medical_text",
+            "phrase_text",
+            "utterance",
+            "utterance_text",
+        ],
     )
 
 
@@ -807,7 +1417,40 @@ def load_kaggle_common_voice(count: int, args: argparse.Namespace, notes: list[s
 
 
 def load_medical_samples(count: int, args: argparse.Namespace, notes: list[str]) -> list[EvalSample]:
-    samples: list[EvalSample] = []
+    samples = load_local_scanned_source(
+        args=args,
+        names=(
+            "medical_speech",
+            "medical",
+            "kaggle_medical_speech",
+            "Medical Speech, Transcription, and Intent",
+            "medical speech transcription and intent",
+            "archive",
+        ),
+        count=count,
+        source_label="local_medical_speech",
+        category="medical",
+        notes=notes,
+        text_fields=[
+            "phrase",
+            "transcription",
+            "transcription_text",
+            "sentence",
+            "text",
+            "transcript",
+            "medical_text",
+            "phrase_text",
+            "utterance",
+            "utterance_text",
+        ],
+    )
+    if samples:
+        return samples
+
+    if args.local_only:
+        notes.append("medical: --local-only enabled; skipping Kaggle and Hugging Face medical sources.")
+        return []
+
     if kaggle_credentials_available():
         samples = load_kaggle_medical(count, args, notes)
     else:
@@ -845,7 +1488,56 @@ def load_medical_samples(count: int, args: argparse.Namespace, notes: list[str])
     )
 
 
+def load_l2_arctic(count: int, args: argparse.Namespace, notes: list[str]) -> list[EvalSample]:
+    samples = load_local_parquet_source(
+        args=args,
+        names=("L2Arctic", "l2arctic", "l2_arctic", "l2-arctic"),
+        count=count,
+        source_label="local_l2_arctic",
+        category="general_l2_accent",
+        notes=notes,
+        text_fields=["text", "sentence", "transcription", "transcript"],
+        accent_fields=["speaker_native_language", "native_language", "l1", "accent", "language"],
+        speaker_fields=["speaker_code", "speaker_id", "speaker"],
+    )
+    if samples:
+        return samples
+
+    if args.local_only:
+        notes.append("l2_arctic: --local-only enabled; skipping Hugging Face L2Arctic fallback.")
+        return []
+
+    return load_hf_samples(
+        dataset_name="KoelLabs/L2Arctic",
+        config=None,
+        splits=["scripted", "spontaneous", "train", "test", "validation"],
+        count=count,
+        source_label="hf_l2_arctic",
+        category="general_l2_accent",
+        notes=notes,
+        text_fields=["text", "sentence", "transcription", "transcript"],
+        accent_fields=["speaker_native_language", "native_language", "l1", "accent", "language"],
+        speaker_fields=["speaker_code", "speaker_id", "speaker"],
+        seed=args.seed,
+    )
+
+
 def load_hf_fleurs(count: int, args: argparse.Namespace, notes: list[str]) -> list[EvalSample]:
+    samples = load_local_scanned_source(
+        args=args,
+        names=("fleurs", "hf_fleurs"),
+        count=count,
+        source_label="local_fleurs",
+        category="general_fleurs",
+        notes=notes,
+        text_fields=["transcription", "sentence", "text", "transcript", "raw_text", "normalized_text"],
+    )
+    if samples:
+        return samples
+    if args.local_only:
+        notes.append("hf_fleurs: --local-only enabled; skipping Hugging Face FLEURS.")
+        return []
+
     return load_hf_samples(
         dataset_name="google/fleurs",
         config="en_us",
@@ -867,6 +1559,21 @@ def load_hf_english_dialects(
     notes: list[str],
     source_label: str = "hf_english_dialects",
 ) -> list[EvalSample]:
+    samples = load_local_scanned_source(
+        args=args,
+        names=("english_dialects", "accented_english", "general_accent"),
+        count=count,
+        source_label=f"local_{source_label}",
+        category="general_accent",
+        notes=notes,
+        text_fields=["sentence", "text", "transcription", "transcript"],
+    )
+    if samples:
+        return samples
+    if args.local_only:
+        notes.append(f"{source_label}: --local-only enabled; skipping Hugging Face English dialects.")
+        return []
+
     return load_hf_samples(
         dataset_name="ylacombe/english_dialects",
         config=None,
@@ -890,6 +1597,9 @@ def source_loader(name: str) -> Callable[[int, argparse.Namespace, list[str]], l
         "hf_medical": load_medical_samples,
         "kaggle_medical": load_kaggle_medical,
         "kaggle_common_voice": load_kaggle_common_voice,
+        "l2_arctic": load_l2_arctic,
+        "l2arctic": load_l2_arctic,
+        "l2": load_l2_arctic,
         "hf_fleurs": load_hf_fleurs,
         "hf_english_dialects": load_hf_english_dialects,
     }
@@ -942,6 +1652,7 @@ def dedupe_samples(samples: list[EvalSample]) -> list[EvalSample]:
 
 def load_eval_samples(args: argparse.Namespace) -> tuple[list[EvalSample], list[str]]:
     notes: list[str] = []
+    prepare_onedrive_dataset(args, notes)
     sources = parse_sources(args.sources)
     use_default_mix = args.sources.strip().lower() in {"", "default"}
     allocations = allocate_counts(args.limit, sources, use_default_mix)
@@ -949,8 +1660,13 @@ def load_eval_samples(args: argparse.Namespace) -> tuple[list[EvalSample], list[
 
     print("[phase 1/3] Checking source availability")
     print(f"Python datasets package: {'available' if module_available('datasets') else 'missing'}")
+    print(f"Parquet engine: {'available' if parquet_engine_available() else 'missing'}")
     print(f"Hugging Face token: {'provided' if env_hf_token() else 'not provided'}")
     print(f"Kaggle credentials: {'available' if kaggle_credentials_available() else 'missing'}")
+    print(f"Local data root: {args.local_data_root}")
+    print(f"Local only: {args.local_only}")
+    print(f"HeartBug OneDrive links: {'enabled' if args.use_heartbug_onedrive_links else 'disabled'}")
+    print(f"OneDrive dataset link(s): {len(configured_onedrive_urls(args)) or 'not provided'}")
     print(f"Common Voice local root: {args.common_voice_root or 'not provided'}")
 
     print("\n[phase 2/3] Loading public datasets")
@@ -970,7 +1686,7 @@ def load_eval_samples(args: argparse.Namespace) -> tuple[list[EvalSample], list[
     deficit = args.limit - len(selected)
     if deficit > 0:
         notes.append(f"selection: initial source mix was short by {deficit} sample(s); attempting fallback fill.")
-        for fallback in ["hf_fleurs", "hf_english_dialects", "medical"]:
+        for fallback in ["l2_arctic", "medical", "hf_english_dialects", "hf_fleurs"]:
             if len(selected) >= args.limit:
                 break
             needed = args.limit - len(selected)
@@ -1481,6 +2197,11 @@ def write_markdown_report(
         f"- Requested sample limit: `{args.limit}`",
         f"- Runtime limit minutes: `{args.runtime_minutes or 'none'}`",
         f"- Redis: `{args.redis_host}:{args.redis_port}`",
+        f"- Local data root: `{args.local_data_root}`",
+        f"- Local only: `{args.local_only}`",
+        f"- OneDrive dataset link provided: `{bool(configured_onedrive_urls(args))}`",
+        f"- OneDrive dataset link count: `{len(configured_onedrive_urls(args))}`",
+        f"- HeartBug OneDrive links enabled: `{args.use_heartbug_onedrive_links}`",
         f"- Chunk seconds: `{args.chunk_seconds}`",
         f"- Real-time chunk send: `{args.real_time_chunks}`",
         f"- Latency metric: `final chunk sent -> final ASR transcript received`",
@@ -1617,6 +2338,11 @@ def write_outputs(
         "limit": args.limit,
         "runtime_minutes": args.runtime_minutes,
         "sources": args.sources,
+        "local_data_root": args.local_data_root,
+        "local_only": args.local_only,
+        "onedrive_url_provided": bool(configured_onedrive_urls(args)),
+        "onedrive_url_count": len(configured_onedrive_urls(args)),
+        "heartbug_onedrive_links_enabled": args.use_heartbug_onedrive_links,
         "redis_host": args.redis_host,
         "redis_port": args.redis_port,
         "input_stream": args.input_stream,
@@ -1726,6 +2452,32 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--hf-token", default="", help="Optional Hugging Face token. Prefer HF_TOKEN env var.")
     parser.add_argument("--no-hf-token-prompt", action="store_true", help="Skip optional Hugging Face token prompt.")
     parser.add_argument("--sources", default="default", help="Comma-separated sources or 'default'.")
+    parser.add_argument(
+        "--local-data-root",
+        default=os.getenv("ASR_EVAL_LOCAL_DATA_ROOT", str(DEFAULT_LOCAL_DATA_ROOT)),
+        help="Folder containing manually downloaded datasets.",
+    )
+    parser.add_argument(
+        "--local-only",
+        action="store_true",
+        help="Use only manually downloaded datasets under --local-data-root.",
+    )
+    parser.add_argument(
+        "--onedrive-url",
+        default=os.getenv("ASR_EVAL_ONEDRIVE_URL", ""),
+        help="Optional OneDrive share/direct URL to tar/zip dataset archive(s). Use commas for multiple links.",
+    )
+    parser.add_argument(
+        "--use-heartbug-onedrive-links",
+        action="store_true",
+        default=env_truthy("ASR_EVAL_USE_HEARTBUG_ONEDRIVE_LINKS"),
+        help="Use built-in public HeartBug OneDrive archive links matching --sources.",
+    )
+    parser.add_argument(
+        "--force-onedrive-download",
+        action="store_true",
+        help="Redownload and re-extract --onedrive-url archive(s) even if extracted markers exist.",
+    )
     parser.add_argument("--common-voice-root", default="", help="Path to a local Common Voice export.")
     parser.add_argument(
         "--enable-kaggle-common-voice",

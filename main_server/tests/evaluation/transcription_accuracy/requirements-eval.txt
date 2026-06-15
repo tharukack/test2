@@ -4,6 +4,7 @@ jiwer
 librosa
 numpy
 pandas
+pyarrow
 redis
 soundfile
 tqdm
