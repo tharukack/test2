@@ -1,0 +1,9 @@
+datasets[audio]
+kaggle
+jiwer
+librosa
+numpy
+pandas
+redis
+soundfile
+tqdm
