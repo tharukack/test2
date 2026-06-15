@@ -29,6 +29,14 @@ Interactive:
 python main_server/tests/evaluation/transcription_accuracy/evaluate_public_asr.py
 ```
 
+The interactive run asks for:
+
+```text
+Number of audio samples to evaluate:
+Optional runtime limit in minutes, blank for no limit:
+Optional Hugging Face token, blank to skip:
+```
+
 Non-interactive:
 
 ```bash
@@ -38,6 +46,37 @@ python main_server/tests/evaluation/transcription_accuracy/evaluate_public_asr.p
   --redis-host localhost \
   --redis-port 6380
 ```
+
+By default, audio longer than 5 seconds is split into 5-second mono 16 kHz PCM16 chunks, matching the mobile-to-ASR chunk shape. The final chunk is sent with `is_final=1`, and `latency_ms` is measured from the moment that final chunk is sent until the final ASR transcript is received.
+
+Chunking options:
+
+```bash
+# Default: 5-second chunks
+python main_server/tests/evaluation/transcription_accuracy/evaluate_public_asr.py --limit 200
+
+# Disable chunking and send each sample as one chunk
+python main_server/tests/evaluation/transcription_accuracy/evaluate_public_asr.py --limit 200 --chunk-seconds 0
+
+# Sleep between chunks to mimic live recording timing
+python main_server/tests/evaluation/transcription_accuracy/evaluate_public_asr.py --limit 200 --real-time-chunks
+```
+
+If Hugging Face rate limits downloads, provide a token either as an environment variable:
+
+```bash
+export HF_TOKEN="your_huggingface_token"
+```
+
+or as a CLI option:
+
+```bash
+python main_server/tests/evaluation/transcription_accuracy/evaluate_public_asr.py \
+  --limit 200 \
+  --hf-token "your_huggingface_token"
+```
+
+The token value is not written to result files; reports only record whether a token was provided.
 
 Dry run without Redis:
 

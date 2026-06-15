@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import base64
 import csv
+import getpass
 import io
 import json
 import os
@@ -54,6 +55,9 @@ SAMPLE_CSV_FIELDS = [
     "category",
     "accent",
     "reference_text",
+    "audio_duration_s",
+    "chunk_count",
+    "chunk_seconds",
     "predicted_text",
     "normalized_reference",
     "normalized_prediction",
@@ -128,6 +132,9 @@ class EvalResult:
     category: str
     accent: str
     reference_text: str
+    audio_duration_s: float | None
+    chunk_count: int | None
+    chunk_seconds: float | None
     predicted_text: str
     normalized_reference: str
     normalized_prediction: str
@@ -322,6 +329,49 @@ def load_dataset_module() -> tuple[Any, Any] | tuple[None, None]:
         return None, None
 
 
+def env_hf_token() -> str:
+    return (
+        os.getenv("HF_TOKEN")
+        or os.getenv("HUGGINGFACE_HUB_TOKEN")
+        or os.getenv("HUGGING_FACE_HUB_TOKEN")
+        or ""
+    ).strip()
+
+
+def current_hf_token(args: argparse.Namespace) -> str:
+    return ((getattr(args, "hf_token", "") or "").strip() or env_hf_token()).strip()
+
+
+def load_dataset_with_optional_token(
+    load_dataset: Callable[..., Any],
+    dataset_name: str,
+    config: str | None,
+    split: str,
+    hf_token: str,
+) -> Any:
+    kwargs: dict[str, Any] = {
+        "split": split,
+        "streaming": True,
+    }
+    if hf_token:
+        kwargs["token"] = hf_token
+
+    try:
+        if config:
+            return load_dataset(dataset_name, config, **kwargs)
+        return load_dataset(dataset_name, **kwargs)
+    except TypeError as exc:
+        # Older datasets versions used use_auth_token. Keep this fallback for
+        # developer machines that have not upgraded yet.
+        if hf_token and "token" in str(exc):
+            kwargs.pop("token", None)
+            kwargs["use_auth_token"] = hf_token
+            if config:
+                return load_dataset(dataset_name, config, **kwargs)
+            return load_dataset(dataset_name, **kwargs)
+        raise
+
+
 def extract_first_text(row: dict[str, Any], fields: list[str]) -> str:
     for field in fields:
         value = row.get(field)
@@ -424,13 +474,11 @@ def load_hf_samples(
     samples: list[EvalSample] = []
     rng = random.Random(seed)
     last_error = ""
+    hf_token = env_hf_token()
 
     for split in splits:
         try:
-            if config:
-                dataset = load_dataset(dataset_name, config, split=split, streaming=True, trust_remote_code=True)
-            else:
-                dataset = load_dataset(dataset_name, split=split, streaming=True, trust_remote_code=True)
+            dataset = load_dataset_with_optional_token(load_dataset, dataset_name, config, split, hf_token)
         except Exception as exc:
             last_error = f"{type(exc).__name__}: {exc}"
             continue
@@ -901,6 +949,7 @@ def load_eval_samples(args: argparse.Namespace) -> tuple[list[EvalSample], list[
 
     print("[phase 1/3] Checking source availability")
     print(f"Python datasets package: {'available' if module_available('datasets') else 'missing'}")
+    print(f"Hugging Face token: {'provided' if env_hf_token() else 'not provided'}")
     print(f"Kaggle credentials: {'available' if kaggle_credentials_available() else 'missing'}")
     print(f"Common Voice local root: {args.common_voice_root or 'not provided'}")
 
@@ -969,7 +1018,7 @@ def resample_array(audio_array: Any, sample_rate: int | None, target_rate: int =
         raise RuntimeError(f"Audio sample rate is {sample_rate}; install librosa for resampling: {exc}") from exc
 
 
-def sample_to_wav_bytes(sample: EvalSample) -> bytes:
+def sample_to_audio_array(sample: EvalSample) -> tuple[Any, int]:
     import soundfile as sf
 
     audio_array = None
@@ -993,9 +1042,39 @@ def sample_to_wav_bytes(sample: EvalSample) -> bytes:
         raise ValueError("Sample has no audio payload.")
 
     audio_array, sample_rate = resample_array(audio_array, sample_rate, target_rate=16000)
-    buffer = io.BytesIO()
-    sf.write(buffer, audio_array, sample_rate, format="WAV", subtype="PCM_16")
-    return buffer.getvalue()
+    return audio_array, sample_rate
+
+
+def audio_array_to_pcm16(audio_array: Any) -> bytes:
+    import numpy as np
+
+    arr = np.asarray(audio_array, dtype=np.float32)
+    if arr.ndim > 1:
+        arr = arr.mean(axis=1)
+    arr = np.nan_to_num(arr, nan=0.0, posinf=1.0, neginf=-1.0)
+    arr = np.clip(arr, -1.0, 1.0)
+    return (arr * 32767.0).astype("<i2").tobytes()
+
+
+def split_pcm16_chunks(pcm: bytes, chunk_seconds: float) -> list[bytes]:
+    if chunk_seconds <= 0:
+        return [pcm] if pcm else []
+
+    sample_width_bytes = 2
+    bytes_per_second = 16000 * sample_width_bytes
+    chunk_size = max(sample_width_bytes, int(bytes_per_second * chunk_seconds))
+    chunk_size -= chunk_size % sample_width_bytes
+    return [pcm[i : i + chunk_size] for i in range(0, len(pcm), chunk_size) if pcm[i : i + chunk_size]]
+
+
+def sample_to_pcm_chunks(sample: EvalSample, chunk_seconds: float) -> tuple[list[bytes], float]:
+    audio_array, sample_rate = sample_to_audio_array(sample)
+    pcm = audio_array_to_pcm16(audio_array)
+    audio_duration_s = len(pcm) / float(sample_rate * 2)
+    chunks = split_pcm16_chunks(pcm, chunk_seconds)
+    if not chunks:
+        raise ValueError("Sample decoded to empty audio.")
+    return chunks, audio_duration_s
 
 
 def current_stream_id(redis_client: Any, stream: str) -> str:
@@ -1008,28 +1087,38 @@ def current_stream_id(redis_client: Any, stream: str) -> str:
     return latest[0][0]
 
 
-def transcribe_sample(redis_client: Any, sample: EvalSample, args: argparse.Namespace) -> tuple[str, float]:
-    wav_bytes = sample_to_wav_bytes(sample)
+def transcribe_sample(redis_client: Any, sample: EvalSample, args: argparse.Namespace) -> tuple[str, float, int, float]:
+    chunks, audio_duration_s = sample_to_pcm_chunks(sample, args.chunk_seconds)
     session_id = f"asr-eval-{uuid.uuid4()}"
     utterance_id = str(uuid.uuid4())
-    chunk_index = "0"
+    final_chunk_index = len(chunks) - 1
     last_output_id = current_stream_id(redis_client, args.output_stream)
 
-    message = {
-        "session_id": session_id,
-        "utterance_id": utterance_id,
-        "chunk_index": chunk_index,
-        "is_final": "1",
-        "audio_b64": base64.b64encode(wav_bytes).decode("utf-8"),
-        "audio_format": "wav",
-        "sample_rate": "16000",
-        "channels": "1",
-        "ts": str(int(time.time())),
-    }
+    final_chunk_sent_at: float | None = None
+    for chunk_index, chunk in enumerate(chunks):
+        is_final = chunk_index == final_chunk_index
+        message = {
+            "session_id": session_id,
+            "utterance_id": utterance_id,
+            "chunk_index": str(chunk_index),
+            "is_final": "1" if is_final else "0",
+            "audio_b64": base64.b64encode(chunk).decode("utf-8"),
+            "audio_format": "pcm16",
+            "sample_rate": "16000",
+            "channels": "1",
+            "ts": str(int(time.time())),
+        }
+        redis_client.xadd(args.input_stream, message)
+        if is_final:
+            final_chunk_sent_at = time.perf_counter()
+        elif args.real_time_chunks:
+            time.sleep(len(chunk) / float(16000 * 2))
 
-    started = time.perf_counter()
-    redis_client.xadd(args.input_stream, message)
+    if final_chunk_sent_at is None:
+        raise ValueError("No final chunk was sent.")
+
     deadline = time.time() + args.timeout_s
+    chunk_texts: dict[int, str] = {}
 
     while time.time() < deadline:
         response = redis_client.xread({args.output_stream: last_output_id}, count=100, block=args.read_block_ms)
@@ -1042,10 +1131,20 @@ def transcribe_sample(redis_client: Any, sample: EvalSample, args: argparse.Name
                 if (
                     data.get("session_id") == session_id
                     and data.get("utterance_id") == utterance_id
-                    and str(data.get("chunk_index")) == chunk_index
                 ):
-                    latency_ms = (time.perf_counter() - started) * 1000.0
-                    return data.get("text", "") or "", latency_ms
+                    try:
+                        output_chunk_index = int(data.get("chunk_index"))
+                    except Exception:
+                        continue
+                    chunk_texts[output_chunk_index] = data.get("text", "") or ""
+                    if output_chunk_index == final_chunk_index and str(data.get("is_final", "0")) == "1":
+                        latency_ms = (time.perf_counter() - final_chunk_sent_at) * 1000.0
+                        text = " ".join(
+                            chunk_texts.get(index, "").strip()
+                            for index in range(final_chunk_index + 1)
+                            if chunk_texts.get(index, "").strip()
+                        ).strip()
+                        return text, latency_ms, len(chunks), audio_duration_s
 
     raise TimeoutError(f"Timed out waiting for ASR output after {args.timeout_s:.1f}s.")
 
@@ -1055,6 +1154,9 @@ def result_from_sample(
     run_id: str,
     sample: EvalSample,
     predicted_text: str,
+    audio_duration_s: float | None,
+    chunk_count: int | None,
+    chunk_seconds: float | None,
     latency_ms: float | None,
     status: str,
     error: str = "",
@@ -1074,6 +1176,9 @@ def result_from_sample(
         category=sample.category,
         accent=sample.accent,
         reference_text=sample.reference_text,
+        audio_duration_s=audio_duration_s,
+        chunk_count=chunk_count,
+        chunk_seconds=chunk_seconds,
         predicted_text=predicted_text,
         normalized_reference=scored["normalized_reference"],
         normalized_prediction=scored["normalized_prediction"],
@@ -1099,6 +1204,9 @@ def run_asr_evaluation(samples: list[EvalSample], args: argparse.Namespace, run_
                 run_id=run_id,
                 sample=sample,
                 predicted_text="",
+                audio_duration_s=None,
+                chunk_count=None,
+                chunk_seconds=args.chunk_seconds,
                 latency_ms=None,
                 status="dry_run",
                 error="ASR skipped because --dry-run was provided.",
@@ -1129,11 +1237,14 @@ def run_asr_evaluation(samples: list[EvalSample], args: argparse.Namespace, run_
             break
 
         try:
-            predicted_text, latency_ms = transcribe_sample(redis_client, sample, args)
+            predicted_text, latency_ms, chunk_count, audio_duration_s = transcribe_sample(redis_client, sample, args)
             result = result_from_sample(
                 run_id=run_id,
                 sample=sample,
                 predicted_text=predicted_text,
+                audio_duration_s=audio_duration_s,
+                chunk_count=chunk_count,
+                chunk_seconds=args.chunk_seconds,
                 latency_ms=latency_ms,
                 status="ok",
             )
@@ -1143,6 +1254,9 @@ def run_asr_evaluation(samples: list[EvalSample], args: argparse.Namespace, run_
                 run_id=run_id,
                 sample=sample,
                 predicted_text="",
+                audio_duration_s=None,
+                chunk_count=None,
+                chunk_seconds=args.chunk_seconds,
                 latency_ms=None,
                 status=status,
                 error=f"{type(exc).__name__}: {exc}",
@@ -1275,6 +1389,8 @@ def manifest_row(run_id: str, sample: EvalSample) -> dict[str, Any]:
 
 def result_row(result: EvalResult) -> dict[str, Any]:
     row = asdict(result)
+    row["audio_duration_s"] = fmt_number(result.audio_duration_s, digits=3)
+    row["chunk_seconds"] = fmt_number(result.chunk_seconds, digits=3)
     row["wer"] = fmt_number(result.wer)
     row["cer"] = fmt_number(result.cer)
     row["latency_ms"] = fmt_number(result.latency_ms, digits=2)
@@ -1365,6 +1481,10 @@ def write_markdown_report(
         f"- Requested sample limit: `{args.limit}`",
         f"- Runtime limit minutes: `{args.runtime_minutes or 'none'}`",
         f"- Redis: `{args.redis_host}:{args.redis_port}`",
+        f"- Chunk seconds: `{args.chunk_seconds}`",
+        f"- Real-time chunk send: `{args.real_time_chunks}`",
+        f"- Latency metric: `final chunk sent -> final ASR transcript received`",
+        f"- Hugging Face token provided: `{bool(current_hf_token(args))}`",
         f"- Dry run: `{args.dry_run}`",
         f"- Zip bundle: `{zip_name}`",
         "",
@@ -1502,8 +1622,12 @@ def write_outputs(
         "input_stream": args.input_stream,
         "output_stream": args.output_stream,
         "timeout_s": args.timeout_s,
+        "chunk_seconds": args.chunk_seconds,
+        "real_time_chunks": args.real_time_chunks,
+        "latency_ms_definition": "final chunk sent to final ASR transcript received",
         "seed": args.seed,
         "dry_run": args.dry_run,
+        "hf_token_provided": bool(current_hf_token(args)),
         "source_notes": notes,
     }
 
@@ -1566,6 +1690,11 @@ def prompt_optional_float(prompt: str) -> float | None:
         return parsed
 
 
+def prompt_optional_secret(prompt: str) -> str:
+    value = getpass.getpass(prompt).strip()
+    return value
+
+
 def apply_interactive_prompts(args: argparse.Namespace) -> None:
     if args.limit is None:
         if not sys.stdin.isatty():
@@ -1575,6 +1704,17 @@ def apply_interactive_prompts(args: argparse.Namespace) -> None:
     if args.runtime_minutes is None and sys.stdin.isatty() and not args.no_runtime_prompt:
         args.runtime_minutes = prompt_optional_float("Optional runtime limit in minutes, blank for no limit: ")
 
+    if args.hf_token:
+        args.hf_token = args.hf_token.strip()
+        os.environ["HF_TOKEN"] = args.hf_token
+    elif env_hf_token():
+        args.hf_token = ""
+    elif sys.stdin.isatty() and not args.no_hf_token_prompt:
+        token = prompt_optional_secret("Optional Hugging Face token, blank to skip: ")
+        if token:
+            args.hf_token = token
+            os.environ["HF_TOKEN"] = token
+
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
@@ -1583,6 +1723,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--limit", type=int, default=None, help="Number of audio samples to evaluate.")
     parser.add_argument("--runtime-minutes", type=float, default=None, help="Optional ASR runtime limit.")
     parser.add_argument("--no-runtime-prompt", action="store_true", help="Skip runtime prompt in interactive mode.")
+    parser.add_argument("--hf-token", default="", help="Optional Hugging Face token. Prefer HF_TOKEN env var.")
+    parser.add_argument("--no-hf-token-prompt", action="store_true", help="Skip optional Hugging Face token prompt.")
     parser.add_argument("--sources", default="default", help="Comma-separated sources or 'default'.")
     parser.add_argument("--common-voice-root", default="", help="Path to a local Common Voice export.")
     parser.add_argument(
@@ -1596,6 +1738,17 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output-stream", default=os.getenv("ASR_OUTPUT_STREAM_KEY", "asr:output"))
     parser.add_argument("--timeout-s", type=float, default=90.0)
     parser.add_argument("--read-block-ms", type=int, default=2000)
+    parser.add_argument(
+        "--chunk-seconds",
+        type=float,
+        default=5.0,
+        help="Split samples into this many seconds per PCM16 chunk. Use 0 to send one full chunk.",
+    )
+    parser.add_argument(
+        "--real-time-chunks",
+        action="store_true",
+        help="Sleep between non-final chunks using chunk duration to mimic live recording timing.",
+    )
     parser.add_argument("--results-dir", default=str(DEFAULT_RESULTS_DIR))
     parser.add_argument("--cache-dir", default=str(DEFAULT_CACHE_DIR))
     parser.add_argument("--run-id", default="")
@@ -1610,6 +1763,9 @@ def main() -> int:
 
     if args.limit is None or args.limit <= 0:
         print("--limit must be greater than zero.", file=sys.stderr)
+        return 2
+    if args.chunk_seconds < 0:
+        print("--chunk-seconds must be zero or greater.", file=sys.stderr)
         return 2
 
     run_id = args.run_id or time.strftime("%Y%m%d_%H%M%S")
