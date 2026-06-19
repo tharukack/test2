@@ -30,6 +30,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_RESULTS_DIR = SCRIPT_DIR / "results"
 DEFAULT_CACHE_DIR = SCRIPT_DIR / "cache"
 DEFAULT_LOCAL_DATA_ROOT = SCRIPT_DIR / "datasets"
+SCRIPT_STARTED_AT = time.time()
 
 HEARTBUG_ONEDRIVE_DATASET_URLS = {
     "l2_arctic": (
@@ -63,6 +64,8 @@ DEFAULT_SOURCE_MIX = [
     ("medical", 0.30),
     ("l2_arctic", 0.30),
 ]
+
+PROVIDED_ONEDRIVE_SOURCES = tuple(HEARTBUG_ONEDRIVE_DATASET_URLS)
 
 CRITICAL_TERMS = [
     "dizzy",
@@ -137,6 +140,11 @@ SUMMARY_CSV_FIELDS = [
     "latency_max_ms",
     "wer_rating",
 ]
+
+
+def log_step(label: str, message: str) -> None:
+    elapsed = time.time() - SCRIPT_STARTED_AT
+    print(f"[{elapsed:8.1f}s] [{label}] {message}", flush=True)
 
 
 @dataclass
@@ -755,14 +763,11 @@ def load_common_voice_compatible(count: int, args: argparse.Namespace, notes: li
             return samples
     else:
         notes.append(
-            "common_voice: Kaggle Common Voice was not attempted. "
-            "Pass --enable-kaggle-common-voice to allow its large download."
+            "common_voice: Kaggle Common Voice is disabled for the provided OneDrive-only evaluator."
         )
 
-    samples = load_hf_english_dialects(count, args, notes, source_label="common_voice_fallback_english_dialects")
-    if samples:
-        notes.append("common_voice: official source unavailable; used English dialect fallback.")
-    return samples
+    notes.append("common_voice: no samples found in the provided OneDrive Common Voice archive.")
+    return []
 
 
 def kaggle_credentials_available() -> bool:
@@ -843,8 +848,13 @@ def download_file(url: str, target_path: Path) -> None:
         },
     )
     target_path.parent.mkdir(parents=True, exist_ok=True)
+    log_step("download", f"Opening dataset archive download to {target_path.name}.")
     with opener.open(request, timeout=120) as response:
         total = int(response.headers.get("Content-Length") or 0)
+        if total:
+            log_step("download", f"Expected archive size: {total / (1024 * 1024):.1f} MB.")
+        else:
+            log_step("download", "Archive size is unknown; streaming until complete.")
         downloaded = 0
         next_log = 50 * 1024 * 1024
         with target_path.open("wb") as fh:
@@ -856,8 +866,9 @@ def download_file(url: str, target_path: Path) -> None:
                 downloaded += len(chunk)
                 if downloaded >= next_log:
                     total_text = f" / {total / (1024 * 1024):.1f} MB" if total else ""
-                    print(f"Downloaded {downloaded / (1024 * 1024):.1f} MB{total_text}")
+                    log_step("download", f"Downloaded {downloaded / (1024 * 1024):.1f} MB{total_text}.")
                     next_log += 50 * 1024 * 1024
+        log_step("download", f"Finished download: {downloaded / (1024 * 1024):.1f} MB.")
 
 
 def archive_is_supported(path: Path) -> bool:
@@ -937,30 +948,35 @@ def prepare_one_onedrive_archive(url: str, args: argparse.Namespace, notes: list
     archive_path = target_dir / f"onedrive_dataset_{url_hash}.tar.gz"
 
     if marker.exists() and not args.force_onedrive_download:
+        log_step("onedrive", f"Using existing extracted archive for link {url_hash} at {target_dir}.")
         notes.append(f"onedrive: using existing extracted dataset for link {url_hash} at {target_dir}.")
         return
 
     last_error = ""
-    for candidate_url in onedrive_candidate_urls(url):
+    candidates = onedrive_candidate_urls(url)
+    log_step("onedrive", f"Preparing archive link {url_hash}; trying {len(candidates)} download URL form(s).")
+    for index, candidate_url in enumerate(candidates, start=1):
         temp_path = archive_path.with_suffix(archive_path.suffix + ".part")
         try:
             if temp_path.exists():
                 temp_path.unlink()
-            print(f"Downloading OneDrive dataset archive {url_hash} to {archive_path}...")
+            log_step("onedrive", f"Downloading archive {url_hash} using candidate {index}/{len(candidates)}.")
             download_file(candidate_url, temp_path)
             if not archive_is_supported(temp_path):
                 raise RuntimeError("downloaded file is not a valid tar/zip archive")
             temp_path.replace(archive_path)
-            print(f"Extracting {archive_path} to {target_dir}...")
+            log_step("extract", f"Extracting archive {archive_path.name} to {target_dir}.")
             extract_archive(archive_path, target_dir)
             marker.write_text(
                 json.dumps({"url_sha1": url_hash, "archive": str(archive_path), "ts": time.time()}, indent=2),
                 encoding="utf-8",
             )
+            log_step("onedrive", f"Archive {url_hash} is ready at {target_dir}.")
             notes.append(f"onedrive: downloaded and extracted dataset archive {url_hash} into {target_dir}.")
             return
         except Exception as exc:
             last_error = f"{type(exc).__name__}: {exc}"
+            log_step("onedrive", f"Candidate {index}/{len(candidates)} failed for {url_hash}: {last_error}")
             if temp_path.exists():
                 temp_path.unlink()
             continue
@@ -975,10 +991,13 @@ def prepare_one_onedrive_archive(url: str, args: argparse.Namespace, notes: list
 def prepare_onedrive_dataset(args: argparse.Namespace, notes: list[str]) -> None:
     urls = configured_onedrive_urls(args)
     if not urls:
+        log_step("onedrive", "No OneDrive dataset links configured.")
         return
 
+    log_step("onedrive", f"Preparing {len(urls)} provided OneDrive archive(s).")
     for url in urls:
         prepare_one_onedrive_archive(url, args, notes)
+    log_step("onedrive", "Finished preparing provided OneDrive archive(s).")
 
 
 def find_audio_for_row(root: Path, row: dict[str, Any], audio_index: dict[str, Path]) -> Path | None:
@@ -1600,8 +1619,6 @@ def source_loader(name: str) -> Callable[[int, argparse.Namespace, list[str]], l
         "l2_arctic": load_l2_arctic,
         "l2arctic": load_l2_arctic,
         "l2": load_l2_arctic,
-        "hf_fleurs": load_hf_fleurs,
-        "hf_english_dialects": load_hf_english_dialects,
     }
     if name not in loaders:
         raise ValueError(f"Unknown source '{name}'. Valid sources: {', '.join(sorted(loaders))}")
@@ -1615,6 +1632,42 @@ def parse_sources(value: str) -> list[str]:
     if not sources:
         return [name for name, _ in DEFAULT_SOURCE_MIX]
     return sources
+
+
+def canonical_provided_source(source: str) -> str | None:
+    key = HEARTBUG_ONEDRIVE_SOURCE_ALIASES.get(source)
+    if key in HEARTBUG_ONEDRIVE_DATASET_URLS:
+        return key
+    return None
+
+
+def enforce_provided_onedrive_only(args: argparse.Namespace) -> None:
+    custom_urls = parse_onedrive_urls(args.onedrive_url)
+    if custom_urls:
+        raise SystemExit(
+            "Custom --onedrive-url is disabled for this evaluator. "
+            "Use the built-in HeartBug OneDrive links only."
+        )
+    if args.common_voice_root:
+        raise SystemExit(
+            "--common-voice-root is disabled for this evaluator. "
+            "Use the built-in HeartBug OneDrive Common Voice archive only."
+        )
+
+    sources = parse_sources(args.sources)
+    invalid = [source for source in sources if canonical_provided_source(source) is None]
+    if invalid:
+        valid = ", ".join(sorted(PROVIDED_ONEDRIVE_SOURCES))
+        raise SystemExit(
+            "Only the provided HeartBug OneDrive sources are allowed. "
+            f"Invalid source(s): {', '.join(invalid)}. Valid sources: {valid}."
+        )
+
+    args.onedrive_url = ""
+    args.use_heartbug_onedrive_links = True
+    args.local_only = True
+    args.common_voice_root = ""
+    args.enable_kaggle_common_voice = False
 
 
 def allocate_counts(limit: int, sources: list[str], use_default_mix: bool) -> dict[str, int]:
@@ -1652,66 +1705,86 @@ def dedupe_samples(samples: list[EvalSample]) -> list[EvalSample]:
 
 def load_eval_samples(args: argparse.Namespace) -> tuple[list[EvalSample], list[str]]:
     notes: list[str] = []
+    log_step("mode", "Using provided HeartBug OneDrive archives only.")
+    log_step("mode", "Remote Hugging Face and Kaggle dataset fallbacks are disabled.")
+    log_step("phase 1/4", "Preparing provided OneDrive datasets.")
     prepare_onedrive_dataset(args, notes)
     sources = parse_sources(args.sources)
     use_default_mix = args.sources.strip().lower() in {"", "default"}
     allocations = allocate_counts(args.limit, sources, use_default_mix)
     selected: list[EvalSample] = []
 
-    print("[phase 1/3] Checking source availability")
+    log_step("phase 2/4", "Checking source availability.")
     print(f"Python datasets package: {'available' if module_available('datasets') else 'missing'}")
     print(f"Parquet engine: {'available' if parquet_engine_available() else 'missing'}")
-    print(f"Hugging Face token: {'provided' if env_hf_token() else 'not provided'}")
-    print(f"Kaggle credentials: {'available' if kaggle_credentials_available() else 'missing'}")
+    print("Hugging Face remote downloads: disabled")
+    print("Kaggle remote downloads: disabled")
     print(f"Local data root: {args.local_data_root}")
     print(f"Local only: {args.local_only}")
     print(f"HeartBug OneDrive links: {'enabled' if args.use_heartbug_onedrive_links else 'disabled'}")
     print(f"OneDrive dataset link(s): {len(configured_onedrive_urls(args)) or 'not provided'}")
-    print(f"Common Voice local root: {args.common_voice_root or 'not provided'}")
+    print(f"Allowed sources: {', '.join(PROVIDED_ONEDRIVE_SOURCES)}")
+    print(f"Requested sources: {', '.join(sources)}")
+    print(f"Sample allocation: {allocations}")
 
-    print("\n[phase 2/3] Loading public datasets")
+    log_step("phase 3/4", "Loading samples from extracted OneDrive datasets.")
     for source_name, target_count in allocations.items():
         if target_count <= 0:
             continue
-        print(f"Loading {target_count} sample(s) from {source_name}...")
+        log_step("load", f"{source_name}: loading target {target_count} sample(s).")
         try:
             loaded = source_loader(source_name)(target_count, args, notes)
         except Exception as exc:
             notes.append(f"{source_name}: loader failed: {type(exc).__name__}: {exc}")
             loaded = []
-        print(f"Loaded {len(loaded)} sample(s) from {source_name}.")
+        log_step("load", f"{source_name}: loaded {len(loaded)} sample(s).")
         selected.extend(loaded)
 
+    before_dedupe = len(selected)
     selected = dedupe_samples(selected)
+    log_step("load", f"Deduped loaded samples: {before_dedupe} -> {len(selected)}.")
     deficit = args.limit - len(selected)
     if deficit > 0:
-        notes.append(f"selection: initial source mix was short by {deficit} sample(s); attempting fallback fill.")
-        for fallback in ["l2_arctic", "medical", "hf_english_dialects", "hf_fleurs"]:
+        notes.append(
+            f"selection: initial source mix was short by {deficit} sample(s); "
+            "attempting fallback fill from provided OneDrive sources only."
+        )
+        fallback_sources = list(dict.fromkeys([*sources, "l2_arctic", "medical", "common_voice"]))
+        for fallback in fallback_sources:
             if len(selected) >= args.limit:
                 break
+            if canonical_provided_source(fallback) is None:
+                continue
             needed = args.limit - len(selected)
-            print(f"Fallback loading {needed} sample(s) from {fallback}...")
+            log_step("load", f"{fallback}: fallback loading up to {needed} sample(s).")
             try:
                 loaded = source_loader(fallback)(needed, args, notes)
             except Exception as exc:
                 notes.append(f"{fallback}: fallback loader failed: {type(exc).__name__}: {exc}")
                 loaded = []
+            before_fallback_dedupe = len(selected) + len(loaded)
             selected = dedupe_samples(selected + loaded)
+            log_step(
+                "load",
+                f"{fallback}: fallback loaded {len(loaded)}; deduped total {before_fallback_dedupe} -> {len(selected)}.",
+            )
 
     if len(selected) > args.limit:
         rng = random.Random(args.seed)
         rng.shuffle(selected)
         selected = selected[: args.limit]
+        log_step("load", f"Shuffled and trimmed loaded samples to requested limit {args.limit}.")
 
     if not selected:
         raise RuntimeError(
-            "No public audio samples could be loaded. Install requirements-eval.txt, configure Kaggle/Common Voice "
-            "credentials if needed, or pass --common-voice-root for a local Common Voice export."
+            "No public audio samples could be loaded from the provided HeartBug OneDrive archives. "
+            "Check the OneDrive links, extraction markers, and local dataset folder."
         )
 
     if len(selected) < args.limit:
         notes.append(f"selection: requested {args.limit} sample(s), but only {len(selected)} could be loaded.")
 
+    log_step("load", f"Selected {len(selected)} sample(s) for evaluation.")
     return selected, notes
 
 
@@ -1805,6 +1878,13 @@ def current_stream_id(redis_client: Any, stream: str) -> str:
 
 def transcribe_sample(redis_client: Any, sample: EvalSample, args: argparse.Namespace) -> tuple[str, float, int, float]:
     chunks, audio_duration_s = sample_to_pcm_chunks(sample, args.chunk_seconds)
+    log_step(
+        "audio",
+        (
+            f"{sample.sample_id}: decoded {audio_duration_s:.2f}s audio into "
+            f"{len(chunks)} chunk(s) at chunk_seconds={args.chunk_seconds}."
+        ),
+    )
     session_id = f"asr-eval-{uuid.uuid4()}"
     utterance_id = str(uuid.uuid4())
     final_chunk_index = len(chunks) - 1
@@ -1824,6 +1904,13 @@ def transcribe_sample(redis_client: Any, sample: EvalSample, args: argparse.Name
             "channels": "1",
             "ts": str(int(time.time())),
         }
+        log_step(
+            "redis",
+            (
+                f"{sample.sample_id}: sending chunk {chunk_index + 1}/{len(chunks)} "
+                f"bytes={len(chunk)} final={int(is_final)}."
+            ),
+        )
         redis_client.xadd(args.input_stream, message)
         if is_final:
             final_chunk_sent_at = time.perf_counter()
@@ -1833,6 +1920,7 @@ def transcribe_sample(redis_client: Any, sample: EvalSample, args: argparse.Name
     if final_chunk_sent_at is None:
         raise ValueError("No final chunk was sent.")
 
+    log_step("redis", f"{sample.sample_id}: final chunk sent; waiting for ASR output.")
     deadline = time.time() + args.timeout_s
     chunk_texts: dict[int, str] = {}
 
@@ -1860,6 +1948,13 @@ def transcribe_sample(redis_client: Any, sample: EvalSample, args: argparse.Name
                             for index in range(final_chunk_index + 1)
                             if chunk_texts.get(index, "").strip()
                         ).strip()
+                        log_step(
+                            "redis",
+                            (
+                                f"{sample.sample_id}: final transcript received "
+                                f"latency_ms={latency_ms:.2f} chars={len(text)}."
+                            ),
+                        )
                         return text, latency_ms, len(chunks), audio_duration_s
 
     raise TimeoutError(f"Timed out waiting for ASR output after {args.timeout_s:.1f}s.")
@@ -1914,7 +2009,7 @@ def result_from_sample(
 
 def run_asr_evaluation(samples: list[EvalSample], args: argparse.Namespace, run_id: str) -> list[EvalResult]:
     if args.dry_run:
-        print("\n[phase 3/3] Dry run enabled; skipping Redis ASR.")
+        log_step("phase 4/4", "Dry run enabled; skipping Redis ASR.")
         return [
             result_from_sample(
                 run_id=run_id,
@@ -1935,23 +2030,32 @@ def run_asr_evaluation(samples: list[EvalSample], args: argparse.Namespace, run_
     except Exception as exc:
         raise RuntimeError(f"Python package 'redis' is not installed: {exc}") from exc
 
+    log_step("phase 4/4", f"Connecting to Redis at {args.redis_host}:{args.redis_port}.")
     redis_client = redis.Redis(host=args.redis_host, port=args.redis_port, decode_responses=True)
     try:
         redis_client.ping()
     except Exception as exc:
         raise RuntimeError(f"Could not connect to Redis at {args.redis_host}:{args.redis_port}: {exc}") from exc
 
-    print("\n[phase 3/3] Running ASR evaluation through Redis worker")
+    log_step("redis", "Redis connection verified.")
+    log_step("phase 4/4", "Running ASR evaluation through Redis worker.")
     results: list[EvalResult] = []
     started = time.time()
     runtime_limit_s = args.runtime_minutes * 60.0 if args.runtime_minutes else None
     progress = make_tqdm(samples, total=len(samples), desc="ASR", unit="sample")
 
-    for sample in progress:
+    for sample_index, sample in enumerate(progress, start=1):
         if runtime_limit_s is not None and (time.time() - started) >= runtime_limit_s:
-            print(f"Runtime limit of {args.runtime_minutes} minute(s) reached; stopping early.")
+            log_step("asr", f"Runtime limit of {args.runtime_minutes} minute(s) reached; stopping early.")
             break
 
+        log_step(
+            "asr",
+            (
+                f"Starting sample {sample_index}/{len(samples)} "
+                f"id={sample.sample_id} source={sample.source} category={sample.category}."
+            ),
+        )
         try:
             predicted_text, latency_ms, chunk_count, audio_duration_s = transcribe_sample(redis_client, sample, args)
             result = result_from_sample(
@@ -1963,6 +2067,13 @@ def run_asr_evaluation(samples: list[EvalSample], args: argparse.Namespace, run_
                 chunk_seconds=args.chunk_seconds,
                 latency_ms=latency_ms,
                 status="ok",
+            )
+            log_step(
+                "asr",
+                (
+                    f"Finished sample {sample.sample_id}: status=ok "
+                    f"wer={fmt_percent(result.wer)} latency={fmt_ms(result.latency_ms)}."
+                ),
             )
         except Exception as exc:
             status = "timeout" if isinstance(exc, TimeoutError) else "error"
@@ -1977,6 +2088,7 @@ def run_asr_evaluation(samples: list[EvalSample], args: argparse.Namespace, run_
                 status=status,
                 error=f"{type(exc).__name__}: {exc}",
             )
+            log_step("asr", f"Finished sample {sample.sample_id}: status={status} error={result.error}.")
         results.append(result)
 
         if hasattr(progress, "set_postfix"):
@@ -2205,7 +2317,8 @@ def write_markdown_report(
         f"- Chunk seconds: `{args.chunk_seconds}`",
         f"- Real-time chunk send: `{args.real_time_chunks}`",
         f"- Latency metric: `final chunk sent -> final ASR transcript received`",
-        f"- Hugging Face token provided: `{bool(current_hf_token(args))}`",
+        "- Hugging Face remote downloads: `disabled`",
+        "- Kaggle remote downloads: `disabled`",
         f"- Dry run: `{args.dry_run}`",
         f"- Zip bundle: `{zip_name}`",
         "",
@@ -2325,6 +2438,7 @@ def write_outputs(
 ) -> dict[str, Path]:
     results_dir = Path(args.results_dir)
     results_dir.mkdir(parents=True, exist_ok=True)
+    log_step("output", f"Writing evaluation outputs to {results_dir}.")
 
     config_path = results_dir / f"asr_eval_{run_id}_config.json"
     manifest_path = results_dir / f"asr_eval_{run_id}_manifest.csv"
@@ -2353,14 +2467,20 @@ def write_outputs(
         "latency_ms_definition": "final chunk sent to final ASR transcript received",
         "seed": args.seed,
         "dry_run": args.dry_run,
-        "hf_token_provided": bool(current_hf_token(args)),
+        "hf_remote_downloads_enabled": False,
+        "kaggle_remote_downloads_enabled": False,
         "source_notes": notes,
     }
 
+    log_step("output", f"Writing config: {config_path}.")
     write_json(config_path, config)
+    log_step("output", f"Writing manifest CSV: {manifest_path}.")
     write_csv(manifest_path, MANIFEST_CSV_FIELDS, [manifest_row(run_id, sample) for sample in samples])
+    log_step("output", f"Writing sample results CSV: {samples_path}.")
     write_csv(samples_path, SAMPLE_CSV_FIELDS, [result_row(result) for result in results])
+    log_step("output", f"Writing summary CSV: {summary_path}.")
     write_csv(summary_path, SUMMARY_CSV_FIELDS, [summary_row(row) for row in summary["rows"]])
+    log_step("output", f"Writing markdown report: {report_path}.")
     write_markdown_report(
         report_path,
         run_id=run_id,
@@ -2371,7 +2491,9 @@ def write_outputs(
         notes=notes,
         zip_name=zip_path.name,
     )
+    log_step("output", f"Writing zip bundle: {zip_path}.")
     write_zip(zip_path, [config_path, manifest_path, samples_path, summary_path, report_path])
+    log_step("output", "Finished writing evaluation outputs.")
 
     return {
         "config": config_path,
@@ -2431,15 +2553,8 @@ def apply_interactive_prompts(args: argparse.Namespace) -> None:
         args.runtime_minutes = prompt_optional_float("Optional runtime limit in minutes, blank for no limit: ")
 
     if args.hf_token:
-        args.hf_token = args.hf_token.strip()
-        os.environ["HF_TOKEN"] = args.hf_token
-    elif env_hf_token():
+        log_step("mode", "Ignoring --hf-token because this evaluator only uses provided OneDrive datasets.")
         args.hf_token = ""
-    elif sys.stdin.isatty() and not args.no_hf_token_prompt:
-        token = prompt_optional_secret("Optional Hugging Face token, blank to skip: ")
-        if token:
-            args.hf_token = token
-            os.environ["HF_TOKEN"] = token
 
 
 def parse_args() -> argparse.Namespace:
@@ -2449,40 +2564,44 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--limit", type=int, default=None, help="Number of audio samples to evaluate.")
     parser.add_argument("--runtime-minutes", type=float, default=None, help="Optional ASR runtime limit.")
     parser.add_argument("--no-runtime-prompt", action="store_true", help="Skip runtime prompt in interactive mode.")
-    parser.add_argument("--hf-token", default="", help="Optional Hugging Face token. Prefer HF_TOKEN env var.")
-    parser.add_argument("--no-hf-token-prompt", action="store_true", help="Skip optional Hugging Face token prompt.")
-    parser.add_argument("--sources", default="default", help="Comma-separated sources or 'default'.")
+    parser.add_argument("--hf-token", default="", help="Ignored. This evaluator only uses provided OneDrive datasets.")
+    parser.add_argument("--no-hf-token-prompt", action="store_true", help="Kept for compatibility; HF token prompt is disabled.")
+    parser.add_argument(
+        "--sources",
+        default="default",
+        help="Comma-separated provided OneDrive sources or 'default'. Valid: common_voice, medical, l2_arctic.",
+    )
     parser.add_argument(
         "--local-data-root",
         default=os.getenv("ASR_EVAL_LOCAL_DATA_ROOT", str(DEFAULT_LOCAL_DATA_ROOT)),
-        help="Folder containing manually downloaded datasets.",
+        help="Folder where the provided OneDrive archives are extracted.",
     )
     parser.add_argument(
         "--local-only",
         action="store_true",
-        help="Use only manually downloaded datasets under --local-data-root.",
+        help="Always enabled by the script; only extracted OneDrive datasets under --local-data-root are used.",
     )
     parser.add_argument(
         "--onedrive-url",
         default=os.getenv("ASR_EVAL_ONEDRIVE_URL", ""),
-        help="Optional OneDrive share/direct URL to tar/zip dataset archive(s). Use commas for multiple links.",
+        help="Disabled. The evaluator only uses the built-in HeartBug OneDrive links.",
     )
     parser.add_argument(
         "--use-heartbug-onedrive-links",
         action="store_true",
-        default=env_truthy("ASR_EVAL_USE_HEARTBUG_ONEDRIVE_LINKS"),
-        help="Use built-in public HeartBug OneDrive archive links matching --sources.",
+        default=True,
+        help="Always enabled; use built-in public HeartBug OneDrive archive links matching --sources.",
     )
     parser.add_argument(
         "--force-onedrive-download",
         action="store_true",
-        help="Redownload and re-extract --onedrive-url archive(s) even if extracted markers exist.",
+        help="Redownload and re-extract the built-in HeartBug OneDrive archive(s) even if markers exist.",
     )
-    parser.add_argument("--common-voice-root", default="", help="Path to a local Common Voice export.")
+    parser.add_argument("--common-voice-root", default="", help="Disabled. Use the built-in OneDrive Common Voice archive.")
     parser.add_argument(
         "--enable-kaggle-common-voice",
         action="store_true",
-        help="Allow downloading the large Kaggle Common Voice dataset when other Common Voice sources fail.",
+        help="Disabled. Kaggle downloads are not used by this evaluator.",
     )
     parser.add_argument("--redis-host", default=os.getenv("ASR_EVAL_REDIS_HOST", "localhost"))
     parser.add_argument("--redis-port", type=int, default=int(os.getenv("ASR_EVAL_REDIS_PORT", "6380")))
@@ -2512,6 +2631,7 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     args = parse_args()
     apply_interactive_prompts(args)
+    enforce_provided_onedrive_only(args)
 
     if args.limit is None or args.limit <= 0:
         print("--limit must be greater than zero.", file=sys.stderr)

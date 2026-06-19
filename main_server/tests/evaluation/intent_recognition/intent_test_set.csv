@@ -1,0 +1,894 @@
+sample_id,text,expected_intent,expected_category,expected_subcategory,expected_paths,tags
+ir_0001,Hi there.,QUESTION_INTENT,SMALL_TALK_Q,GENERAL,,question;small_talk;short
+ir_0002,"Hey Bugsy, hi there.",QUESTION_INTENT,SMALL_TALK_Q,GENERAL,,question;small_talk;short
+ir_0003,Hi there. I just wanted to say that before moving on.,QUESTION_INTENT,SMALL_TALK_Q,GENERAL,,question;small_talk;long
+ir_0004,"Bugsy, how are you today?",QUESTION_INTENT,SMALL_TALK_Q,GENERAL,,question;small_talk;short
+ir_0005,"Just checking in, how are you today?",QUESTION_INTENT,SMALL_TALK_Q,GENERAL,,question;small_talk;short
+ir_0006,I opened Bugsy for a moment. How are you today?,QUESTION_INTENT,SMALL_TALK_Q,GENERAL,,question;small_talk;long
+ir_0007,"Hey Bugsy, are you there?",QUESTION_INTENT,SMALL_TALK_Q,GENERAL,,question;small_talk;short
+ir_0008,"Before we start, are you there?",QUESTION_INTENT,SMALL_TALK_Q,GENERAL,,question;small_talk;short
+ir_0009,Nothing urgent from me. Are you there?,QUESTION_INTENT,SMALL_TALK_Q,GENERAL,,question;small_talk;long
+ir_0010,"Just checking in, what can you help me with?",QUESTION_INTENT,SMALL_TALK_Q,GENERAL,,question;small_talk;short
+ir_0011,What can you help me with?,QUESTION_INTENT,SMALL_TALK_Q,GENERAL,,question;small_talk;short
+ir_0012,"Before I move on, what can you help me with?",QUESTION_INTENT,SMALL_TALK_Q,GENERAL,,question;small_talk;long
+ir_0013,"Before we start, good morning.",QUESTION_INTENT,SMALL_TALK_Q,GENERAL,,question;small_talk;short
+ir_0014,"Bugsy, good morning.",QUESTION_INTENT,SMALL_TALK_Q,GENERAL,,question;small_talk;short
+ir_0015,I just wanted to check in. Good morning.,QUESTION_INTENT,SMALL_TALK_Q,GENERAL,,question;small_talk;long
+ir_0016,Do you remember my first name?,QUESTION_INTENT,SMALL_TALK_Q,PATIENT_PROFILE,,question;small_talk;patient_account;short
+ir_0017,"Hey Bugsy, do you remember my first name?",QUESTION_INTENT,SMALL_TALK_Q,PATIENT_PROFILE,,question;small_talk;patient_account;short
+ir_0019,"Bugsy, can you tell who I am in the app?",QUESTION_INTENT,SMALL_TALK_Q,PATIENT_PROFILE,,question;small_talk;patient_account;short
+ir_0020,"Just checking in, can you tell who I am in the app?",QUESTION_INTENT,SMALL_TALK_Q,PATIENT_PROFILE,,question;small_talk;patient_account;short
+ir_0021,I opened Bugsy for a moment. Can you tell who I am in the app?,QUESTION_INTENT,SMALL_TALK_Q,PATIENT_PROFILE,,question;small_talk;patient_account;long
+ir_0022,"Hey Bugsy, what patient name do you have for me?",QUESTION_INTENT,SMALL_TALK_Q,PATIENT_PROFILE,,question;small_talk;patient_account;short
+ir_0023,"Before we start, what patient name do you have for me?",QUESTION_INTENT,SMALL_TALK_Q,PATIENT_PROFILE,,question;small_talk;patient_account;short
+ir_0024,Nothing urgent from me. What patient name do you have for me?,QUESTION_INTENT,SMALL_TALK_Q,PATIENT_PROFILE,,question;small_talk;patient_account;long
+ir_0025,"Just checking in, do you know my basic profile?",QUESTION_INTENT,SMALL_TALK_Q,PATIENT_PROFILE,,question;small_talk;patient_account;short
+ir_0026,Do you know my basic profile?,QUESTION_INTENT,SMALL_TALK_Q,PATIENT_PROFILE,,question;small_talk;patient_account;short
+ir_0027,"Before I move on, do you know my basic profile?",QUESTION_INTENT,SMALL_TALK_Q,PATIENT_PROFILE,,question;small_talk;patient_account;long
+ir_0028,"Before we start, can you check the name on my profile?",QUESTION_INTENT,SMALL_TALK_Q,PATIENT_PROFILE,,question;small_talk;patient_account;short
+ir_0029,"Bugsy, can you check the name on my profile?",QUESTION_INTENT,SMALL_TALK_Q,PATIENT_PROFILE,,question;small_talk;patient_account;short
+ir_0030,I just wanted to check in. Can you check the name on my profile?,QUESTION_INTENT,SMALL_TALK_Q,PATIENT_PROFILE,,question;small_talk;patient_account;long
+ir_0031,Can you start a manual recording for me?,QUESTION_INTENT,MANUAL_RECORDING_Q,,,question;recording;short
+ir_0032,"Hey Bugsy, can you start a manual recording for me?",QUESTION_INTENT,MANUAL_RECORDING_Q,,,question;recording;short
+ir_0034,"Bugsy, how do I make a manual recording?",QUESTION_INTENT,MANUAL_RECORDING_Q,,,question;recording;short
+ir_0035,"Quick question, how do I make a manual recording?",QUESTION_INTENT,MANUAL_RECORDING_Q,,,question;recording;short
+ir_0036,I'm using HeartBug at the moment. How do I make a manual recording?,QUESTION_INTENT,MANUAL_RECORDING_Q,,,question;recording;long
+ir_0037,"Hey Bugsy, would you be able to record this moment?",QUESTION_INTENT,MANUAL_RECORDING_Q,,,question;recording;short
+ir_0038,"I was wondering, would you be able to record this moment?",QUESTION_INTENT,MANUAL_RECORDING_Q,,,question;recording;short
+ir_0039,I am not sure what to do next. Would you be able to record this moment?,QUESTION_INTENT,MANUAL_RECORDING_Q,,,question;recording;long
+ir_0040,"Quick question, can I start a recording from here?",QUESTION_INTENT,MANUAL_RECORDING_Q,,,question;recording;short
+ir_0041,Can I start a recording from here?,QUESTION_INTENT,MANUAL_RECORDING_Q,,,question;recording;short
+ir_0042,Could you help me with this? Can I start a recording from here?,QUESTION_INTENT,MANUAL_RECORDING_Q,,,question;recording;long
+ir_0043,"I was wondering, do you know how to begin a recording?",QUESTION_INTENT,MANUAL_RECORDING_Q,,,question;recording;short
+ir_0044,"Bugsy, do you know how to begin a recording?",QUESTION_INTENT,MANUAL_RECORDING_Q,,,question;recording;short
+ir_0045,"Before I get on with my day, do you know how to begin a recording?",QUESTION_INTENT,MANUAL_RECORDING_Q,,,question;recording;long
+ir_0046,How do manual recordings work?,QUESTION_INTENT,COMPANY_KB_Q,RECORDING,,question;kb;recording;short
+ir_0047,"Hey Bugsy, how do manual recordings work?",QUESTION_INTENT,COMPANY_KB_Q,RECORDING,,question;kb;recording;short
+ir_0049,"Bugsy, where can I see my past recordings?",QUESTION_INTENT,COMPANY_KB_Q,RECORDING,,question;kb;recording;short
+ir_0050,"Quick question, where can I see my past recordings?",QUESTION_INTENT,COMPANY_KB_Q,RECORDING,,question;kb;recording;short
+ir_0051,I'm using HeartBug at the moment. Where can I see my past recordings?,QUESTION_INTENT,COMPANY_KB_Q,RECORDING,,question;kb;recording;long
+ir_0052,"Hey Bugsy, what happens after HeartBug records something?",QUESTION_INTENT,COMPANY_KB_Q,RECORDING,,question;kb;recording;short
+ir_0053,"I was wondering, what happens after HeartBug records something?",QUESTION_INTENT,COMPANY_KB_Q,RECORDING,,question;kb;recording;short
+ir_0054,I am not sure what to do next. What happens after HeartBug records something?,QUESTION_INTENT,COMPANY_KB_Q,RECORDING,,question;kb;recording;long
+ir_0055,"Quick question, how do automatic recordings work?",QUESTION_INTENT,COMPANY_KB_Q,RECORDING,,question;kb;recording;short
+ir_0056,How do automatic recordings work?,QUESTION_INTENT,COMPANY_KB_Q,RECORDING,,question;kb;recording;short
+ir_0057,Could you help me with this? How do automatic recordings work?,QUESTION_INTENT,COMPANY_KB_Q,RECORDING,,question;kb;recording;long
+ir_0058,"I was wondering, can I review my previous recordings in the app?",QUESTION_INTENT,COMPANY_KB_Q,RECORDING,,question;kb;recording;short
+ir_0059,"Bugsy, can I review my previous recordings in the app?",QUESTION_INTENT,COMPANY_KB_Q,RECORDING,,question;kb;recording;short
+ir_0060,"Before I get on with my day, can I review my previous recordings in the app?",QUESTION_INTENT,COMPANY_KB_Q,RECORDING,,question;kb;recording;long
+ir_0061,How do HeartBug stickers work?,QUESTION_INTENT,COMPANY_KB_Q,STICKER,,question;kb;sticker;short
+ir_0062,"Hey Bugsy, how do HeartBug stickers work?",QUESTION_INTENT,COMPANY_KB_Q,STICKER,,question;kb;sticker;short
+ir_0064,"Bugsy, what should I do if a patch starts peeling?",QUESTION_INTENT,COMPANY_KB_Q,STICKER,,question;kb;sticker;short
+ir_0065,"Quick question, what should I do if a patch starts peeling?",QUESTION_INTENT,COMPANY_KB_Q,STICKER,,question;kb;sticker;short
+ir_0066,I'm using HeartBug at the moment. What should I do if a patch starts peeling?,QUESTION_INTENT,COMPANY_KB_Q,STICKER,,question;kb;sticker;long
+ir_0067,"Hey Bugsy, can the adhesive irritate my skin?",QUESTION_INTENT,COMPANY_KB_Q,STICKER,,question;kb;sticker;short
+ir_0068,"I was wondering, can the adhesive irritate my skin?",QUESTION_INTENT,COMPANY_KB_Q,STICKER,,question;kb;sticker;short
+ir_0069,I am not sure what to do next. Can the adhesive irritate my skin?,QUESTION_INTENT,COMPANY_KB_Q,STICKER,,question;kb;sticker;long
+ir_0070,"Quick question, how often should I change the sticker?",QUESTION_INTENT,COMPANY_KB_Q,STICKER,,question;kb;sticker;short
+ir_0071,How often should I change the sticker?,QUESTION_INTENT,COMPANY_KB_Q,STICKER,,question;kb;sticker;short
+ir_0072,Could you help me with this? How often should I change the sticker?,QUESTION_INTENT,COMPANY_KB_Q,STICKER,,question;kb;sticker;long
+ir_0073,"I was wondering, what do I do if the sticker falls off?",QUESTION_INTENT,COMPANY_KB_Q,STICKER,,question;kb;sticker;short
+ir_0074,"Bugsy, what do I do if the sticker falls off?",QUESTION_INTENT,COMPANY_KB_Q,STICKER,,question;kb;sticker;short
+ir_0075,"Before I get on with my day, what do I do if the sticker falls off?",QUESTION_INTENT,COMPANY_KB_Q,STICKER,,question;kb;sticker;long
+ir_0076,Who is HeartBug?,QUESTION_INTENT,COMPANY_KB_Q,ABOUT,,question;kb;about;short
+ir_0077,"Hey Bugsy, who is HeartBug?",QUESTION_INTENT,COMPANY_KB_Q,ABOUT,,question;kb;about;short
+ir_0079,"Bugsy, what does the HeartBug team do?",QUESTION_INTENT,COMPANY_KB_Q,ABOUT,,question;kb;about;short
+ir_0080,"Quick question, what does the HeartBug team do?",QUESTION_INTENT,COMPANY_KB_Q,ABOUT,,question;kb;about;short
+ir_0081,I'm using HeartBug at the moment. What does the HeartBug team do?,QUESTION_INTENT,COMPANY_KB_Q,ABOUT,,question;kb;about;long
+ir_0082,"Hey Bugsy, where is HeartBug based?",QUESTION_INTENT,COMPANY_KB_Q,ABOUT,,question;kb;about;short
+ir_0083,"I was wondering, where is HeartBug based?",QUESTION_INTENT,COMPANY_KB_Q,ABOUT,,question;kb;about;short
+ir_0084,I am not sure what to do next. Where is HeartBug based?,QUESTION_INTENT,COMPANY_KB_Q,ABOUT,,question;kb;about;long
+ir_0085,"Quick question, can you tell me about the company?",QUESTION_INTENT,COMPANY_KB_Q,ABOUT,,question;kb;about;short
+ir_0086,Can you tell me about the company?,QUESTION_INTENT,COMPANY_KB_Q,ABOUT,,question;kb;about;short
+ir_0087,Could you help me with this? Can you tell me about the company?,QUESTION_INTENT,COMPANY_KB_Q,ABOUT,,question;kb;about;long
+ir_0088,"I was wondering, who supports the HeartBug service?",QUESTION_INTENT,COMPANY_KB_Q,ABOUT,,question;kb;about;short
+ir_0089,"Bugsy, who supports the HeartBug service?",QUESTION_INTENT,COMPANY_KB_Q,ABOUT,,question;kb;about;short
+ir_0090,"Before I get on with my day, who supports the HeartBug service?",QUESTION_INTENT,COMPANY_KB_Q,ABOUT,,question;kb;about;long
+ir_0091,How much does HeartBug cost?,QUESTION_INTENT,COMPANY_KB_Q,PRISUP,,question;kb;pricing;short
+ir_0092,"Hey Bugsy, how much does HeartBug cost?",QUESTION_INTENT,COMPANY_KB_Q,PRISUP,,question;kb;pricing;short
+ir_0094,"Bugsy, is delivery included?",QUESTION_INTENT,COMPANY_KB_Q,PRISUP,,question;kb;pricing;short
+ir_0095,"Quick question, is delivery included?",QUESTION_INTENT,COMPANY_KB_Q,PRISUP,,question;kb;pricing;short
+ir_0096,I'm using HeartBug at the moment. Is delivery included?,QUESTION_INTENT,COMPANY_KB_Q,PRISUP,,question;kb;pricing;long
+ir_0097,"Hey Bugsy, can insurance cover HeartBug?",QUESTION_INTENT,COMPANY_KB_Q,PRISUP,,question;kb;pricing;short
+ir_0098,"I was wondering, can insurance cover HeartBug?",QUESTION_INTENT,COMPANY_KB_Q,PRISUP,,question;kb;pricing;short
+ir_0099,I am not sure what to do next. Can insurance cover HeartBug?,QUESTION_INTENT,COMPANY_KB_Q,PRISUP,,question;kb;pricing;long
+ir_0100,"Quick question, how do payments work?",QUESTION_INTENT,COMPANY_KB_Q,PRISUP,,question;kb;pricing;short
+ir_0101,How do payments work?,QUESTION_INTENT,COMPANY_KB_Q,PRISUP,,question;kb;pricing;short
+ir_0102,Could you help me with this? How do payments work?,QUESTION_INTENT,COMPANY_KB_Q,PRISUP,,question;kb;pricing;long
+ir_0103,"I was wondering, what is the price for monitoring?",QUESTION_INTENT,COMPANY_KB_Q,PRISUP,,question;kb;pricing;short
+ir_0104,"Bugsy, what is the price for monitoring?",QUESTION_INTENT,COMPANY_KB_Q,PRISUP,,question;kb;pricing;short
+ir_0105,"Before I get on with my day, what is the price for monitoring?",QUESTION_INTENT,COMPANY_KB_Q,PRISUP,,question;kb;pricing;long
+ir_0106,Can I shower while wearing HeartBug?,QUESTION_INTENT,COMPANY_KB_Q,GENERAL,,question;kb;general;short
+ir_0107,"Hey Bugsy, can I shower while wearing HeartBug?",QUESTION_INTENT,COMPANY_KB_Q,GENERAL,,question;kb;general;short
+ir_0109,"Bugsy, can I wear HeartBug on a plane?",QUESTION_INTENT,COMPANY_KB_Q,GENERAL,,question;kb;general;short
+ir_0110,"Quick question, can I wear HeartBug on a plane?",QUESTION_INTENT,COMPANY_KB_Q,GENERAL,,question;kb;general;short
+ir_0111,I'm using HeartBug at the moment. Can I wear HeartBug on a plane?,QUESTION_INTENT,COMPANY_KB_Q,GENERAL,,question;kb;general;long
+ir_0112,"Hey Bugsy, how long do I wear the device?",QUESTION_INTENT,COMPANY_KB_Q,GENERAL,,question;kb;general;short
+ir_0113,"I was wondering, how long do I wear the device?",QUESTION_INTENT,COMPANY_KB_Q,GENERAL,,question;kb;general;short
+ir_0114,I am not sure what to do next. How long do I wear the device?,QUESTION_INTENT,COMPANY_KB_Q,GENERAL,,question;kb;general;long
+ir_0115,"Quick question, can I exercise with HeartBug on?",QUESTION_INTENT,COMPANY_KB_Q,GENERAL,,question;kb;general;short
+ir_0116,Can I exercise with HeartBug on?,QUESTION_INTENT,COMPANY_KB_Q,GENERAL,,question;kb;general;short
+ir_0117,Could you help me with this? Can I exercise with HeartBug on?,QUESTION_INTENT,COMPANY_KB_Q,GENERAL,,question;kb;general;long
+ir_0118,"I was wondering, do I need to charge HeartBug while wearing it?",QUESTION_INTENT,COMPANY_KB_Q,GENERAL,,question;kb;general;short
+ir_0119,"Bugsy, do I need to charge HeartBug while wearing it?",QUESTION_INTENT,COMPANY_KB_Q,GENERAL,,question;kb;general;short
+ir_0120,"Before I get on with my day, do I need to charge HeartBug while wearing it?",QUESTION_INTENT,COMPANY_KB_Q,GENERAL,,question;kb;general;long
+ir_0121,Can you order more stickers for me?,QUESTION_INTENT,STICKER_ORDER_Q,,,question;sticker;short
+ir_0122,"Hey Bugsy, can you order more stickers for me?",QUESTION_INTENT,STICKER_ORDER_Q,,,question;sticker;short
+ir_0124,"Bugsy, would you be able to get me new patches?",QUESTION_INTENT,STICKER_ORDER_Q,,,question;sticker;short
+ir_0125,"Quick question, would you be able to get me new patches?",QUESTION_INTENT,STICKER_ORDER_Q,,,question;sticker;short
+ir_0126,I'm using HeartBug at the moment. Would you be able to get me new patches?,QUESTION_INTENT,STICKER_ORDER_Q,,,question;sticker;long
+ir_0127,"Hey Bugsy, can I request replacement stickers here?",QUESTION_INTENT,STICKER_ORDER_Q,,,question;sticker;short
+ir_0128,"I was wondering, can I request replacement stickers here?",QUESTION_INTENT,STICKER_ORDER_Q,,,question;sticker;short
+ir_0129,I am not sure what to do next. Can I request replacement stickers here?,QUESTION_INTENT,STICKER_ORDER_Q,,,question;sticker;long
+ir_0130,"Quick question, can you start a sticker order?",QUESTION_INTENT,STICKER_ORDER_Q,,,question;sticker;short
+ir_0131,Can you start a sticker order?,QUESTION_INTENT,STICKER_ORDER_Q,,,question;sticker;short
+ir_0132,Could you help me with this? Can you start a sticker order?,QUESTION_INTENT,STICKER_ORDER_Q,,,question;sticker;long
+ir_0133,"I was wondering, do you help with ordering more patches?",QUESTION_INTENT,STICKER_ORDER_Q,,,question;sticker;short
+ir_0134,"Bugsy, do you help with ordering more patches?",QUESTION_INTENT,STICKER_ORDER_Q,,,question;sticker;short
+ir_0135,"Before I get on with my day, do you help with ordering more patches?",QUESTION_INTENT,STICKER_ORDER_Q,,,question;sticker;long
+ir_0136,Can I see my live heart trace?,QUESTION_INTENT,SEE_HEART_Q,,,question;see_heart;short
+ir_0137,"Hey Bugsy, can I see my live heart trace?",QUESTION_INTENT,SEE_HEART_Q,,,question;see_heart;short
+ir_0139,"Bugsy, can you show my heart rhythm now?",QUESTION_INTENT,SEE_HEART_Q,,,question;see_heart;short
+ir_0140,"Quick question, can you show my heart rhythm now?",QUESTION_INTENT,SEE_HEART_Q,,,question;see_heart;short
+ir_0141,I'm using HeartBug at the moment. Can you show my heart rhythm now?,QUESTION_INTENT,SEE_HEART_Q,,,question;see_heart;long
+ir_0142,"Hey Bugsy, can I open See My Heart?",QUESTION_INTENT,SEE_HEART_Q,,,question;see_heart;short
+ir_0143,"I was wondering, can I open See My Heart?",QUESTION_INTENT,SEE_HEART_Q,,,question;see_heart;short
+ir_0144,I am not sure what to do next. Can I open See My Heart?,QUESTION_INTENT,SEE_HEART_Q,,,question;see_heart;long
+ir_0145,"Quick question, would you show the live graph?",QUESTION_INTENT,SEE_HEART_Q,,,question;see_heart;short
+ir_0146,Would you show the live graph?,QUESTION_INTENT,SEE_HEART_Q,,,question;see_heart;short
+ir_0147,Could you help me with this? Would you show the live graph?,QUESTION_INTENT,SEE_HEART_Q,,,question;see_heart;long
+ir_0148,"I was wondering, can you bring up my live heart trace?",QUESTION_INTENT,SEE_HEART_Q,,,question;see_heart;short
+ir_0149,"Bugsy, can you bring up my live heart trace?",QUESTION_INTENT,SEE_HEART_Q,,,question;see_heart;short
+ir_0150,"Before I get on with my day, can you bring up my live heart trace?",QUESTION_INTENT,SEE_HEART_Q,,,question;see_heart;long
+ir_0151,Can you remind me to reconnect the Bug in one hour?,QUESTION_INTENT,REMIND_RECONNECT_BUG_Q,,,question;reminder;short
+ir_0152,"Hey Bugsy, can you remind me to reconnect the Bug in one hour?",QUESTION_INTENT,REMIND_RECONNECT_BUG_Q,,,question;reminder;short
+ir_0154,"Bugsy, could you remind me later to connect HeartBug?",QUESTION_INTENT,REMIND_RECONNECT_BUG_Q,,,question;reminder;short
+ir_0155,"Quick question, could you remind me later to connect HeartBug?",QUESTION_INTENT,REMIND_RECONNECT_BUG_Q,,,question;reminder;short
+ir_0156,I'm using HeartBug at the moment. Could you remind me later to connect HeartBug?,QUESTION_INTENT,REMIND_RECONNECT_BUG_Q,,,question;reminder;long
+ir_0157,"Hey Bugsy, can you remind me to reconnect Bluetooth in 30 minutes?",QUESTION_INTENT,REMIND_RECONNECT_BUG_Q,,,question;reminder;short
+ir_0158,"I was wondering, can you remind me to reconnect Bluetooth in 30 minutes?",QUESTION_INTENT,REMIND_RECONNECT_BUG_Q,,,question;reminder;short
+ir_0159,I am not sure what to do next. Can you remind me to reconnect Bluetooth in 30 minutes?,QUESTION_INTENT,REMIND_RECONNECT_BUG_Q,,,question;reminder;long
+ir_0160,"Quick question, would you remind me to reconnect the leads?",QUESTION_INTENT,REMIND_RECONNECT_BUG_Q,,,question;reminder;short
+ir_0161,Would you remind me to reconnect the leads?,QUESTION_INTENT,REMIND_RECONNECT_BUG_Q,,,question;reminder;short
+ir_0162,Could you help me with this? Would you remind me to reconnect the leads?,QUESTION_INTENT,REMIND_RECONNECT_BUG_Q,,,question;reminder;long
+ir_0163,"I was wondering, can you remind me in 45 minutes to connect the device?",QUESTION_INTENT,REMIND_RECONNECT_BUG_Q,,,question;reminder;short
+ir_0164,"Bugsy, can you remind me in 45 minutes to connect the device?",QUESTION_INTENT,REMIND_RECONNECT_BUG_Q,,,question;reminder;short
+ir_0165,"Before I get on with my day, can you remind me in 45 minutes to connect the device?",QUESTION_INTENT,REMIND_RECONNECT_BUG_Q,,,question;reminder;long
+ir_0166,What is atrial fibrillation?,QUESTION_INTENT,GENERAL_Q,MEDICAL,,question;medical;short
+ir_0167,"Hey Bugsy, what is atrial fibrillation?",QUESTION_INTENT,GENERAL_Q,MEDICAL,,question;medical;short
+ir_0169,"Bugsy, what causes chest pain?",QUESTION_INTENT,GENERAL_Q,MEDICAL,,question;medical;short
+ir_0170,"Quick question, what causes chest pain?",QUESTION_INTENT,GENERAL_Q,MEDICAL,,question;medical;short
+ir_0171,I'm using HeartBug at the moment. What causes chest pain?,QUESTION_INTENT,GENERAL_Q,MEDICAL,,question;medical;long
+ir_0172,"Hey Bugsy, is dizziness a symptom of a heart problem?",QUESTION_INTENT,GENERAL_Q,MEDICAL,,question;medical;short
+ir_0173,"I was wondering, is dizziness a symptom of a heart problem?",QUESTION_INTENT,GENERAL_Q,MEDICAL,,question;medical;short
+ir_0174,I am not sure what to do next. Is dizziness a symptom of a heart problem?,QUESTION_INTENT,GENERAL_Q,MEDICAL,,question;medical;long
+ir_0175,"Quick question, what does shortness of breath mean?",QUESTION_INTENT,GENERAL_Q,MEDICAL,,question;medical;short
+ir_0176,What does shortness of breath mean?,QUESTION_INTENT,GENERAL_Q,MEDICAL,,question;medical;short
+ir_0177,Could you help me with this? What does shortness of breath mean?,QUESTION_INTENT,GENERAL_Q,MEDICAL,,question;medical;long
+ir_0178,"I was wondering, should I take medicine for palpitations?",QUESTION_INTENT,GENERAL_Q,MEDICAL,,question;medical;short
+ir_0179,"Bugsy, should I take medicine for palpitations?",QUESTION_INTENT,GENERAL_Q,MEDICAL,,question;medical;short
+ir_0180,"Before I get on with my day, should I take medicine for palpitations?",QUESTION_INTENT,GENERAL_Q,MEDICAL,,question;medical;long
+ir_0181,What is the capital of France?,QUESTION_INTENT,GENERAL_Q,NON_MEDICAL,,question;non_medical;short
+ir_0182,"Hey Bugsy, what is the capital of France?",QUESTION_INTENT,GENERAL_Q,NON_MEDICAL,,question;non_medical;short
+ir_0184,"Bugsy, who wrote Pride and Prejudice?",QUESTION_INTENT,GENERAL_Q,NON_MEDICAL,,question;non_medical;short
+ir_0185,"Quick question, who wrote Pride and Prejudice?",QUESTION_INTENT,GENERAL_Q,NON_MEDICAL,,question;non_medical;short
+ir_0186,I'm using HeartBug at the moment. Who wrote Pride and Prejudice?,QUESTION_INTENT,GENERAL_Q,NON_MEDICAL,,question;non_medical;long
+ir_0187,"Hey Bugsy, how far away is the moon?",QUESTION_INTENT,GENERAL_Q,NON_MEDICAL,,question;non_medical;short
+ir_0188,"I was wondering, how far away is the moon?",QUESTION_INTENT,GENERAL_Q,NON_MEDICAL,,question;non_medical;short
+ir_0189,I am not sure what to do next. How far away is the moon?,QUESTION_INTENT,GENERAL_Q,NON_MEDICAL,,question;non_medical;long
+ir_0190,"Quick question, what is the tallest building in the world?",QUESTION_INTENT,GENERAL_Q,NON_MEDICAL,,question;non_medical;short
+ir_0191,What is the tallest building in the world?,QUESTION_INTENT,GENERAL_Q,NON_MEDICAL,,question;non_medical;short
+ir_0192,Could you help me with this? What is the tallest building in the world?,QUESTION_INTENT,GENERAL_Q,NON_MEDICAL,,question;non_medical;long
+ir_0193,"I was wondering, what is the weather usually like in Sydney in June?",QUESTION_INTENT,GENERAL_Q,NON_MEDICAL,,question;non_medical;short
+ir_0194,"Bugsy, what is the weather usually like in Sydney in June?",QUESTION_INTENT,GENERAL_Q,NON_MEDICAL,,question;non_medical;short
+ir_0195,"Before I get on with my day, what is the weather usually like in Sydney in June?",QUESTION_INTENT,GENERAL_Q,NON_MEDICAL,,question;non_medical;long
+ir_0196,Can you repeat that?,QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_TALK,,question;bugsy_control;short
+ir_0197,"Hey Bugsy, can you repeat that?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_TALK,,question;bugsy_control;short
+ir_0199,"Bugsy, would you say that again?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_TALK,,question;bugsy_control;short
+ir_0200,"Quick question, would you say that again?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_TALK,,question;bugsy_control;short
+ir_0201,I'm using HeartBug at the moment. Would you say that again?,QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_TALK,,question;bugsy_control;long
+ir_0202,"Hey Bugsy, can you repeat what you just told me?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_TALK,,question;bugsy_control;short
+ir_0203,"I was wondering, can you repeat what you just told me?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_TALK,,question;bugsy_control;short
+ir_0204,I am not sure what to do next. Can you repeat what you just told me?,QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_TALK,,question;bugsy_control;long
+ir_0205,"Quick question, could you go over that one more time?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_TALK,,question;bugsy_control;short
+ir_0206,Could you go over that one more time?,QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_TALK,,question;bugsy_control;short
+ir_0207,Could you help me with this? Could you go over that one more time?,QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_TALK,,question;bugsy_control;long
+ir_0208,"I was wondering, can I hear your last answer again?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_TALK,,question;bugsy_control;short
+ir_0209,"Bugsy, can I hear your last answer again?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_TALK,,question;bugsy_control;short
+ir_0210,"Before I get on with my day, can I hear your last answer again?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_TALK,,question;bugsy_control;long
+ir_0211,Can you stop talking for a moment?,QUESTION_INTENT,BUGSY_CONTROL_Q,END_TALK,,question;bugsy_control;short
+ir_0212,"Hey Bugsy, can you stop talking for a moment?",QUESTION_INTENT,BUGSY_CONTROL_Q,END_TALK,,question;bugsy_control;short
+ir_0214,"Bugsy, would you be quiet now?",QUESTION_INTENT,BUGSY_CONTROL_Q,END_TALK,,question;bugsy_control;short
+ir_0215,"Quick question, would you be quiet now?",QUESTION_INTENT,BUGSY_CONTROL_Q,END_TALK,,question;bugsy_control;short
+ir_0216,I'm using HeartBug at the moment. Would you be quiet now?,QUESTION_INTENT,BUGSY_CONTROL_Q,END_TALK,,question;bugsy_control;long
+ir_0217,"Hey Bugsy, can you stop this conversation?",QUESTION_INTENT,BUGSY_CONTROL_Q,END_TALK,,question;bugsy_control;short
+ir_0218,"I was wondering, can you stop this conversation?",QUESTION_INTENT,BUGSY_CONTROL_Q,END_TALK,,question;bugsy_control;short
+ir_0219,I am not sure what to do next. Can you stop this conversation?,QUESTION_INTENT,BUGSY_CONTROL_Q,END_TALK,,question;bugsy_control;long
+ir_0220,"Quick question, can you finish speaking now?",QUESTION_INTENT,BUGSY_CONTROL_Q,END_TALK,,question;bugsy_control;short
+ir_0221,Can you finish speaking now?,QUESTION_INTENT,BUGSY_CONTROL_Q,END_TALK,,question;bugsy_control;short
+ir_0222,Could you help me with this? Can you finish speaking now?,QUESTION_INTENT,BUGSY_CONTROL_Q,END_TALK,,question;bugsy_control;long
+ir_0223,"I was wondering, could you stop the interaction?",QUESTION_INTENT,BUGSY_CONTROL_Q,END_TALK,,question;bugsy_control;short
+ir_0224,"Bugsy, could you stop the interaction?",QUESTION_INTENT,BUGSY_CONTROL_Q,END_TALK,,question;bugsy_control;short
+ir_0225,"Before I get on with my day, could you stop the interaction?",QUESTION_INTENT,BUGSY_CONTROL_Q,END_TALK,,question;bugsy_control;long
+ir_0226,Can you offer the manual recording again?,QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_MANUAL_RECORDING,,question;bugsy_control;recording;short
+ir_0227,"Hey Bugsy, can you offer the manual recording again?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_MANUAL_RECORDING,,question;bugsy_control;recording;short
+ir_0229,"Bugsy, could you repeat the recording option?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_MANUAL_RECORDING,,question;bugsy_control;recording;short
+ir_0230,"Quick question, could you repeat the recording option?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_MANUAL_RECORDING,,question;bugsy_control;recording;short
+ir_0231,I'm using HeartBug at the moment. Could you repeat the recording option?,QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_MANUAL_RECORDING,,question;bugsy_control;recording;long
+ir_0232,"Hey Bugsy, can we do the recording prompt again?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_MANUAL_RECORDING,,question;bugsy_control;recording;short
+ir_0233,"I was wondering, can we do the recording prompt again?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_MANUAL_RECORDING,,question;bugsy_control;recording;short
+ir_0234,I am not sure what to do next. Can we do the recording prompt again?,QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_MANUAL_RECORDING,,question;bugsy_control;recording;long
+ir_0235,"Quick question, would you ask me about recording again?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_MANUAL_RECORDING,,question;bugsy_control;recording;short
+ir_0236,Would you ask me about recording again?,QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_MANUAL_RECORDING,,question;bugsy_control;recording;short
+ir_0237,Could you help me with this? Would you ask me about recording again?,QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_MANUAL_RECORDING,,question;bugsy_control;recording;long
+ir_0238,"I was wondering, can you restart the manual recording question?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_MANUAL_RECORDING,,question;bugsy_control;recording;short
+ir_0239,"Bugsy, can you restart the manual recording question?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_MANUAL_RECORDING,,question;bugsy_control;recording;short
+ir_0240,"Before I get on with my day, can you restart the manual recording question?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_MANUAL_RECORDING,,question;bugsy_control;recording;long
+ir_0241,Can you offer the sticker order again?,QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_STICKER_ORDER,,question;bugsy_control;sticker;short
+ir_0242,"Hey Bugsy, can you offer the sticker order again?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_STICKER_ORDER,,question;bugsy_control;sticker;short
+ir_0244,"Bugsy, could you repeat the sticker order option?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_STICKER_ORDER,,question;bugsy_control;sticker;short
+ir_0245,"Quick question, could you repeat the sticker order option?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_STICKER_ORDER,,question;bugsy_control;sticker;short
+ir_0246,I'm using HeartBug at the moment. Could you repeat the sticker order option?,QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_STICKER_ORDER,,question;bugsy_control;sticker;long
+ir_0247,"Hey Bugsy, can we do the sticker order prompt again?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_STICKER_ORDER,,question;bugsy_control;sticker;short
+ir_0248,"I was wondering, can we do the sticker order prompt again?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_STICKER_ORDER,,question;bugsy_control;sticker;short
+ir_0249,I am not sure what to do next. Can we do the sticker order prompt again?,QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_STICKER_ORDER,,question;bugsy_control;sticker;long
+ir_0250,"Quick question, would you ask me about stickers again?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_STICKER_ORDER,,question;bugsy_control;sticker;short
+ir_0251,Would you ask me about stickers again?,QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_STICKER_ORDER,,question;bugsy_control;sticker;short
+ir_0252,Could you help me with this? Would you ask me about stickers again?,QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_STICKER_ORDER,,question;bugsy_control;sticker;long
+ir_0253,"I was wondering, can you restart the sticker order question?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_STICKER_ORDER,,question;bugsy_control;sticker;short
+ir_0254,"Bugsy, can you restart the sticker order question?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_STICKER_ORDER,,question;bugsy_control;sticker;short
+ir_0255,"Before I get on with my day, can you restart the sticker order question?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_STICKER_ORDER,,question;bugsy_control;sticker;long
+ir_0256,Can you offer the live heart trace again?,QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_SHOW_HEART_TRACE,,question;bugsy_control;see_heart;short
+ir_0257,"Hey Bugsy, can you offer the live heart trace again?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_SHOW_HEART_TRACE,,question;bugsy_control;see_heart;short
+ir_0259,"Bugsy, could you repeat the See My Heart option?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_SHOW_HEART_TRACE,,question;bugsy_control;see_heart;short
+ir_0260,"Quick question, could you repeat the See My Heart option?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_SHOW_HEART_TRACE,,question;bugsy_control;see_heart;short
+ir_0261,I'm using HeartBug at the moment. Could you repeat the See My Heart option?,QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_SHOW_HEART_TRACE,,question;bugsy_control;see_heart;long
+ir_0262,"Hey Bugsy, can we do the heart trace prompt again?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_SHOW_HEART_TRACE,,question;bugsy_control;see_heart;short
+ir_0263,"I was wondering, can we do the heart trace prompt again?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_SHOW_HEART_TRACE,,question;bugsy_control;see_heart;short
+ir_0264,I am not sure what to do next. Can we do the heart trace prompt again?,QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_SHOW_HEART_TRACE,,question;bugsy_control;see_heart;long
+ir_0265,"Quick question, would you ask me about showing my heart again?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_SHOW_HEART_TRACE,,question;bugsy_control;see_heart;short
+ir_0266,Would you ask me about showing my heart again?,QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_SHOW_HEART_TRACE,,question;bugsy_control;see_heart;short
+ir_0267,Could you help me with this? Would you ask me about showing my heart again?,QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_SHOW_HEART_TRACE,,question;bugsy_control;see_heart;long
+ir_0268,"I was wondering, can you restart the live trace question?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_SHOW_HEART_TRACE,,question;bugsy_control;see_heart;short
+ir_0269,"Bugsy, can you restart the live trace question?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_SHOW_HEART_TRACE,,question;bugsy_control;see_heart;short
+ir_0270,"Before I get on with my day, can you restart the live trace question?",QUESTION_INTENT,BUGSY_CONTROL_Q,REPEAT_SHOW_HEART_TRACE,,question;bugsy_control;see_heart;long
+ir_0271,How many monitoring days do I have left?,QUESTION_INTENT,PATIENT_ACCOUNT_Q,ENROLLMENT_REMAINING_DAYS,,question;patient_account;short
+ir_0272,"Hey Bugsy, how many monitoring days do I have left?",QUESTION_INTENT,PATIENT_ACCOUNT_Q,ENROLLMENT_REMAINING_DAYS,,question;patient_account;short
+ir_0274,"Bugsy, when does my monitoring end?",QUESTION_INTENT,PATIENT_ACCOUNT_Q,ENROLLMENT_REMAINING_DAYS,,question;patient_account;short
+ir_0275,"Quick question, when does my monitoring end?",QUESTION_INTENT,PATIENT_ACCOUNT_Q,ENROLLMENT_REMAINING_DAYS,,question;patient_account;short
+ir_0276,I'm using HeartBug at the moment. When does my monitoring end?,QUESTION_INTENT,PATIENT_ACCOUNT_Q,ENROLLMENT_REMAINING_DAYS,,question;patient_account;long
+ir_0277,"Hey Bugsy, how long is left in my enrollment?",QUESTION_INTENT,PATIENT_ACCOUNT_Q,ENROLLMENT_REMAINING_DAYS,,question;patient_account;short
+ir_0278,"I was wondering, how long is left in my enrollment?",QUESTION_INTENT,PATIENT_ACCOUNT_Q,ENROLLMENT_REMAINING_DAYS,,question;patient_account;short
+ir_0279,I am not sure what to do next. How long is left in my enrollment?,QUESTION_INTENT,PATIENT_ACCOUNT_Q,ENROLLMENT_REMAINING_DAYS,,question;patient_account;long
+ir_0280,"Quick question, can you tell me my remaining monitoring period?",QUESTION_INTENT,PATIENT_ACCOUNT_Q,ENROLLMENT_REMAINING_DAYS,,question;patient_account;short
+ir_0281,Can you tell me my remaining monitoring period?,QUESTION_INTENT,PATIENT_ACCOUNT_Q,ENROLLMENT_REMAINING_DAYS,,question;patient_account;short
+ir_0282,Could you help me with this? Can you tell me my remaining monitoring period?,QUESTION_INTENT,PATIENT_ACCOUNT_Q,ENROLLMENT_REMAINING_DAYS,,question;patient_account;long
+ir_0283,"I was wondering, what is my last day wearing HeartBug?",QUESTION_INTENT,PATIENT_ACCOUNT_Q,ENROLLMENT_REMAINING_DAYS,,question;patient_account;short
+ir_0284,"Bugsy, what is my last day wearing HeartBug?",QUESTION_INTENT,PATIENT_ACCOUNT_Q,ENROLLMENT_REMAINING_DAYS,,question;patient_account;short
+ir_0285,"Before I get on with my day, what is my last day wearing HeartBug?",QUESTION_INTENT,PATIENT_ACCOUNT_Q,ENROLLMENT_REMAINING_DAYS,,question;patient_account;long
+ir_0286,What profile details do you have for me?,QUESTION_INTENT,PATIENT_ACCOUNT_Q,PROFILE_DETAILS,,question;patient_account;short
+ir_0287,"Hey Bugsy, what profile details do you have for me?",QUESTION_INTENT,PATIENT_ACCOUNT_Q,PROFILE_DETAILS,,question;patient_account;short
+ir_0289,"Bugsy, what is my referring doctor's name?",QUESTION_INTENT,PATIENT_ACCOUNT_Q,PROFILE_DETAILS,,question;patient_account;short
+ir_0290,"Quick question, what is my referring doctor's name?",QUESTION_INTENT,PATIENT_ACCOUNT_Q,PROFILE_DETAILS,,question;patient_account;short
+ir_0291,I'm using HeartBug at the moment. What is my referring doctor's name?,QUESTION_INTENT,PATIENT_ACCOUNT_Q,PROFILE_DETAILS,,question;patient_account;long
+ir_0292,"Hey Bugsy, can you tell me the clinic listed on my account?",QUESTION_INTENT,PATIENT_ACCOUNT_Q,PROFILE_DETAILS,,question;patient_account;short
+ir_0293,"I was wondering, can you tell me the clinic listed on my account?",QUESTION_INTENT,PATIENT_ACCOUNT_Q,PROFILE_DETAILS,,question;patient_account;short
+ir_0294,I am not sure what to do next. Can you tell me the clinic listed on my account?,QUESTION_INTENT,PATIENT_ACCOUNT_Q,PROFILE_DETAILS,,question;patient_account;long
+ir_0295,"Quick question, what phone number is on my profile?",QUESTION_INTENT,PATIENT_ACCOUNT_Q,PROFILE_DETAILS,,question;patient_account;short
+ir_0296,What phone number is on my profile?,QUESTION_INTENT,PATIENT_ACCOUNT_Q,PROFILE_DETAILS,,question;patient_account;short
+ir_0297,Could you help me with this? What phone number is on my profile?,QUESTION_INTENT,PATIENT_ACCOUNT_Q,PROFILE_DETAILS,,question;patient_account;long
+ir_0298,"I was wondering, can you check my patient details?",QUESTION_INTENT,PATIENT_ACCOUNT_Q,PROFILE_DETAILS,,question;patient_account;short
+ir_0299,"Bugsy, can you check my patient details?",QUESTION_INTENT,PATIENT_ACCOUNT_Q,PROFILE_DETAILS,,question;patient_account;short
+ir_0300,"Before I get on with my day, can you check my patient details?",QUESTION_INTENT,PATIENT_ACCOUNT_Q,PROFILE_DETAILS,,question;patient_account;long
+ir_0301,Is my HeartBug connected?,QUESTION_INTENT,CONNECTIVITY_Q,,,question;connectivity;short
+ir_0302,"Hey Bugsy, is my HeartBug connected?",QUESTION_INTENT,CONNECTIVITY_Q,,,question;connectivity;short
+ir_0304,"Bugsy, is Bluetooth working right now?",QUESTION_INTENT,CONNECTIVITY_Q,,,question;connectivity;short
+ir_0305,"Quick question, is Bluetooth working right now?",QUESTION_INTENT,CONNECTIVITY_Q,,,question;connectivity;short
+ir_0306,I'm using HeartBug at the moment. Is Bluetooth working right now?,QUESTION_INTENT,CONNECTIVITY_Q,,,question;connectivity;long
+ir_0307,"Hey Bugsy, are my leads connected?",QUESTION_INTENT,CONNECTIVITY_Q,,,question;connectivity;short
+ir_0308,"I was wondering, are my leads connected?",QUESTION_INTENT,CONNECTIVITY_Q,,,question;connectivity;short
+ir_0309,I am not sure what to do next. Are my leads connected?,QUESTION_INTENT,CONNECTIVITY_Q,,,question;connectivity;long
+ir_0310,"Quick question, is my phone online?",QUESTION_INTENT,CONNECTIVITY_Q,,,question;connectivity;short
+ir_0311,Is my phone online?,QUESTION_INTENT,CONNECTIVITY_Q,,,question;connectivity;short
+ir_0312,Could you help me with this? Is my phone online?,QUESTION_INTENT,CONNECTIVITY_Q,,,question;connectivity;long
+ir_0313,"I was wondering, is the device still synced?",QUESTION_INTENT,CONNECTIVITY_Q,,,question;connectivity;short
+ir_0314,"Bugsy, is the device still synced?",QUESTION_INTENT,CONNECTIVITY_Q,,,question;connectivity;short
+ir_0315,"Before I get on with my day, is the device still synced?",QUESTION_INTENT,CONNECTIVITY_Q,,,question;connectivity;long
+ir_0316,How do I contact HeartBug support?,QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_HEARTBUG,,question;contact;short
+ir_0317,"Hey Bugsy, how do I contact HeartBug support?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_HEARTBUG,,question;contact;short
+ir_0319,"Bugsy, can I call patient care?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_HEARTBUG,,question;contact;short
+ir_0320,"Quick question, can I call patient care?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_HEARTBUG,,question;contact;short
+ir_0321,I'm using HeartBug at the moment. Can I call patient care?,QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_HEARTBUG,,question;contact;long
+ir_0322,"Hey Bugsy, what is the HeartBug support number?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_HEARTBUG,,question;contact;short
+ir_0323,"I was wondering, what is the HeartBug support number?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_HEARTBUG,,question;contact;short
+ir_0324,I am not sure what to do next. What is the HeartBug support number?,QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_HEARTBUG,,question;contact;long
+ir_0325,"Quick question, how can I reach the HeartBug team?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_HEARTBUG,,question;contact;short
+ir_0326,How can I reach the HeartBug team?,QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_HEARTBUG,,question;contact;short
+ir_0327,Could you help me with this? How can I reach the HeartBug team?,QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_HEARTBUG,,question;contact;long
+ir_0328,"I was wondering, can you help me contact support?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_HEARTBUG,,question;contact;short
+ir_0329,"Bugsy, can you help me contact support?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_HEARTBUG,,question;contact;short
+ir_0330,"Before I get on with my day, can you help me contact support?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_HEARTBUG,,question;contact;long
+ir_0331,Should I call 000?,QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_EMERGENCY,,question;contact;emergency;short
+ir_0332,"Hey Bugsy, should I call 000?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_EMERGENCY,,question;contact;emergency;short
+ir_0334,"Bugsy, how do I contact emergency services?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_EMERGENCY,,question;contact;emergency;short
+ir_0335,"Quick question, how do I contact emergency services?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_EMERGENCY,,question;contact;emergency;short
+ir_0336,I'm using HeartBug at the moment. How do I contact emergency services?,QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_EMERGENCY,,question;contact;emergency;long
+ir_0337,"Hey Bugsy, can I call an ambulance from here?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_EMERGENCY,,question;contact;emergency;short
+ir_0338,"I was wondering, can I call an ambulance from here?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_EMERGENCY,,question;contact;emergency;short
+ir_0339,I am not sure what to do next. Can I call an ambulance from here?,QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_EMERGENCY,,question;contact;emergency;long
+ir_0340,"Quick question, should emergency care be contacted?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_EMERGENCY,,question;contact;emergency;short
+ir_0341,Should emergency care be contacted?,QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_EMERGENCY,,question;contact;emergency;short
+ir_0342,Could you help me with this? Should emergency care be contacted?,QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_EMERGENCY,,question;contact;emergency;long
+ir_0343,"I was wondering, can you help me reach emergency services?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_EMERGENCY,,question;contact;emergency;short
+ir_0344,"Bugsy, can you help me reach emergency services?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_EMERGENCY,,question;contact;emergency;short
+ir_0345,"Before I get on with my day, can you help me reach emergency services?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_EMERGENCY,,question;contact;emergency;long
+ir_0346,How do I contact my clinic?,QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_CLINIC,,question;contact;clinic;short
+ir_0347,"Hey Bugsy, how do I contact my clinic?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_CLINIC,,question;contact;clinic;short
+ir_0349,"Bugsy, can I call my doctor?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_CLINIC,,question;contact;clinic;short
+ir_0350,"Quick question, can I call my doctor?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_CLINIC,,question;contact;clinic;short
+ir_0351,I'm using HeartBug at the moment. Can I call my doctor?,QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_CLINIC,,question;contact;clinic;long
+ir_0352,"Hey Bugsy, what is the clinic phone number?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_CLINIC,,question;contact;clinic;short
+ir_0353,"I was wondering, what is the clinic phone number?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_CLINIC,,question;contact;clinic;short
+ir_0354,I am not sure what to do next. What is the clinic phone number?,QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_CLINIC,,question;contact;clinic;long
+ir_0355,"Quick question, how can I reach the practice?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_CLINIC,,question;contact;clinic;short
+ir_0356,How can I reach the practice?,QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_CLINIC,,question;contact;clinic;short
+ir_0357,Could you help me with this? How can I reach the practice?,QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_CLINIC,,question;contact;clinic;long
+ir_0358,"I was wondering, can you help me contact the clinic?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_CLINIC,,question;contact;clinic;short
+ir_0359,"Bugsy, can you help me contact the clinic?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_CLINIC,,question;contact;clinic;short
+ir_0360,"Before I get on with my day, can you help me contact the clinic?",QUESTION_INTENT,CONTACT_MOBILE_Q,CONTACT_CLINIC,,question;contact;clinic;long
+ir_0361,Can I speak to a human?,QUESTION_INTENT,ASKING_HUMAN_Q,,,question;human;short
+ir_0362,"Hey Bugsy, can I speak to a human?",QUESTION_INTENT,ASKING_HUMAN_Q,,,question;human;short
+ir_0364,"Bugsy, can you transfer me to a real person?",QUESTION_INTENT,ASKING_HUMAN_Q,,,question;human;short
+ir_0365,"Quick question, can you transfer me to a real person?",QUESTION_INTENT,ASKING_HUMAN_Q,,,question;human;short
+ir_0366,I'm using HeartBug at the moment. Can you transfer me to a real person?,QUESTION_INTENT,ASKING_HUMAN_Q,,,question;human;long
+ir_0367,"Hey Bugsy, could someone from support help me?",QUESTION_INTENT,ASKING_HUMAN_Q,,,question;human;short
+ir_0368,"I was wondering, could someone from support help me?",QUESTION_INTENT,ASKING_HUMAN_Q,,,question;human;short
+ir_0369,I am not sure what to do next. Could someone from support help me?,QUESTION_INTENT,ASKING_HUMAN_Q,,,question;human;long
+ir_0370,"Quick question, can I talk to patient care instead?",QUESTION_INTENT,ASKING_HUMAN_Q,,,question;human;short
+ir_0371,Can I talk to patient care instead?,QUESTION_INTENT,ASKING_HUMAN_Q,,,question;human;short
+ir_0372,Could you help me with this? Can I talk to patient care instead?,QUESTION_INTENT,ASKING_HUMAN_Q,,,question;human;long
+ir_0373,"I was wondering, is there a person I can speak with?",QUESTION_INTENT,ASKING_HUMAN_Q,,,question;human;short
+ir_0374,"Bugsy, is there a person I can speak with?",QUESTION_INTENT,ASKING_HUMAN_Q,,,question;human;short
+ir_0375,"Before I get on with my day, is there a person I can speak with?",QUESTION_INTENT,ASKING_HUMAN_Q,,,question;human;long
+ir_0376,Start a manual recording now.,COMMAND_INTENT,MANUAL_RECORDING_CMD,,,command;recording;short
+ir_0377,"Hey Bugsy, start a manual recording now.",COMMAND_INTENT,MANUAL_RECORDING_CMD,,,command;recording;short
+ir_0379,"Bugsy, make a recording for me.",COMMAND_INTENT,MANUAL_RECORDING_CMD,,,command;recording;short
+ir_0380,Please make a recording for me.,COMMAND_INTENT,MANUAL_RECORDING_CMD,,,command;recording;short
+ir_0381,I'm using HeartBug at the moment. Make a recording for me.,COMMAND_INTENT,MANUAL_RECORDING_CMD,,,command;recording;long
+ir_0382,"Hey Bugsy, record this moment.",COMMAND_INTENT,MANUAL_RECORDING_CMD,,,command;recording;short
+ir_0383,"When you can, please record this moment.",COMMAND_INTENT,MANUAL_RECORDING_CMD,,,command;recording;short
+ir_0384,Can you help me out? Record this moment.,COMMAND_INTENT,MANUAL_RECORDING_CMD,,,command;recording;long
+ir_0385,Please begin a manual recording.,COMMAND_INTENT,MANUAL_RECORDING_CMD,,,command;recording;short
+ir_0386,Begin a manual recording.,COMMAND_INTENT,MANUAL_RECORDING_CMD,,,command;recording;short
+ir_0387,"Before I move on, begin a manual recording.",COMMAND_INTENT,MANUAL_RECORDING_CMD,,,command;recording;long
+ir_0388,"When you can, please capture a recording now.",COMMAND_INTENT,MANUAL_RECORDING_CMD,,,command;recording;short
+ir_0389,"Bugsy, capture a recording now.",COMMAND_INTENT,MANUAL_RECORDING_CMD,,,command;recording;short
+ir_0390,I need this sorted now. Capture a recording now.,COMMAND_INTENT,MANUAL_RECORDING_CMD,,,command;recording;long
+ir_0391,Order more stickers.,COMMAND_INTENT,STICKER_ORDER_CMD,,,command;sticker;short
+ir_0392,"Hey Bugsy, order more stickers.",COMMAND_INTENT,STICKER_ORDER_CMD,,,command;sticker;short
+ir_0394,"Bugsy, send me replacement patches.",COMMAND_INTENT,STICKER_ORDER_CMD,,,command;sticker;short
+ir_0395,Please send me replacement patches.,COMMAND_INTENT,STICKER_ORDER_CMD,,,command;sticker;short
+ir_0396,I'm using HeartBug at the moment. Send me replacement patches.,COMMAND_INTENT,STICKER_ORDER_CMD,,,command;sticker;long
+ir_0397,"Hey Bugsy, start a sticker order.",COMMAND_INTENT,STICKER_ORDER_CMD,,,command;sticker;short
+ir_0398,"When you can, please start a sticker order.",COMMAND_INTENT,STICKER_ORDER_CMD,,,command;sticker;short
+ir_0399,Can you help me out? Start a sticker order.,COMMAND_INTENT,STICKER_ORDER_CMD,,,command;sticker;long
+ir_0400,Please get new HeartBug stickers for me.,COMMAND_INTENT,STICKER_ORDER_CMD,,,command;sticker;short
+ir_0401,Get new HeartBug stickers for me.,COMMAND_INTENT,STICKER_ORDER_CMD,,,command;sticker;short
+ir_0402,"Before I move on, get new HeartBug stickers for me.",COMMAND_INTENT,STICKER_ORDER_CMD,,,command;sticker;long
+ir_0403,"When you can, please place an order for more patches.",COMMAND_INTENT,STICKER_ORDER_CMD,,,command;sticker;short
+ir_0404,"Bugsy, place an order for more patches.",COMMAND_INTENT,STICKER_ORDER_CMD,,,command;sticker;short
+ir_0405,I need this sorted now. Place an order for more patches.,COMMAND_INTENT,STICKER_ORDER_CMD,,,command;sticker;long
+ir_0406,Show my heart trace.,COMMAND_INTENT,SHOW_HEART_TRACE_CMD,,,command;see_heart;short
+ir_0407,"Hey Bugsy, show my heart trace.",COMMAND_INTENT,SHOW_HEART_TRACE_CMD,,,command;see_heart;short
+ir_0409,"Bugsy, open See My Heart.",COMMAND_INTENT,SHOW_HEART_TRACE_CMD,,,command;see_heart;short
+ir_0410,Please open See My Heart.,COMMAND_INTENT,SHOW_HEART_TRACE_CMD,,,command;see_heart;short
+ir_0411,I'm using HeartBug at the moment. Open See My Heart.,COMMAND_INTENT,SHOW_HEART_TRACE_CMD,,,command;see_heart;long
+ir_0412,"Hey Bugsy, bring up the live heart graph.",COMMAND_INTENT,SHOW_HEART_TRACE_CMD,,,command;see_heart;short
+ir_0413,"When you can, please bring up the live heart graph.",COMMAND_INTENT,SHOW_HEART_TRACE_CMD,,,command;see_heart;short
+ir_0414,Can you help me out? Bring up the live heart graph.,COMMAND_INTENT,SHOW_HEART_TRACE_CMD,,,command;see_heart;long
+ir_0415,Please show my live rhythm.,COMMAND_INTENT,SHOW_HEART_TRACE_CMD,,,command;see_heart;short
+ir_0416,Show my live rhythm.,COMMAND_INTENT,SHOW_HEART_TRACE_CMD,,,command;see_heart;short
+ir_0417,"Before I move on, show my live rhythm.",COMMAND_INTENT,SHOW_HEART_TRACE_CMD,,,command;see_heart;long
+ir_0418,"When you can, please display the heart trace now.",COMMAND_INTENT,SHOW_HEART_TRACE_CMD,,,command;see_heart;short
+ir_0419,"Bugsy, display the heart trace now.",COMMAND_INTENT,SHOW_HEART_TRACE_CMD,,,command;see_heart;short
+ir_0420,I need this sorted now. Display the heart trace now.,COMMAND_INTENT,SHOW_HEART_TRACE_CMD,,,command;see_heart;long
+ir_0421,Remind me to reconnect the Bug in 45 minutes.,COMMAND_INTENT,REMIND_RECONNECT_BUG_CMD,,,command;reminder;short
+ir_0422,"Hey Bugsy, remind me to reconnect the Bug in 45 minutes.",COMMAND_INTENT,REMIND_RECONNECT_BUG_CMD,,,command;reminder;short
+ir_0424,"Bugsy, set a reminder to connect HeartBug in one hour.",COMMAND_INTENT,REMIND_RECONNECT_BUG_CMD,,,command;reminder;short
+ir_0425,Please set a reminder to connect HeartBug in one hour.,COMMAND_INTENT,REMIND_RECONNECT_BUG_CMD,,,command;reminder;short
+ir_0426,I'm using HeartBug at the moment. Set a reminder to connect HeartBug in one hour.,COMMAND_INTENT,REMIND_RECONNECT_BUG_CMD,,,command;reminder;long
+ir_0427,"Hey Bugsy, remind me to turn Bluetooth back on in 30 minutes.",COMMAND_INTENT,REMIND_RECONNECT_BUG_CMD,,,command;reminder;short
+ir_0428,"When you can, please remind me to turn Bluetooth back on in 30 minutes.",COMMAND_INTENT,REMIND_RECONNECT_BUG_CMD,,,command;reminder;short
+ir_0429,Can you help me out? Remind me to turn Bluetooth back on in 30 minutes.,COMMAND_INTENT,REMIND_RECONNECT_BUG_CMD,,,command;reminder;long
+ir_0430,Please remind me later to reconnect the leads.,COMMAND_INTENT,REMIND_RECONNECT_BUG_CMD,,,command;reminder;short
+ir_0431,Remind me later to reconnect the leads.,COMMAND_INTENT,REMIND_RECONNECT_BUG_CMD,,,command;reminder;short
+ir_0432,"Before I move on, remind me later to reconnect the leads.",COMMAND_INTENT,REMIND_RECONNECT_BUG_CMD,,,command;reminder;long
+ir_0433,"When you can, please create a reminder to reconnect the device.",COMMAND_INTENT,REMIND_RECONNECT_BUG_CMD,,,command;reminder;short
+ir_0434,"Bugsy, create a reminder to reconnect the device.",COMMAND_INTENT,REMIND_RECONNECT_BUG_CMD,,,command;reminder;short
+ir_0435,I need this sorted now. Create a reminder to reconnect the device.,COMMAND_INTENT,REMIND_RECONNECT_BUG_CMD,,,command;reminder;long
+ir_0436,Cancel the sticker order.,COMMAND_INTENT,CANCEL_STICKER_ORDER_CMD,,,command;cancel;sticker;short
+ir_0437,"Hey Bugsy, cancel the sticker order.",COMMAND_INTENT,CANCEL_STICKER_ORDER_CMD,,,command;cancel;sticker;short
+ir_0439,"Bugsy, do not order those patches.",COMMAND_INTENT,CANCEL_STICKER_ORDER_CMD,,,command;cancel;sticker;short
+ir_0440,Please do not order those patches.,COMMAND_INTENT,CANCEL_STICKER_ORDER_CMD,,,command;cancel;sticker;short
+ir_0441,I'm using HeartBug at the moment. Do not order those patches.,COMMAND_INTENT,CANCEL_STICKER_ORDER_CMD,,,command;cancel;sticker;long
+ir_0442,"Hey Bugsy, stop the sticker request.",COMMAND_INTENT,CANCEL_STICKER_ORDER_CMD,,,command;cancel;sticker;short
+ir_0443,"When you can, please stop the sticker request.",COMMAND_INTENT,CANCEL_STICKER_ORDER_CMD,,,command;cancel;sticker;short
+ir_0444,Can you help me out? Stop the sticker request.,COMMAND_INTENT,CANCEL_STICKER_ORDER_CMD,,,command;cancel;sticker;long
+ir_0445,Please forget the replacement sticker order.,COMMAND_INTENT,CANCEL_STICKER_ORDER_CMD,,,command;cancel;sticker;short
+ir_0446,Forget the replacement sticker order.,COMMAND_INTENT,CANCEL_STICKER_ORDER_CMD,,,command;cancel;sticker;short
+ir_0447,"Before I move on, forget the replacement sticker order.",COMMAND_INTENT,CANCEL_STICKER_ORDER_CMD,,,command;cancel;sticker;long
+ir_0448,"When you can, please leave the sticker order for now.",COMMAND_INTENT,CANCEL_STICKER_ORDER_CMD,,,command;cancel;sticker;short
+ir_0449,"Bugsy, leave the sticker order for now.",COMMAND_INTENT,CANCEL_STICKER_ORDER_CMD,,,command;cancel;sticker;short
+ir_0450,I need this sorted now. Leave the sticker order for now.,COMMAND_INTENT,CANCEL_STICKER_ORDER_CMD,,,command;cancel;sticker;long
+ir_0451,Cancel the manual recording.,COMMAND_INTENT,CANCEL_MANUAL_RECORDING_CMD,,,command;cancel;recording;short
+ir_0452,"Hey Bugsy, cancel the manual recording.",COMMAND_INTENT,CANCEL_MANUAL_RECORDING_CMD,,,command;cancel;recording;short
+ir_0454,"Bugsy, do not start that recording.",COMMAND_INTENT,CANCEL_MANUAL_RECORDING_CMD,,,command;cancel;recording;short
+ir_0455,Please do not start that recording.,COMMAND_INTENT,CANCEL_MANUAL_RECORDING_CMD,,,command;cancel;recording;short
+ir_0456,I'm using HeartBug at the moment. Do not start that recording.,COMMAND_INTENT,CANCEL_MANUAL_RECORDING_CMD,,,command;cancel;recording;long
+ir_0457,"Hey Bugsy, stop the recording request.",COMMAND_INTENT,CANCEL_MANUAL_RECORDING_CMD,,,command;cancel;recording;short
+ir_0458,"When you can, please stop the recording request.",COMMAND_INTENT,CANCEL_MANUAL_RECORDING_CMD,,,command;cancel;recording;short
+ir_0459,Can you help me out? Stop the recording request.,COMMAND_INTENT,CANCEL_MANUAL_RECORDING_CMD,,,command;cancel;recording;long
+ir_0460,Please forget the recording for now.,COMMAND_INTENT,CANCEL_MANUAL_RECORDING_CMD,,,command;cancel;recording;short
+ir_0461,Forget the recording for now.,COMMAND_INTENT,CANCEL_MANUAL_RECORDING_CMD,,,command;cancel;recording;short
+ir_0462,"Before I move on, forget the recording for now.",COMMAND_INTENT,CANCEL_MANUAL_RECORDING_CMD,,,command;cancel;recording;long
+ir_0463,"When you can, please leave the recording for now.",COMMAND_INTENT,CANCEL_MANUAL_RECORDING_CMD,,,command;cancel;recording;short
+ir_0464,"Bugsy, leave the recording for now.",COMMAND_INTENT,CANCEL_MANUAL_RECORDING_CMD,,,command;cancel;recording;short
+ir_0465,I need this sorted now. Leave the recording for now.,COMMAND_INTENT,CANCEL_MANUAL_RECORDING_CMD,,,command;cancel;recording;long
+ir_0466,Cancel showing my heart trace.,COMMAND_INTENT,CANCEL_SHOW_HEART_TRACE_CMD,,,command;cancel;see_heart;short
+ir_0467,"Hey Bugsy, cancel showing my heart trace.",COMMAND_INTENT,CANCEL_SHOW_HEART_TRACE_CMD,,,command;cancel;see_heart;short
+ir_0469,"Bugsy, do not open See My Heart.",COMMAND_INTENT,CANCEL_SHOW_HEART_TRACE_CMD,,,command;cancel;see_heart;short
+ir_0470,Please do not open See My Heart.,COMMAND_INTENT,CANCEL_SHOW_HEART_TRACE_CMD,,,command;cancel;see_heart;short
+ir_0471,I'm using HeartBug at the moment. Do not open See My Heart.,COMMAND_INTENT,CANCEL_SHOW_HEART_TRACE_CMD,,,command;cancel;see_heart;long
+ir_0472,"Hey Bugsy, stop the live graph request.",COMMAND_INTENT,CANCEL_SHOW_HEART_TRACE_CMD,,,command;cancel;see_heart;short
+ir_0473,"When you can, please stop the live graph request.",COMMAND_INTENT,CANCEL_SHOW_HEART_TRACE_CMD,,,command;cancel;see_heart;short
+ir_0474,Can you help me out? Stop the live graph request.,COMMAND_INTENT,CANCEL_SHOW_HEART_TRACE_CMD,,,command;cancel;see_heart;long
+ir_0475,Please forget showing the heart trace.,COMMAND_INTENT,CANCEL_SHOW_HEART_TRACE_CMD,,,command;cancel;see_heart;short
+ir_0476,Forget showing the heart trace.,COMMAND_INTENT,CANCEL_SHOW_HEART_TRACE_CMD,,,command;cancel;see_heart;short
+ir_0477,"Before I move on, forget showing the heart trace.",COMMAND_INTENT,CANCEL_SHOW_HEART_TRACE_CMD,,,command;cancel;see_heart;long
+ir_0478,"When you can, please leave the live trace closed for now.",COMMAND_INTENT,CANCEL_SHOW_HEART_TRACE_CMD,,,command;cancel;see_heart;short
+ir_0479,"Bugsy, leave the live trace closed for now.",COMMAND_INTENT,CANCEL_SHOW_HEART_TRACE_CMD,,,command;cancel;see_heart;short
+ir_0480,I need this sorted now. Leave the live trace closed for now.,COMMAND_INTENT,CANCEL_SHOW_HEART_TRACE_CMD,,,command;cancel;see_heart;long
+ir_0481,Cancel the reconnect reminder.,COMMAND_INTENT,CANCEL_REMIND_RECONNECT_BUG_CMD,,,command;cancel;reminder;short
+ir_0482,"Hey Bugsy, cancel the reconnect reminder.",COMMAND_INTENT,CANCEL_REMIND_RECONNECT_BUG_CMD,,,command;cancel;reminder;short
+ir_0484,"Bugsy, do not remind me to reconnect.",COMMAND_INTENT,CANCEL_REMIND_RECONNECT_BUG_CMD,,,command;cancel;reminder;short
+ir_0485,Please do not remind me to reconnect.,COMMAND_INTENT,CANCEL_REMIND_RECONNECT_BUG_CMD,,,command;cancel;reminder;short
+ir_0486,I'm using HeartBug at the moment. Do not remind me to reconnect.,COMMAND_INTENT,CANCEL_REMIND_RECONNECT_BUG_CMD,,,command;cancel;reminder;long
+ir_0487,"Hey Bugsy, stop that reconnect reminder.",COMMAND_INTENT,CANCEL_REMIND_RECONNECT_BUG_CMD,,,command;cancel;reminder;short
+ir_0488,"When you can, please stop that reconnect reminder.",COMMAND_INTENT,CANCEL_REMIND_RECONNECT_BUG_CMD,,,command;cancel;reminder;short
+ir_0489,Can you help me out? Stop that reconnect reminder.,COMMAND_INTENT,CANCEL_REMIND_RECONNECT_BUG_CMD,,,command;cancel;reminder;long
+ir_0490,Please forget the Bluetooth reminder.,COMMAND_INTENT,CANCEL_REMIND_RECONNECT_BUG_CMD,,,command;cancel;reminder;short
+ir_0491,Forget the Bluetooth reminder.,COMMAND_INTENT,CANCEL_REMIND_RECONNECT_BUG_CMD,,,command;cancel;reminder;short
+ir_0492,"Before I move on, forget the Bluetooth reminder.",COMMAND_INTENT,CANCEL_REMIND_RECONNECT_BUG_CMD,,,command;cancel;reminder;long
+ir_0493,"When you can, please leave the reconnect reminder off for now.",COMMAND_INTENT,CANCEL_REMIND_RECONNECT_BUG_CMD,,,command;cancel;reminder;short
+ir_0494,"Bugsy, leave the reconnect reminder off for now.",COMMAND_INTENT,CANCEL_REMIND_RECONNECT_BUG_CMD,,,command;cancel;reminder;short
+ir_0495,I need this sorted now. Leave the reconnect reminder off for now.,COMMAND_INTENT,CANCEL_REMIND_RECONNECT_BUG_CMD,,,command;cancel;reminder;long
+ir_0496,Repeat what you just said.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_TALK,,command;bugsy_control;short
+ir_0497,"Hey Bugsy, repeat what you just said.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_TALK,,command;bugsy_control;short
+ir_0499,"Bugsy, say that again.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_TALK,,command;bugsy_control;short
+ir_0500,Please say that again.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_TALK,,command;bugsy_control;short
+ir_0501,I'm using HeartBug at the moment. Say that again.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_TALK,,command;bugsy_control;long
+ir_0502,"Hey Bugsy, repeat the last answer.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_TALK,,command;bugsy_control;short
+ir_0503,"When you can, please repeat the last answer.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_TALK,,command;bugsy_control;short
+ir_0504,Can you help me out? Repeat the last answer.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_TALK,,command;bugsy_control;long
+ir_0505,Please tell me your last response again.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_TALK,,command;bugsy_control;short
+ir_0506,Tell me your last response again.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_TALK,,command;bugsy_control;short
+ir_0507,"Before I move on, tell me your last response again.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_TALK,,command;bugsy_control;long
+ir_0508,"When you can, please go over that again.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_TALK,,command;bugsy_control;short
+ir_0509,"Bugsy, go over that again.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_TALK,,command;bugsy_control;short
+ir_0510,I need this sorted now. Go over that again.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_TALK,,command;bugsy_control;long
+ir_0511,Stop talking now.,COMMAND_INTENT,BUGSY_CONTROL_CMD,END_TALK,,command;bugsy_control;short
+ir_0512,"Hey Bugsy, stop talking now.",COMMAND_INTENT,BUGSY_CONTROL_CMD,END_TALK,,command;bugsy_control;short
+ir_0514,"Bugsy, end this conversation.",COMMAND_INTENT,BUGSY_CONTROL_CMD,END_TALK,,command;bugsy_control;short
+ir_0515,Please end this conversation.,COMMAND_INTENT,BUGSY_CONTROL_CMD,END_TALK,,command;bugsy_control;short
+ir_0516,I'm using HeartBug at the moment. End this conversation.,COMMAND_INTENT,BUGSY_CONTROL_CMD,END_TALK,,command;bugsy_control;long
+ir_0517,"Hey Bugsy, be quiet for now.",COMMAND_INTENT,BUGSY_CONTROL_CMD,END_TALK,,command;bugsy_control;short
+ir_0518,"When you can, please be quiet for now.",COMMAND_INTENT,BUGSY_CONTROL_CMD,END_TALK,,command;bugsy_control;short
+ir_0519,Can you help me out? Be quiet for now.,COMMAND_INTENT,BUGSY_CONTROL_CMD,END_TALK,,command;bugsy_control;long
+ir_0520,Please stop this interaction.,COMMAND_INTENT,BUGSY_CONTROL_CMD,END_TALK,,command;bugsy_control;short
+ir_0521,Stop this interaction.,COMMAND_INTENT,BUGSY_CONTROL_CMD,END_TALK,,command;bugsy_control;short
+ir_0522,"Before I move on, stop this interaction.",COMMAND_INTENT,BUGSY_CONTROL_CMD,END_TALK,,command;bugsy_control;long
+ir_0523,"When you can, please finish speaking for now.",COMMAND_INTENT,BUGSY_CONTROL_CMD,END_TALK,,command;bugsy_control;short
+ir_0524,"Bugsy, finish speaking for now.",COMMAND_INTENT,BUGSY_CONTROL_CMD,END_TALK,,command;bugsy_control;short
+ir_0525,I need this sorted now. Finish speaking for now.,COMMAND_INTENT,BUGSY_CONTROL_CMD,END_TALK,,command;bugsy_control;long
+ir_0526,Start the recording again.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_MANUAL_RECORDING,,command;bugsy_control;recording;short
+ir_0527,"Hey Bugsy, start the recording again.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_MANUAL_RECORDING,,command;bugsy_control;recording;short
+ir_0529,"Bugsy, repeat the manual recording action.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_MANUAL_RECORDING,,command;bugsy_control;recording;short
+ir_0530,Please repeat the manual recording action.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_MANUAL_RECORDING,,command;bugsy_control;recording;short
+ir_0531,I'm using HeartBug at the moment. Repeat the manual recording action.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_MANUAL_RECORDING,,command;bugsy_control;recording;long
+ir_0532,"Hey Bugsy, ask me to record again.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_MANUAL_RECORDING,,command;bugsy_control;recording;short
+ir_0533,"When you can, please ask me to record again.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_MANUAL_RECORDING,,command;bugsy_control;recording;short
+ir_0534,Can you help me out? Ask me to record again.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_MANUAL_RECORDING,,command;bugsy_control;recording;long
+ir_0535,Please redo the recording prompt.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_MANUAL_RECORDING,,command;bugsy_control;recording;short
+ir_0536,Redo the recording prompt.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_MANUAL_RECORDING,,command;bugsy_control;recording;short
+ir_0537,"Before I move on, redo the recording prompt.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_MANUAL_RECORDING,,command;bugsy_control;recording;long
+ir_0538,"When you can, please bring back the manual recording option.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_MANUAL_RECORDING,,command;bugsy_control;recording;short
+ir_0539,"Bugsy, bring back the manual recording option.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_MANUAL_RECORDING,,command;bugsy_control;recording;short
+ir_0540,I need this sorted now. Bring back the manual recording option.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_MANUAL_RECORDING,,command;bugsy_control;recording;long
+ir_0541,Start the sticker order again.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_STICKER_ORDER,,command;bugsy_control;sticker;short
+ir_0542,"Hey Bugsy, start the sticker order again.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_STICKER_ORDER,,command;bugsy_control;sticker;short
+ir_0544,"Bugsy, repeat the sticker order action.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_STICKER_ORDER,,command;bugsy_control;sticker;short
+ir_0545,Please repeat the sticker order action.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_STICKER_ORDER,,command;bugsy_control;sticker;short
+ir_0546,I'm using HeartBug at the moment. Repeat the sticker order action.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_STICKER_ORDER,,command;bugsy_control;sticker;long
+ir_0547,"Hey Bugsy, ask me to order stickers again.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_STICKER_ORDER,,command;bugsy_control;sticker;short
+ir_0548,"When you can, please ask me to order stickers again.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_STICKER_ORDER,,command;bugsy_control;sticker;short
+ir_0549,Can you help me out? Ask me to order stickers again.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_STICKER_ORDER,,command;bugsy_control;sticker;long
+ir_0550,Please redo the sticker order prompt.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_STICKER_ORDER,,command;bugsy_control;sticker;short
+ir_0551,Redo the sticker order prompt.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_STICKER_ORDER,,command;bugsy_control;sticker;short
+ir_0552,"Before I move on, redo the sticker order prompt.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_STICKER_ORDER,,command;bugsy_control;sticker;long
+ir_0553,"When you can, please bring back the sticker order option.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_STICKER_ORDER,,command;bugsy_control;sticker;short
+ir_0554,"Bugsy, bring back the sticker order option.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_STICKER_ORDER,,command;bugsy_control;sticker;short
+ir_0555,I need this sorted now. Bring back the sticker order option.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_STICKER_ORDER,,command;bugsy_control;sticker;long
+ir_0556,Show the heart trace again.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_SHOW_HEART_TRACE,,command;bugsy_control;see_heart;short
+ir_0557,"Hey Bugsy, show the heart trace again.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_SHOW_HEART_TRACE,,command;bugsy_control;see_heart;short
+ir_0559,"Bugsy, repeat the live trace action.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_SHOW_HEART_TRACE,,command;bugsy_control;see_heart;short
+ir_0560,Please repeat the live trace action.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_SHOW_HEART_TRACE,,command;bugsy_control;see_heart;short
+ir_0561,I'm using HeartBug at the moment. Repeat the live trace action.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_SHOW_HEART_TRACE,,command;bugsy_control;see_heart;long
+ir_0562,"Hey Bugsy, ask me to show my heart again.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_SHOW_HEART_TRACE,,command;bugsy_control;see_heart;short
+ir_0563,"When you can, please ask me to show my heart again.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_SHOW_HEART_TRACE,,command;bugsy_control;see_heart;short
+ir_0564,Can you help me out? Ask me to show my heart again.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_SHOW_HEART_TRACE,,command;bugsy_control;see_heart;long
+ir_0565,Please redo the See My Heart prompt.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_SHOW_HEART_TRACE,,command;bugsy_control;see_heart;short
+ir_0566,Redo the See My Heart prompt.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_SHOW_HEART_TRACE,,command;bugsy_control;see_heart;short
+ir_0567,"Before I move on, redo the See My Heart prompt.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_SHOW_HEART_TRACE,,command;bugsy_control;see_heart;long
+ir_0568,"When you can, please bring back the live heart trace option.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_SHOW_HEART_TRACE,,command;bugsy_control;see_heart;short
+ir_0569,"Bugsy, bring back the live heart trace option.",COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_SHOW_HEART_TRACE,,command;bugsy_control;see_heart;short
+ir_0570,I need this sorted now. Bring back the live heart trace option.,COMMAND_INTENT,BUGSY_CONTROL_CMD,REPEAT_SHOW_HEART_TRACE,,command;bugsy_control;see_heart;long
+ir_0571,Call HeartBug support.,COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_HEARTBUG,,command;contact;short
+ir_0572,"Hey Bugsy, call HeartBug support.",COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_HEARTBUG,,command;contact;short
+ir_0574,"Bugsy, open patient care contact.",COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_HEARTBUG,,command;contact;short
+ir_0575,Please open patient care contact.,COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_HEARTBUG,,command;contact;short
+ir_0576,I'm using HeartBug at the moment. Open patient care contact.,COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_HEARTBUG,,command;contact;long
+ir_0577,"Hey Bugsy, contact the HeartBug team.",COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_HEARTBUG,,command;contact;short
+ir_0578,"When you can, please contact the HeartBug team.",COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_HEARTBUG,,command;contact;short
+ir_0579,Can you help me out? Contact the HeartBug team.,COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_HEARTBUG,,command;contact;long
+ir_0580,Please bring up the support number.,COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_HEARTBUG,,command;contact;short
+ir_0581,Bring up the support number.,COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_HEARTBUG,,command;contact;short
+ir_0582,"Before I move on, bring up the support number.",COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_HEARTBUG,,command;contact;long
+ir_0583,"When you can, please open the HeartBug help line.",COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_HEARTBUG,,command;contact;short
+ir_0584,"Bugsy, open the HeartBug help line.",COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_HEARTBUG,,command;contact;short
+ir_0585,I need this sorted now. Open the HeartBug help line.,COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_HEARTBUG,,command;contact;long
+ir_0586,Call emergency services.,COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_EMERGENCY,,command;contact;emergency;short
+ir_0587,"Hey Bugsy, call emergency services.",COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_EMERGENCY,,command;contact;emergency;short
+ir_0589,"Bugsy, open 000.",COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_EMERGENCY,,command;contact;emergency;short
+ir_0590,Please open 000.,COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_EMERGENCY,,command;contact;emergency;short
+ir_0591,I'm using HeartBug at the moment. Open 000.,COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_EMERGENCY,,command;contact;emergency;long
+ir_0592,"Hey Bugsy, contact an ambulance.",COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_EMERGENCY,,command;contact;emergency;short
+ir_0593,"When you can, please contact an ambulance.",COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_EMERGENCY,,command;contact;emergency;short
+ir_0594,Can you help me out? Contact an ambulance.,COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_EMERGENCY,,command;contact;emergency;long
+ir_0595,Please bring up the emergency number.,COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_EMERGENCY,,command;contact;emergency;short
+ir_0596,Bring up the emergency number.,COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_EMERGENCY,,command;contact;emergency;short
+ir_0597,"Before I move on, bring up the emergency number.",COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_EMERGENCY,,command;contact;emergency;long
+ir_0598,"When you can, please open the emergency dialer.",COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_EMERGENCY,,command;contact;emergency;short
+ir_0599,"Bugsy, open the emergency dialer.",COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_EMERGENCY,,command;contact;emergency;short
+ir_0600,I need this sorted now. Open the emergency dialer.,COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_EMERGENCY,,command;contact;emergency;long
+ir_0601,Call my clinic.,COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_CLINIC,,command;contact;clinic;short
+ir_0602,"Hey Bugsy, call my clinic.",COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_CLINIC,,command;contact;clinic;short
+ir_0604,"Bugsy, open the clinic number.",COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_CLINIC,,command;contact;clinic;short
+ir_0605,Please open the clinic number.,COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_CLINIC,,command;contact;clinic;short
+ir_0606,I'm using HeartBug at the moment. Open the clinic number.,COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_CLINIC,,command;contact;clinic;long
+ir_0607,"Hey Bugsy, contact my doctor.",COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_CLINIC,,command;contact;clinic;short
+ir_0608,"When you can, please contact my doctor.",COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_CLINIC,,command;contact;clinic;short
+ir_0609,Can you help me out? Contact my doctor.,COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_CLINIC,,command;contact;clinic;long
+ir_0610,Please bring up the practice contact.,COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_CLINIC,,command;contact;clinic;short
+ir_0611,Bring up the practice contact.,COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_CLINIC,,command;contact;clinic;short
+ir_0612,"Before I move on, bring up the practice contact.",COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_CLINIC,,command;contact;clinic;long
+ir_0613,"When you can, please open my doctor's phone number.",COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_CLINIC,,command;contact;clinic;short
+ir_0614,"Bugsy, open my doctor's phone number.",COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_CLINIC,,command;contact;clinic;short
+ir_0615,I need this sorted now. Open my doctor's phone number.,COMMAND_INTENT,CONTACT_MOBILE_CMD,CONTACT_CLINIC,,command;contact;clinic;long
+ir_0616,Connect me to a human.,COMMAND_INTENT,ASKING_HUMAN_CMD,,,command;human;short
+ir_0617,"Hey Bugsy, connect me to a human.",COMMAND_INTENT,ASKING_HUMAN_CMD,,,command;human;short
+ir_0619,"Bugsy, transfer me to a real person.",COMMAND_INTENT,ASKING_HUMAN_CMD,,,command;human;short
+ir_0620,Please transfer me to a real person.,COMMAND_INTENT,ASKING_HUMAN_CMD,,,command;human;short
+ir_0621,I'm using HeartBug at the moment. Transfer me to a real person.,COMMAND_INTENT,ASKING_HUMAN_CMD,,,command;human;long
+ir_0622,"Hey Bugsy, get patient care to help me.",COMMAND_INTENT,ASKING_HUMAN_CMD,,,command;human;short
+ir_0623,"When you can, please get patient care to help me.",COMMAND_INTENT,ASKING_HUMAN_CMD,,,command;human;short
+ir_0624,Can you help me out? Get patient care to help me.,COMMAND_INTENT,ASKING_HUMAN_CMD,,,command;human;long
+ir_0625,Please hand me over to support.,COMMAND_INTENT,ASKING_HUMAN_CMD,,,command;human;short
+ir_0626,Hand me over to support.,COMMAND_INTENT,ASKING_HUMAN_CMD,,,command;human;short
+ir_0627,"Before I move on, hand me over to support.",COMMAND_INTENT,ASKING_HUMAN_CMD,,,command;human;long
+ir_0628,"When you can, please let me speak with someone.",COMMAND_INTENT,ASKING_HUMAN_CMD,,,command;human;short
+ir_0629,"Bugsy, let me speak with someone.",COMMAND_INTENT,ASKING_HUMAN_CMD,,,command;human;short
+ir_0630,I need this sorted now. Let me speak with someone.,COMMAND_INTENT,ASKING_HUMAN_CMD,,,command;human;long
+ir_0631,Tell me my remaining monitoring days.,COMMAND_INTENT,PATIENT_ACCOUNT_CMD,ENROLLMENT_REMAINING_DAYS,,command;patient_account;short
+ir_0632,"Hey Bugsy, tell me my remaining monitoring days.",COMMAND_INTENT,PATIENT_ACCOUNT_CMD,ENROLLMENT_REMAINING_DAYS,,command;patient_account;short
+ir_0634,"Bugsy, show my enrollment end date.",COMMAND_INTENT,PATIENT_ACCOUNT_CMD,ENROLLMENT_REMAINING_DAYS,,command;patient_account;short
+ir_0635,Please show my enrollment end date.,COMMAND_INTENT,PATIENT_ACCOUNT_CMD,ENROLLMENT_REMAINING_DAYS,,command;patient_account;short
+ir_0636,I'm using HeartBug at the moment. Show my enrollment end date.,COMMAND_INTENT,PATIENT_ACCOUNT_CMD,ENROLLMENT_REMAINING_DAYS,,command;patient_account;long
+ir_0637,"Hey Bugsy, check how many days I have left.",COMMAND_INTENT,PATIENT_ACCOUNT_CMD,ENROLLMENT_REMAINING_DAYS,,command;patient_account;short
+ir_0638,"When you can, please check how many days I have left.",COMMAND_INTENT,PATIENT_ACCOUNT_CMD,ENROLLMENT_REMAINING_DAYS,,command;patient_account;short
+ir_0639,Can you help me out? Check how many days I have left.,COMMAND_INTENT,PATIENT_ACCOUNT_CMD,ENROLLMENT_REMAINING_DAYS,,command;patient_account;long
+ir_0640,Please give me my monitoring end date.,COMMAND_INTENT,PATIENT_ACCOUNT_CMD,ENROLLMENT_REMAINING_DAYS,,command;patient_account;short
+ir_0641,Give me my monitoring end date.,COMMAND_INTENT,PATIENT_ACCOUNT_CMD,ENROLLMENT_REMAINING_DAYS,,command;patient_account;short
+ir_0642,"Before I move on, give me my monitoring end date.",COMMAND_INTENT,PATIENT_ACCOUNT_CMD,ENROLLMENT_REMAINING_DAYS,,command;patient_account;long
+ir_0643,"When you can, please tell me when monitoring finishes.",COMMAND_INTENT,PATIENT_ACCOUNT_CMD,ENROLLMENT_REMAINING_DAYS,,command;patient_account;short
+ir_0644,"Bugsy, tell me when monitoring finishes.",COMMAND_INTENT,PATIENT_ACCOUNT_CMD,ENROLLMENT_REMAINING_DAYS,,command;patient_account;short
+ir_0645,I need this sorted now. Tell me when monitoring finishes.,COMMAND_INTENT,PATIENT_ACCOUNT_CMD,ENROLLMENT_REMAINING_DAYS,,command;patient_account;long
+ir_0646,Tell me my profile details.,COMMAND_INTENT,PATIENT_ACCOUNT_CMD,PROFILE_DETAILS,,command;patient_account;short
+ir_0647,"Hey Bugsy, tell me my profile details.",COMMAND_INTENT,PATIENT_ACCOUNT_CMD,PROFILE_DETAILS,,command;patient_account;short
+ir_0649,"Bugsy, show the doctor on my account.",COMMAND_INTENT,PATIENT_ACCOUNT_CMD,PROFILE_DETAILS,,command;patient_account;short
+ir_0650,Please show the doctor on my account.,COMMAND_INTENT,PATIENT_ACCOUNT_CMD,PROFILE_DETAILS,,command;patient_account;short
+ir_0651,I'm using HeartBug at the moment. Show the doctor on my account.,COMMAND_INTENT,PATIENT_ACCOUNT_CMD,PROFILE_DETAILS,,command;patient_account;long
+ir_0652,"Hey Bugsy, check my clinic details.",COMMAND_INTENT,PATIENT_ACCOUNT_CMD,PROFILE_DETAILS,,command;patient_account;short
+ir_0653,"When you can, please check my clinic details.",COMMAND_INTENT,PATIENT_ACCOUNT_CMD,PROFILE_DETAILS,,command;patient_account;short
+ir_0654,Can you help me out? Check my clinic details.,COMMAND_INTENT,PATIENT_ACCOUNT_CMD,PROFILE_DETAILS,,command;patient_account;long
+ir_0655,Please give me the patient details you have.,COMMAND_INTENT,PATIENT_ACCOUNT_CMD,PROFILE_DETAILS,,command;patient_account;short
+ir_0656,Give me the patient details you have.,COMMAND_INTENT,PATIENT_ACCOUNT_CMD,PROFILE_DETAILS,,command;patient_account;short
+ir_0657,"Before I move on, give me the patient details you have.",COMMAND_INTENT,PATIENT_ACCOUNT_CMD,PROFILE_DETAILS,,command;patient_account;long
+ir_0658,"When you can, please tell me the phone number on my profile.",COMMAND_INTENT,PATIENT_ACCOUNT_CMD,PROFILE_DETAILS,,command;patient_account;short
+ir_0659,"Bugsy, tell me the phone number on my profile.",COMMAND_INTENT,PATIENT_ACCOUNT_CMD,PROFILE_DETAILS,,command;patient_account;short
+ir_0660,I need this sorted now. Tell me the phone number on my profile.,COMMAND_INTENT,PATIENT_ACCOUNT_CMD,PROFILE_DETAILS,,command;patient_account;long
+ir_0661,Check my connection now.,COMMAND_INTENT,CONNECTIVITY_CMD,,,command;connectivity;short
+ir_0662,"Hey Bugsy, check my connection now.",COMMAND_INTENT,CONNECTIVITY_CMD,,,command;connectivity;short
+ir_0664,"Bugsy, check whether Bluetooth is working.",COMMAND_INTENT,CONNECTIVITY_CMD,,,command;connectivity;short
+ir_0665,Please check whether Bluetooth is working.,COMMAND_INTENT,CONNECTIVITY_CMD,,,command;connectivity;short
+ir_0666,I'm using HeartBug at the moment. Check whether Bluetooth is working.,COMMAND_INTENT,CONNECTIVITY_CMD,,,command;connectivity;long
+ir_0667,"Hey Bugsy, confirm the device is connected.",COMMAND_INTENT,CONNECTIVITY_CMD,,,command;connectivity;short
+ir_0668,"When you can, please confirm the device is connected.",COMMAND_INTENT,CONNECTIVITY_CMD,,,command;connectivity;short
+ir_0669,Can you help me out? Confirm the device is connected.,COMMAND_INTENT,CONNECTIVITY_CMD,,,command;connectivity;long
+ir_0670,Please check if the leads are connected.,COMMAND_INTENT,CONNECTIVITY_CMD,,,command;connectivity;short
+ir_0671,Check if the leads are connected.,COMMAND_INTENT,CONNECTIVITY_CMD,,,command;connectivity;short
+ir_0672,"Before I move on, check if the leads are connected.",COMMAND_INTENT,CONNECTIVITY_CMD,,,command;connectivity;long
+ir_0673,"When you can, please check my internet connection.",COMMAND_INTENT,CONNECTIVITY_CMD,,,command;connectivity;short
+ir_0674,"Bugsy, check my internet connection.",COMMAND_INTENT,CONNECTIVITY_CMD,,,command;connectivity;short
+ir_0675,I need this sorted now. Check my internet connection.,COMMAND_INTENT,CONNECTIVITY_CMD,,,command;connectivity;long
+ir_0676,Set a reminder for my dentist appointment.,COMMAND_INTENT,UNSUPPORTED_CMD,,,command;unsupported;short
+ir_0677,"Hey Bugsy, set a reminder for my dentist appointment.",COMMAND_INTENT,UNSUPPORTED_CMD,,,command;unsupported;short
+ir_0679,"Bugsy, play music on my phone.",COMMAND_INTENT,UNSUPPORTED_CMD,,,command;unsupported;short
+ir_0680,Please play music on my phone.,COMMAND_INTENT,UNSUPPORTED_CMD,,,command;unsupported;short
+ir_0681,I'm using HeartBug at the moment. Play music on my phone.,COMMAND_INTENT,UNSUPPORTED_CMD,,,command;unsupported;long
+ir_0682,"Hey Bugsy, book a doctor's appointment for me.",COMMAND_INTENT,UNSUPPORTED_CMD,,,command;unsupported;short
+ir_0683,"When you can, please book a doctor's appointment for me.",COMMAND_INTENT,UNSUPPORTED_CMD,,,command;unsupported;short
+ir_0684,Can you help me out? Book a doctor's appointment for me.,COMMAND_INTENT,UNSUPPORTED_CMD,,,command;unsupported;long
+ir_0685,Please change the hardware settings on my device.,COMMAND_INTENT,UNSUPPORTED_CMD,,,command;unsupported;short
+ir_0686,Change the hardware settings on my device.,COMMAND_INTENT,UNSUPPORTED_CMD,,,command;unsupported;short
+ir_0687,"Before I move on, change the hardware settings on my device.",COMMAND_INTENT,UNSUPPORTED_CMD,,,command;unsupported;long
+ir_0688,"When you can, please order a phone charger for me.",COMMAND_INTENT,UNSUPPORTED_CMD,,,command;unsupported;short
+ir_0689,"Bugsy, order a phone charger for me.",COMMAND_INTENT,UNSUPPORTED_CMD,,,command;unsupported;short
+ir_0690,I need this sorted now. Order a phone charger for me.,COMMAND_INTENT,UNSUPPORTED_CMD,,,command;unsupported;long
+ir_0691,My heart is fluttering.,INFORM_INTENT,SYMPTOM_INFORM,FLUTTERING,,inform;symptom;short
+ir_0692,"Hey Bugsy, my heart is fluttering.",INFORM_INTENT,SYMPTOM_INFORM,FLUTTERING,,inform;symptom;short
+ir_0694,"Bugsy, I feel fluttering in my chest.",INFORM_INTENT,SYMPTOM_INFORM,FLUTTERING,,inform;symptom;short
+ir_0695,"I need to tell you, I feel fluttering in my chest.",INFORM_INTENT,SYMPTOM_INFORM,FLUTTERING,,inform;symptom;short
+ir_0696,I'm using HeartBug at the moment. I feel fluttering in my chest.,INFORM_INTENT,SYMPTOM_INFORM,FLUTTERING,,inform;symptom;long
+ir_0697,"Hey Bugsy, there is a fluttery feeling in my heart.",INFORM_INTENT,SYMPTOM_INFORM,FLUTTERING,,inform;symptom;short
+ir_0698,"Just so you know, there is a fluttery feeling in my heart.",INFORM_INTENT,SYMPTOM_INFORM,FLUTTERING,,inform;symptom;short
+ir_0699,I wanted to mention this: there is a fluttery feeling in my heart.,INFORM_INTENT,SYMPTOM_INFORM,FLUTTERING,,inform;symptom;long
+ir_0700,"I need to tell you, my heartbeat feels like it is fluttering.",INFORM_INTENT,SYMPTOM_INFORM,FLUTTERING,,inform;symptom;short
+ir_0701,My heartbeat feels like it is fluttering.,INFORM_INTENT,SYMPTOM_INFORM,FLUTTERING,,inform;symptom;short
+ir_0702,"I'm not sure if this matters, but my heartbeat feels like it is fluttering.",INFORM_INTENT,SYMPTOM_INFORM,FLUTTERING,,inform;symptom;long
+ir_0703,"Just so you know, I am noticing heart fluttering.",INFORM_INTENT,SYMPTOM_INFORM,FLUTTERING,,inform;symptom;short
+ir_0704,"Bugsy, I am noticing heart fluttering.",INFORM_INTENT,SYMPTOM_INFORM,FLUTTERING,,inform;symptom;short
+ir_0705,"Before I move on, I am noticing heart fluttering.",INFORM_INTENT,SYMPTOM_INFORM,FLUTTERING,,inform;symptom;long
+ir_0706,My heart is racing.,INFORM_INTENT,SYMPTOM_INFORM,FAST_HEART_RATE,,inform;symptom;short
+ir_0707,"Hey Bugsy, my heart is racing.",INFORM_INTENT,SYMPTOM_INFORM,FAST_HEART_RATE,,inform;symptom;short
+ir_0709,"Bugsy, my heart rate feels fast.",INFORM_INTENT,SYMPTOM_INFORM,FAST_HEART_RATE,,inform;symptom;short
+ir_0710,"I need to tell you, my heart rate feels fast.",INFORM_INTENT,SYMPTOM_INFORM,FAST_HEART_RATE,,inform;symptom;short
+ir_0711,I'm using HeartBug at the moment. My heart rate feels fast.,INFORM_INTENT,SYMPTOM_INFORM,FAST_HEART_RATE,,inform;symptom;long
+ir_0712,"Hey Bugsy, my pulse is going really quickly.",INFORM_INTENT,SYMPTOM_INFORM,FAST_HEART_RATE,,inform;symptom;short
+ir_0713,"Just so you know, my pulse is going really quickly.",INFORM_INTENT,SYMPTOM_INFORM,FAST_HEART_RATE,,inform;symptom;short
+ir_0714,I wanted to mention this: my pulse is going really quickly.,INFORM_INTENT,SYMPTOM_INFORM,FAST_HEART_RATE,,inform;symptom;long
+ir_0715,"I need to tell you, I feel like my heartbeat is too fast.",INFORM_INTENT,SYMPTOM_INFORM,FAST_HEART_RATE,,inform;symptom;short
+ir_0716,I feel like my heartbeat is too fast.,INFORM_INTENT,SYMPTOM_INFORM,FAST_HEART_RATE,,inform;symptom;short
+ir_0717,"I'm not sure if this matters, but I feel like my heartbeat is too fast.",INFORM_INTENT,SYMPTOM_INFORM,FAST_HEART_RATE,,inform;symptom;long
+ir_0718,"Just so you know, my heart is beating faster than usual.",INFORM_INTENT,SYMPTOM_INFORM,FAST_HEART_RATE,,inform;symptom;short
+ir_0719,"Bugsy, my heart is beating faster than usual.",INFORM_INTENT,SYMPTOM_INFORM,FAST_HEART_RATE,,inform;symptom;short
+ir_0720,"Before I move on, my heart is beating faster than usual.",INFORM_INTENT,SYMPTOM_INFORM,FAST_HEART_RATE,,inform;symptom;long
+ir_0721,My chest hurts.,INFORM_INTENT,SYMPTOM_INFORM,CHEST_PAIN,,inform;symptom;short
+ir_0722,"Hey Bugsy, my chest hurts.",INFORM_INTENT,SYMPTOM_INFORM,CHEST_PAIN,,inform;symptom;short
+ir_0724,"Bugsy, I have chest pain.",INFORM_INTENT,SYMPTOM_INFORM,CHEST_PAIN,,inform;symptom;short
+ir_0725,"I need to tell you, I have chest pain.",INFORM_INTENT,SYMPTOM_INFORM,CHEST_PAIN,,inform;symptom;short
+ir_0726,I'm using HeartBug at the moment. I have chest pain.,INFORM_INTENT,SYMPTOM_INFORM,CHEST_PAIN,,inform;symptom;long
+ir_0727,"Hey Bugsy, there is pressure in my chest.",INFORM_INTENT,SYMPTOM_INFORM,CHEST_PAIN,,inform;symptom;short
+ir_0728,"Just so you know, there is pressure in my chest.",INFORM_INTENT,SYMPTOM_INFORM,CHEST_PAIN,,inform;symptom;short
+ir_0729,I wanted to mention this: there is pressure in my chest.,INFORM_INTENT,SYMPTOM_INFORM,CHEST_PAIN,,inform;symptom;long
+ir_0730,"I need to tell you, my chest feels tight and painful.",INFORM_INTENT,SYMPTOM_INFORM,CHEST_PAIN,,inform;symptom;short
+ir_0731,My chest feels tight and painful.,INFORM_INTENT,SYMPTOM_INFORM,CHEST_PAIN,,inform;symptom;short
+ir_0732,"I'm not sure if this matters, but my chest feels tight and painful.",INFORM_INTENT,SYMPTOM_INFORM,CHEST_PAIN,,inform;symptom;long
+ir_0733,"Just so you know, I am feeling pain across my chest.",INFORM_INTENT,SYMPTOM_INFORM,CHEST_PAIN,,inform;symptom;short
+ir_0734,"Bugsy, I am feeling pain across my chest.",INFORM_INTENT,SYMPTOM_INFORM,CHEST_PAIN,,inform;symptom;short
+ir_0735,"Before I move on, I am feeling pain across my chest.",INFORM_INTENT,SYMPTOM_INFORM,CHEST_PAIN,,inform;symptom;long
+ir_0736,I am short of breath.,INFORM_INTENT,SYMPTOM_INFORM,SHORT_OF_BREATH,,inform;symptom;short
+ir_0737,"Hey Bugsy, I am short of breath.",INFORM_INTENT,SYMPTOM_INFORM,SHORT_OF_BREATH,,inform;symptom;short
+ir_0739,"Bugsy, I feel breathless.",INFORM_INTENT,SYMPTOM_INFORM,SHORT_OF_BREATH,,inform;symptom;short
+ir_0740,"I need to tell you, I feel breathless.",INFORM_INTENT,SYMPTOM_INFORM,SHORT_OF_BREATH,,inform;symptom;short
+ir_0741,I'm using HeartBug at the moment. I feel breathless.,INFORM_INTENT,SYMPTOM_INFORM,SHORT_OF_BREATH,,inform;symptom;long
+ir_0742,"Hey Bugsy, it is hard to catch my breath.",INFORM_INTENT,SYMPTOM_INFORM,SHORT_OF_BREATH,,inform;symptom;short
+ir_0743,"Just so you know, it is hard to catch my breath.",INFORM_INTENT,SYMPTOM_INFORM,SHORT_OF_BREATH,,inform;symptom;short
+ir_0744,I wanted to mention this: it is hard to catch my breath.,INFORM_INTENT,SYMPTOM_INFORM,SHORT_OF_BREATH,,inform;symptom;long
+ir_0745,"I need to tell you, I cannot breathe normally.",INFORM_INTENT,SYMPTOM_INFORM,SHORT_OF_BREATH,,inform;symptom;short
+ir_0746,I cannot breathe normally.,INFORM_INTENT,SYMPTOM_INFORM,SHORT_OF_BREATH,,inform;symptom;short
+ir_0747,"I'm not sure if this matters, but I cannot breathe normally.",INFORM_INTENT,SYMPTOM_INFORM,SHORT_OF_BREATH,,inform;symptom;long
+ir_0748,"Just so you know, I am struggling with my breathing.",INFORM_INTENT,SYMPTOM_INFORM,SHORT_OF_BREATH,,inform;symptom;short
+ir_0749,"Bugsy, I am struggling with my breathing.",INFORM_INTENT,SYMPTOM_INFORM,SHORT_OF_BREATH,,inform;symptom;short
+ir_0750,"Before I move on, I am struggling with my breathing.",INFORM_INTENT,SYMPTOM_INFORM,SHORT_OF_BREATH,,inform;symptom;long
+ir_0751,I feel dizzy.,INFORM_INTENT,SYMPTOM_INFORM,DIZZY,,inform;symptom;short
+ir_0752,"Hey Bugsy, I feel dizzy.",INFORM_INTENT,SYMPTOM_INFORM,DIZZY,,inform;symptom;short
+ir_0754,"Bugsy, I am light headed.",INFORM_INTENT,SYMPTOM_INFORM,DIZZY,,inform;symptom;short
+ir_0755,"I need to tell you, I am light headed.",INFORM_INTENT,SYMPTOM_INFORM,DIZZY,,inform;symptom;short
+ir_0756,I'm using HeartBug at the moment. I am light headed.,INFORM_INTENT,SYMPTOM_INFORM,DIZZY,,inform;symptom;long
+ir_0757,"Hey Bugsy, the room feels like it is spinning.",INFORM_INTENT,SYMPTOM_INFORM,DIZZY,,inform;symptom;short
+ir_0758,"Just so you know, the room feels like it is spinning.",INFORM_INTENT,SYMPTOM_INFORM,DIZZY,,inform;symptom;short
+ir_0759,I wanted to mention this: the room feels like it is spinning.,INFORM_INTENT,SYMPTOM_INFORM,DIZZY,,inform;symptom;long
+ir_0760,"I need to tell you, I feel unsteady and dizzy.",INFORM_INTENT,SYMPTOM_INFORM,DIZZY,,inform;symptom;short
+ir_0761,I feel unsteady and dizzy.,INFORM_INTENT,SYMPTOM_INFORM,DIZZY,,inform;symptom;short
+ir_0762,"I'm not sure if this matters, but I feel unsteady and dizzy.",INFORM_INTENT,SYMPTOM_INFORM,DIZZY,,inform;symptom;long
+ir_0763,"Just so you know, I am getting dizzy right now.",INFORM_INTENT,SYMPTOM_INFORM,DIZZY,,inform;symptom;short
+ir_0764,"Bugsy, I am getting dizzy right now.",INFORM_INTENT,SYMPTOM_INFORM,DIZZY,,inform;symptom;short
+ir_0765,"Before I move on, I am getting dizzy right now.",INFORM_INTENT,SYMPTOM_INFORM,DIZZY,,inform;symptom;long
+ir_0766,I feel like I might faint.,INFORM_INTENT,SYMPTOM_INFORM,FAINT,,inform;symptom;short
+ir_0767,"Hey Bugsy, I feel like I might faint.",INFORM_INTENT,SYMPTOM_INFORM,FAINT,,inform;symptom;short
+ir_0769,"Bugsy, I nearly passed out.",INFORM_INTENT,SYMPTOM_INFORM,FAINT,,inform;symptom;short
+ir_0770,"I need to tell you, I nearly passed out.",INFORM_INTENT,SYMPTOM_INFORM,FAINT,,inform;symptom;short
+ir_0771,I'm using HeartBug at the moment. I nearly passed out.,INFORM_INTENT,SYMPTOM_INFORM,FAINT,,inform;symptom;long
+ir_0772,"Hey Bugsy, I feel faint.",INFORM_INTENT,SYMPTOM_INFORM,FAINT,,inform;symptom;short
+ir_0773,"Just so you know, I feel faint.",INFORM_INTENT,SYMPTOM_INFORM,FAINT,,inform;symptom;short
+ir_0774,I wanted to mention this: I feel faint.,INFORM_INTENT,SYMPTOM_INFORM,FAINT,,inform;symptom;long
+ir_0775,"I need to tell you, I think I am about to black out.",INFORM_INTENT,SYMPTOM_INFORM,FAINT,,inform;symptom;short
+ir_0776,I think I am about to black out.,INFORM_INTENT,SYMPTOM_INFORM,FAINT,,inform;symptom;short
+ir_0777,"I'm not sure if this matters, but I think I am about to black out.",INFORM_INTENT,SYMPTOM_INFORM,FAINT,,inform;symptom;long
+ir_0778,"Just so you know, I almost fainted a moment ago.",INFORM_INTENT,SYMPTOM_INFORM,FAINT,,inform;symptom;short
+ir_0779,"Bugsy, I almost fainted a moment ago.",INFORM_INTENT,SYMPTOM_INFORM,FAINT,,inform;symptom;short
+ir_0780,"Before I move on, I almost fainted a moment ago.",INFORM_INTENT,SYMPTOM_INFORM,FAINT,,inform;symptom;long
+ir_0781,My arm feels numb with chest discomfort.,INFORM_INTENT,SYMPTOM_INFORM,NUMBNESS,,inform;symptom;short
+ir_0782,"Hey Bugsy, my arm feels numb with chest discomfort.",INFORM_INTENT,SYMPTOM_INFORM,NUMBNESS,,inform;symptom;short
+ir_0784,"Bugsy, I feel numbness with a strange chest feeling.",INFORM_INTENT,SYMPTOM_INFORM,NUMBNESS,,inform;symptom;short
+ir_0785,"I need to tell you, I feel numbness with a strange chest feeling.",INFORM_INTENT,SYMPTOM_INFORM,NUMBNESS,,inform;symptom;short
+ir_0786,I'm using HeartBug at the moment. I feel numbness with a strange chest feeling.,INFORM_INTENT,SYMPTOM_INFORM,NUMBNESS,,inform;symptom;long
+ir_0787,"Hey Bugsy, my hand is numb and my chest feels odd.",INFORM_INTENT,SYMPTOM_INFORM,NUMBNESS,,inform;symptom;short
+ir_0788,"Just so you know, my hand is numb and my chest feels odd.",INFORM_INTENT,SYMPTOM_INFORM,NUMBNESS,,inform;symptom;short
+ir_0789,I wanted to mention this: my hand is numb and my chest feels odd.,INFORM_INTENT,SYMPTOM_INFORM,NUMBNESS,,inform;symptom;long
+ir_0790,"I need to tell you, there is numbness along my arm and pressure in my chest.",INFORM_INTENT,SYMPTOM_INFORM,NUMBNESS,,inform;symptom;short
+ir_0791,There is numbness along my arm and pressure in my chest.,INFORM_INTENT,SYMPTOM_INFORM,NUMBNESS,,inform;symptom;short
+ir_0792,"I'm not sure if this matters, but there is numbness along my arm and pressure in my chest.",INFORM_INTENT,SYMPTOM_INFORM,NUMBNESS,,inform;symptom;long
+ir_0793,"Just so you know, I am noticing numbness with heart discomfort.",INFORM_INTENT,SYMPTOM_INFORM,NUMBNESS,,inform;symptom;short
+ir_0794,"Bugsy, I am noticing numbness with heart discomfort.",INFORM_INTENT,SYMPTOM_INFORM,NUMBNESS,,inform;symptom;short
+ir_0795,"Before I move on, I am noticing numbness with heart discomfort.",INFORM_INTENT,SYMPTOM_INFORM,NUMBNESS,,inform;symptom;long
+ir_0796,I am having palpitations.,INFORM_INTENT,SYMPTOM_INFORM,PALPITATIONS,,inform;symptom;short
+ir_0797,"Hey Bugsy, I am having palpitations.",INFORM_INTENT,SYMPTOM_INFORM,PALPITATIONS,,inform;symptom;short
+ir_0799,"Bugsy, my heart is skipping beats.",INFORM_INTENT,SYMPTOM_INFORM,PALPITATIONS,,inform;symptom;short
+ir_0800,"I need to tell you, my heart is skipping beats.",INFORM_INTENT,SYMPTOM_INFORM,PALPITATIONS,,inform;symptom;short
+ir_0801,I'm using HeartBug at the moment. My heart is skipping beats.,INFORM_INTENT,SYMPTOM_INFORM,PALPITATIONS,,inform;symptom;long
+ir_0802,"Hey Bugsy, I can feel irregular heartbeats.",INFORM_INTENT,SYMPTOM_INFORM,PALPITATIONS,,inform;symptom;short
+ir_0803,"Just so you know, I can feel irregular heartbeats.",INFORM_INTENT,SYMPTOM_INFORM,PALPITATIONS,,inform;symptom;short
+ir_0804,I wanted to mention this: I can feel irregular heartbeats.,INFORM_INTENT,SYMPTOM_INFORM,PALPITATIONS,,inform;symptom;long
+ir_0805,"I need to tell you, my heartbeat feels jumpy.",INFORM_INTENT,SYMPTOM_INFORM,PALPITATIONS,,inform;symptom;short
+ir_0806,My heartbeat feels jumpy.,INFORM_INTENT,SYMPTOM_INFORM,PALPITATIONS,,inform;symptom;short
+ir_0807,"I'm not sure if this matters, but my heartbeat feels jumpy.",INFORM_INTENT,SYMPTOM_INFORM,PALPITATIONS,,inform;symptom;long
+ir_0808,"Just so you know, I am noticing palpitations now.",INFORM_INTENT,SYMPTOM_INFORM,PALPITATIONS,,inform;symptom;short
+ir_0809,"Bugsy, I am noticing palpitations now.",INFORM_INTENT,SYMPTOM_INFORM,PALPITATIONS,,inform;symptom;short
+ir_0810,"Before I move on, I am noticing palpitations now.",INFORM_INTENT,SYMPTOM_INFORM,PALPITATIONS,,inform;symptom;long
+ir_0811,I am not feeling well.,INFORM_INTENT,SYMPTOM_INFORM,NOT_FEELING_WELL,,inform;symptom;short
+ir_0812,"Hey Bugsy, I am not feeling well.",INFORM_INTENT,SYMPTOM_INFORM,NOT_FEELING_WELL,,inform;symptom;short
+ir_0814,"Bugsy, I feel unwell in a way that worries me.",INFORM_INTENT,SYMPTOM_INFORM,NOT_FEELING_WELL,,inform;symptom;short
+ir_0815,"I need to tell you, I feel unwell in a way that worries me.",INFORM_INTENT,SYMPTOM_INFORM,NOT_FEELING_WELL,,inform;symptom;short
+ir_0816,I'm using HeartBug at the moment. I feel unwell in a way that worries me.,INFORM_INTENT,SYMPTOM_INFORM,NOT_FEELING_WELL,,inform;symptom;long
+ir_0817,"Hey Bugsy, something feels wrong with my heart today.",INFORM_INTENT,SYMPTOM_INFORM,NOT_FEELING_WELL,,inform;symptom;short
+ir_0818,"Just so you know, something feels wrong with my heart today.",INFORM_INTENT,SYMPTOM_INFORM,NOT_FEELING_WELL,,inform;symptom;short
+ir_0819,I wanted to mention this: something feels wrong with my heart today.,INFORM_INTENT,SYMPTOM_INFORM,NOT_FEELING_WELL,,inform;symptom;long
+ir_0820,"I need to tell you, I feel off and concerned about my heart.",INFORM_INTENT,SYMPTOM_INFORM,NOT_FEELING_WELL,,inform;symptom;short
+ir_0821,I feel off and concerned about my heart.,INFORM_INTENT,SYMPTOM_INFORM,NOT_FEELING_WELL,,inform;symptom;short
+ir_0822,"I'm not sure if this matters, but I feel off and concerned about my heart.",INFORM_INTENT,SYMPTOM_INFORM,NOT_FEELING_WELL,,inform;symptom;long
+ir_0823,"Just so you know, I am feeling poorly while wearing HeartBug.",INFORM_INTENT,SYMPTOM_INFORM,NOT_FEELING_WELL,,inform;symptom;short
+ir_0824,"Bugsy, I am feeling poorly while wearing HeartBug.",INFORM_INTENT,SYMPTOM_INFORM,NOT_FEELING_WELL,,inform;symptom;short
+ir_0825,"Before I move on, I am feeling poorly while wearing HeartBug.",INFORM_INTENT,SYMPTOM_INFORM,NOT_FEELING_WELL,,inform;symptom;long
+ir_0826,I am worried about wearing this.,INFORM_INTENT,EMOTION_INFORM,,,inform;emotion;short
+ir_0827,"Hey Bugsy, I am worried about wearing this.",INFORM_INTENT,EMOTION_INFORM,,,inform;emotion;short
+ir_0829,"Bugsy, I feel anxious about the monitor.",INFORM_INTENT,EMOTION_INFORM,,,inform;emotion;short
+ir_0830,"I need to tell you, I feel anxious about the monitor.",INFORM_INTENT,EMOTION_INFORM,,,inform;emotion;short
+ir_0831,I'm using HeartBug at the moment. I feel anxious about the monitor.,INFORM_INTENT,EMOTION_INFORM,,,inform;emotion;long
+ir_0832,"Hey Bugsy, this device is making me nervous.",INFORM_INTENT,EMOTION_INFORM,,,inform;emotion;short
+ir_0833,"Just so you know, this device is making me nervous.",INFORM_INTENT,EMOTION_INFORM,,,inform;emotion;short
+ir_0834,I wanted to mention this: this device is making me nervous.,INFORM_INTENT,EMOTION_INFORM,,,inform;emotion;long
+ir_0835,"I need to tell you, I am frustrated with the app today.",INFORM_INTENT,EMOTION_INFORM,,,inform;emotion;short
+ir_0836,I am frustrated with the app today.,INFORM_INTENT,EMOTION_INFORM,,,inform;emotion;short
+ir_0837,"I'm not sure if this matters, but I am frustrated with the app today.",INFORM_INTENT,EMOTION_INFORM,,,inform;emotion;long
+ir_0838,"Just so you know, I feel stressed about this monitoring period.",INFORM_INTENT,EMOTION_INFORM,,,inform;emotion;short
+ir_0839,"Bugsy, I feel stressed about this monitoring period.",INFORM_INTENT,EMOTION_INFORM,,,inform;emotion;short
+ir_0840,"Before I move on, I feel stressed about this monitoring period.",INFORM_INTENT,EMOTION_INFORM,,,inform;emotion;long
+ir_0841,The sticker is coming loose.,INFORM_INTENT,KB_SEARCH_INFORM,,,inform;kb;short
+ir_0842,"Hey Bugsy, the sticker is coming loose.",INFORM_INTENT,KB_SEARCH_INFORM,,,inform;kb;short
+ir_0844,"Bugsy, my HeartBug device got wet.",INFORM_INTENT,KB_SEARCH_INFORM,,,inform;kb;short
+ir_0845,"I need to tell you, my HeartBug device got wet.",INFORM_INTENT,KB_SEARCH_INFORM,,,inform;kb;short
+ir_0846,I'm using HeartBug at the moment. My HeartBug device got wet.,INFORM_INTENT,KB_SEARCH_INFORM,,,inform;kb;long
+ir_0847,"Hey Bugsy, the app is not showing anything.",INFORM_INTENT,KB_SEARCH_INFORM,,,inform;kb;short
+ir_0848,"Just so you know, the app is not showing anything.",INFORM_INTENT,KB_SEARCH_INFORM,,,inform;kb;short
+ir_0849,I wanted to mention this: the app is not showing anything.,INFORM_INTENT,KB_SEARCH_INFORM,,,inform;kb;long
+ir_0850,"I need to tell you, I am travelling with the device tomorrow.",INFORM_INTENT,KB_SEARCH_INFORM,,,inform;kb;short
+ir_0851,I am travelling with the device tomorrow.,INFORM_INTENT,KB_SEARCH_INFORM,,,inform;kb;short
+ir_0852,"I'm not sure if this matters, but I am travelling with the device tomorrow.",INFORM_INTENT,KB_SEARCH_INFORM,,,inform;kb;long
+ir_0853,"Just so you know, the patch feels uncomfortable.",INFORM_INTENT,KB_SEARCH_INFORM,,,inform;kb;short
+ir_0854,"Bugsy, the patch feels uncomfortable.",INFORM_INTENT,KB_SEARCH_INFORM,,,inform;kb;short
+ir_0855,"Before I move on, the patch feels uncomfortable.",INFORM_INTENT,KB_SEARCH_INFORM,,,inform;kb;long
+ir_0856,I burned my finger cooking dinner.,INFORM_INTENT,GENERAL_INFORM,,,inform;general;short
+ir_0857,"Hey Bugsy, I burned my finger cooking dinner.",INFORM_INTENT,GENERAL_INFORM,,,inform;general;short
+ir_0859,"Bugsy, my leg is sore after walking.",INFORM_INTENT,GENERAL_INFORM,,,inform;general;short
+ir_0860,"I need to tell you, my leg is sore after walking.",INFORM_INTENT,GENERAL_INFORM,,,inform;general;short
+ir_0861,I'm using HeartBug at the moment. My leg is sore after walking.,INFORM_INTENT,GENERAL_INFORM,,,inform;general;long
+ir_0862,"Hey Bugsy, I have a headache after a long day.",INFORM_INTENT,GENERAL_INFORM,,,inform;general;short
+ir_0863,"Just so you know, I have a headache after a long day.",INFORM_INTENT,GENERAL_INFORM,,,inform;general;short
+ir_0864,I wanted to mention this: I have a headache after a long day.,INFORM_INTENT,GENERAL_INFORM,,,inform;general;long
+ir_0865,"I need to tell you, my stomach feels upset from lunch.",INFORM_INTENT,GENERAL_INFORM,,,inform;general;short
+ir_0866,My stomach feels upset from lunch.,INFORM_INTENT,GENERAL_INFORM,,,inform;general;short
+ir_0867,"I'm not sure if this matters, but my stomach feels upset from lunch.",INFORM_INTENT,GENERAL_INFORM,,,inform;general;long
+ir_0868,"Just so you know, I have a bruise on my knee.",INFORM_INTENT,GENERAL_INFORM,,,inform;general;short
+ir_0869,"Bugsy, I have a bruise on my knee.",INFORM_INTENT,GENERAL_INFORM,,,inform;general;short
+ir_0870,"Before I move on, I have a bruise on my knee.",INFORM_INTENT,GENERAL_INFORM,,,inform;general;long
+ir_0871,Thanks mate.,SOCIAL_INTENT,SOCIAL_NON_ENDING,,,social;short
+ir_0872,"Hey Bugsy, thanks mate.",SOCIAL_INTENT,SOCIAL_NON_ENDING,,,social;short
+ir_0873,Thanks mate. I just wanted to say that before moving on.,SOCIAL_INTENT,SOCIAL_NON_ENDING,,,social;long
+ir_0874,"Bugsy, that was helpful.",SOCIAL_INTENT,SOCIAL_NON_ENDING,,,social;short
+ir_0875,"I just wanted to say, that was helpful.",SOCIAL_INTENT,SOCIAL_NON_ENDING,,,social;short
+ir_0876,I opened Bugsy for a moment. That was helpful.,SOCIAL_INTENT,SOCIAL_NON_ENDING,,,social;long
+ir_0877,"Hey Bugsy, no worries.",SOCIAL_INTENT,SOCIAL_NON_ENDING,,,social;short
+ir_0878,"Alright, no worries.",SOCIAL_INTENT,SOCIAL_NON_ENDING,,,social;short
+ir_0879,Nothing urgent from me. No worries.,SOCIAL_INTENT,SOCIAL_NON_ENDING,,,social;long
+ir_0880,"I just wanted to say, okay, I understand.",SOCIAL_INTENT,SOCIAL_NON_ENDING,,,social;short
+ir_0881,"Okay, I understand.",SOCIAL_INTENT,SOCIAL_NON_ENDING,,,social;short
+ir_0882,"Before I move on, okay, I understand.",SOCIAL_INTENT,SOCIAL_NON_ENDING,,,social;long
+ir_0883,"Alright, great, thank you.",SOCIAL_INTENT,SOCIAL_NON_ENDING,,,social;short
+ir_0884,"Bugsy, great, thank you.",SOCIAL_INTENT,SOCIAL_NON_ENDING,,,social;short
+ir_0885,"I just wanted to check in. Great, thank you.",SOCIAL_INTENT,SOCIAL_NON_ENDING,,,social;long
+ir_0886,Goodbye.,SOCIAL_INTENT,END_CONVERSATION,,,social;short
+ir_0887,"Hey Bugsy, goodbye.",SOCIAL_INTENT,END_CONVERSATION,,,social;short
+ir_0888,Goodbye. I just wanted to say that before moving on.,SOCIAL_INTENT,END_CONVERSATION,,,social;long
+ir_0889,"Bugsy, talk to you later.",SOCIAL_INTENT,END_CONVERSATION,,,social;short
+ir_0890,"I just wanted to say, talk to you later.",SOCIAL_INTENT,END_CONVERSATION,,,social;short
+ir_0891,I opened Bugsy for a moment. Talk to you later.,SOCIAL_INTENT,END_CONVERSATION,,,social;long
+ir_0892,"Hey Bugsy, that is all for now.",SOCIAL_INTENT,END_CONVERSATION,,,social;short
+ir_0893,"Alright, that is all for now.",SOCIAL_INTENT,END_CONVERSATION,,,social;short
+ir_0894,Nothing urgent from me. That is all for now.,SOCIAL_INTENT,END_CONVERSATION,,,social;long
+ir_0895,"I just wanted to say, I am done for now.",SOCIAL_INTENT,END_CONVERSATION,,,social;short
+ir_0896,I am done for now.,SOCIAL_INTENT,END_CONVERSATION,,,social;short
+ir_0897,"Before I move on, I am done for now.",SOCIAL_INTENT,END_CONVERSATION,,,social;long
+ir_0898,"Alright, bye Bugsy.",SOCIAL_INTENT,END_CONVERSATION,,,social;short
+ir_0899,"Bugsy, bye Bugsy.",SOCIAL_INTENT,END_CONVERSATION,,,social;short
+ir_0900,I just wanted to check in. Bye Bugsy.,SOCIAL_INTENT,END_CONVERSATION,,,social;long
+ir_0901,"I feel dizzy, and I need you to start a manual recording.",,,,INFORM_INTENT|SYMPTOM_INFORM|DIZZY;COMMAND_INTENT|MANUAL_RECORDING_CMD|,multi;symptom;recording;short
+ir_0902,"Bugsy, I feel dizzy, and I need you to start a manual recording.",,,,INFORM_INTENT|SYMPTOM_INFORM|DIZZY;COMMAND_INTENT|MANUAL_RECORDING_CMD|,multi;symptom;recording;long
+ir_0903,"Hey Bugsy, I feel dizzy, and I need you to start a manual recording.",,,,INFORM_INTENT|SYMPTOM_INFORM|DIZZY;COMMAND_INTENT|MANUAL_RECORDING_CMD|,multi;symptom;recording;long
+ir_0907,"Before I forget, I feel dizzy, and I need you to start a manual recording.",,,,INFORM_INTENT|SYMPTOM_INFORM|DIZZY;COMMAND_INTENT|MANUAL_RECORDING_CMD|,multi;symptom;recording;long
+ir_0909,"While I have you, I feel dizzy, and I need you to start a manual recording.",,,,INFORM_INTENT|SYMPTOM_INFORM|DIZZY;COMMAND_INTENT|MANUAL_RECORDING_CMD|,multi;symptom;recording;long
+ir_0911,"My chest hurts, and should I contact emergency services?",,,,INFORM_INTENT|SYMPTOM_INFORM|CHEST_PAIN;QUESTION_INTENT|CONTACT_MOBILE_Q|CONTACT_EMERGENCY,multi;symptom;emergency;short
+ir_0912,"Bugsy, my chest hurts, and should I contact emergency services?",,,,INFORM_INTENT|SYMPTOM_INFORM|CHEST_PAIN;QUESTION_INTENT|CONTACT_MOBILE_Q|CONTACT_EMERGENCY,multi;symptom;emergency;short
+ir_0913,"Hey Bugsy, my chest hurts, and should I contact emergency services?",,,,INFORM_INTENT|SYMPTOM_INFORM|CHEST_PAIN;QUESTION_INTENT|CONTACT_MOBILE_Q|CONTACT_EMERGENCY,multi;symptom;emergency;short
+ir_0917,"Before I forget, my chest hurts, and should I contact emergency services?",,,,INFORM_INTENT|SYMPTOM_INFORM|CHEST_PAIN;QUESTION_INTENT|CONTACT_MOBILE_Q|CONTACT_EMERGENCY,multi;symptom;emergency;short
+ir_0919,"While I have you, my chest hurts, and should I contact emergency services?",,,,INFORM_INTENT|SYMPTOM_INFORM|CHEST_PAIN;QUESTION_INTENT|CONTACT_MOBILE_Q|CONTACT_EMERGENCY,multi;symptom;emergency;long
+ir_0921,The sticker is peeling and I want to contact support.,,,,INFORM_INTENT|KB_SEARCH_INFORM|;COMMAND_INTENT|CONTACT_MOBILE_CMD|CONTACT_HEARTBUG,multi;sticker;contact;short
+ir_0922,"Bugsy, the sticker is peeling and I want to contact support.",,,,INFORM_INTENT|KB_SEARCH_INFORM|;COMMAND_INTENT|CONTACT_MOBILE_CMD|CONTACT_HEARTBUG,multi;sticker;contact;short
+ir_0923,"Hey Bugsy, the sticker is peeling and I want to contact support.",,,,INFORM_INTENT|KB_SEARCH_INFORM|;COMMAND_INTENT|CONTACT_MOBILE_CMD|CONTACT_HEARTBUG,multi;sticker;contact;short
+ir_0927,"Before I forget, the sticker is peeling and I want to contact support.",,,,INFORM_INTENT|KB_SEARCH_INFORM|;COMMAND_INTENT|CONTACT_MOBILE_CMD|CONTACT_HEARTBUG,multi;sticker;contact;long
+ir_0929,"While I have you, the sticker is peeling and I want to contact support.",,,,INFORM_INTENT|KB_SEARCH_INFORM|;COMMAND_INTENT|CONTACT_MOBILE_CMD|CONTACT_HEARTBUG,multi;sticker;contact;long
+ir_0931,"Is my Bluetooth connected, and remind me to reconnect in 30 minutes.",,,,QUESTION_INTENT|CONNECTIVITY_Q|;COMMAND_INTENT|REMIND_RECONNECT_BUG_CMD|,multi;connectivity;reminder;short
+ir_0932,"Bugsy, is my Bluetooth connected, and remind me to reconnect in 30 minutes.",,,,QUESTION_INTENT|CONNECTIVITY_Q|;COMMAND_INTENT|REMIND_RECONNECT_BUG_CMD|,multi;connectivity;reminder;long
+ir_0933,"Hey Bugsy, is my Bluetooth connected, and remind me to reconnect in 30 minutes.",,,,QUESTION_INTENT|CONNECTIVITY_Q|;COMMAND_INTENT|REMIND_RECONNECT_BUG_CMD|,multi;connectivity;reminder;long
+ir_0937,"Before I forget, is my Bluetooth connected, and remind me to reconnect in 30 minutes.",,,,QUESTION_INTENT|CONNECTIVITY_Q|;COMMAND_INTENT|REMIND_RECONNECT_BUG_CMD|,multi;connectivity;reminder;long
+ir_0939,"While I have you, is my Bluetooth connected, and remind me to reconnect in 30 minutes.",,,,QUESTION_INTENT|CONNECTIVITY_Q|;COMMAND_INTENT|REMIND_RECONNECT_BUG_CMD|,multi;connectivity;reminder;long
+ir_0941,Can I shower with HeartBug and can you show my live heart trace?,,,,QUESTION_INTENT|COMPANY_KB_Q|GENERAL;QUESTION_INTENT|SEE_HEART_Q|,multi;kb;see_heart;long
+ir_0942,"Bugsy, can I shower with HeartBug and can you show my live heart trace?",,,,QUESTION_INTENT|COMPANY_KB_Q|GENERAL;QUESTION_INTENT|SEE_HEART_Q|,multi;kb;see_heart;long
+ir_0943,"Hey Bugsy, can I shower with HeartBug and can you show my live heart trace?",,,,QUESTION_INTENT|COMPANY_KB_Q|GENERAL;QUESTION_INTENT|SEE_HEART_Q|,multi;kb;see_heart;long
+ir_0947,"Before I forget, can I shower with HeartBug and can you show my live heart trace?",,,,QUESTION_INTENT|COMPANY_KB_Q|GENERAL;QUESTION_INTENT|SEE_HEART_Q|,multi;kb;see_heart;long
+ir_0949,"While I have you, can I shower with HeartBug and can you show my live heart trace?",,,,QUESTION_INTENT|COMPANY_KB_Q|GENERAL;QUESTION_INTENT|SEE_HEART_Q|,multi;kb;see_heart;long
+ir_0951,How many days do I have left and what is my doctor's name?,,,,QUESTION_INTENT|PATIENT_ACCOUNT_Q|ENROLLMENT_REMAINING_DAYS;QUESTION_INTENT|PATIENT_ACCOUNT_Q|PROFILE_DETAILS,multi;patient_account;long
+ir_0952,"Bugsy, how many days do I have left and what is my doctor's name?",,,,QUESTION_INTENT|PATIENT_ACCOUNT_Q|ENROLLMENT_REMAINING_DAYS;QUESTION_INTENT|PATIENT_ACCOUNT_Q|PROFILE_DETAILS,multi;patient_account;long
+ir_0953,"Hey Bugsy, how many days do I have left and what is my doctor's name?",,,,QUESTION_INTENT|PATIENT_ACCOUNT_Q|ENROLLMENT_REMAINING_DAYS;QUESTION_INTENT|PATIENT_ACCOUNT_Q|PROFILE_DETAILS,multi;patient_account;long
+ir_0957,"Before I forget, how many days do I have left and what is my doctor's name?",,,,QUESTION_INTENT|PATIENT_ACCOUNT_Q|ENROLLMENT_REMAINING_DAYS;QUESTION_INTENT|PATIENT_ACCOUNT_Q|PROFILE_DETAILS,multi;patient_account;long
+ir_0959,"While I have you, how many days do I have left and what is my doctor's name?",,,,QUESTION_INTENT|PATIENT_ACCOUNT_Q|ENROLLMENT_REMAINING_DAYS;QUESTION_INTENT|PATIENT_ACCOUNT_Q|PROFILE_DETAILS,multi;patient_account;long
+ir_0961,Order more stickers and then repeat the last thing you said.,,,,COMMAND_INTENT|STICKER_ORDER_CMD|;COMMAND_INTENT|BUGSY_CONTROL_CMD|REPEAT_TALK,multi;sticker;bugsy_control;short
+ir_0962,"Bugsy, order more stickers and then repeat the last thing you said.",,,,COMMAND_INTENT|STICKER_ORDER_CMD|;COMMAND_INTENT|BUGSY_CONTROL_CMD|REPEAT_TALK,multi;sticker;bugsy_control;short
+ir_0963,"Hey Bugsy, order more stickers and then repeat the last thing you said.",,,,COMMAND_INTENT|STICKER_ORDER_CMD|;COMMAND_INTENT|BUGSY_CONTROL_CMD|REPEAT_TALK,multi;sticker;bugsy_control;long
+ir_0967,"Before I forget, order more stickers and then repeat the last thing you said.",,,,COMMAND_INTENT|STICKER_ORDER_CMD|;COMMAND_INTENT|BUGSY_CONTROL_CMD|REPEAT_TALK,multi;sticker;bugsy_control;long
+ir_0969,"While I have you, order more stickers and then repeat the last thing you said.",,,,COMMAND_INTENT|STICKER_ORDER_CMD|;COMMAND_INTENT|BUGSY_CONTROL_CMD|REPEAT_TALK,multi;sticker;bugsy_control;long
+ir_0971,I feel breathless and I want to speak to a human.,,,,INFORM_INTENT|SYMPTOM_INFORM|SHORT_OF_BREATH;COMMAND_INTENT|ASKING_HUMAN_CMD|,multi;symptom;human;short
+ir_0972,"Bugsy, I feel breathless and I want to speak to a human.",,,,INFORM_INTENT|SYMPTOM_INFORM|SHORT_OF_BREATH;COMMAND_INTENT|ASKING_HUMAN_CMD|,multi;symptom;human;short
+ir_0973,"Hey Bugsy, I feel breathless and I want to speak to a human.",,,,INFORM_INTENT|SYMPTOM_INFORM|SHORT_OF_BREATH;COMMAND_INTENT|ASKING_HUMAN_CMD|,multi;symptom;human;long
+ir_0977,"Before I forget, I feel breathless and I want to speak to a human.",,,,INFORM_INTENT|SYMPTOM_INFORM|SHORT_OF_BREATH;COMMAND_INTENT|ASKING_HUMAN_CMD|,multi;symptom;human;long
+ir_0979,"While I have you, I feel breathless and I want to speak to a human.",,,,INFORM_INTENT|SYMPTOM_INFORM|SHORT_OF_BREATH;COMMAND_INTENT|ASKING_HUMAN_CMD|,multi;symptom;human;long
+ir_0981,"The app is blank, and please check whether my device is connected.",,,,INFORM_INTENT|KB_SEARCH_INFORM|;COMMAND_INTENT|CONNECTIVITY_CMD|,multi;kb;connectivity;short
+ir_0982,"Bugsy, the app is blank, and please check whether my device is connected.",,,,INFORM_INTENT|KB_SEARCH_INFORM|;COMMAND_INTENT|CONNECTIVITY_CMD|,multi;kb;connectivity;long
+ir_0983,"Hey Bugsy, the app is blank, and please check whether my device is connected.",,,,INFORM_INTENT|KB_SEARCH_INFORM|;COMMAND_INTENT|CONNECTIVITY_CMD|,multi;kb;connectivity;long
+ir_0987,"Before I forget, the app is blank, and please check whether my device is connected.",,,,INFORM_INTENT|KB_SEARCH_INFORM|;COMMAND_INTENT|CONNECTIVITY_CMD|,multi;kb;connectivity;long
+ir_0989,"While I have you, the app is blank, and please check whether my device is connected.",,,,INFORM_INTENT|KB_SEARCH_INFORM|;COMMAND_INTENT|CONNECTIVITY_CMD|,multi;kb;connectivity;long
+ir_0991,What is atrial fibrillation and can I call my clinic?,,,,QUESTION_INTENT|GENERAL_Q|MEDICAL;QUESTION_INTENT|CONTACT_MOBILE_Q|CONTACT_CLINIC,multi;medical;clinic;short
+ir_0992,"Bugsy, what is atrial fibrillation and can I call my clinic?",,,,QUESTION_INTENT|GENERAL_Q|MEDICAL;QUESTION_INTENT|CONTACT_MOBILE_Q|CONTACT_CLINIC,multi;medical;clinic;short
+ir_0993,"Hey Bugsy, what is atrial fibrillation and can I call my clinic?",,,,QUESTION_INTENT|GENERAL_Q|MEDICAL;QUESTION_INTENT|CONTACT_MOBILE_Q|CONTACT_CLINIC,multi;medical;clinic;short
+ir_0997,"Before I forget, what is atrial fibrillation and can I call my clinic?",,,,QUESTION_INTENT|GENERAL_Q|MEDICAL;QUESTION_INTENT|CONTACT_MOBILE_Q|CONTACT_CLINIC,multi;medical;clinic;long
+ir_0999,"While I have you, what is atrial fibrillation and can I call my clinic?",,,,QUESTION_INTENT|GENERAL_Q|MEDICAL;QUESTION_INTENT|CONTACT_MOBILE_Q|CONTACT_CLINIC,multi;medical;clinic;long
