@@ -229,4 +229,4 @@ This is a public ASR benchmark. It is useful for evaluation evidence, but it is 
 
 scp ubuntu@bugsy.staging.heartbug.com.au:/home/ubuntu/bugsy-mcp-server/main_server/tests/evaluation/transcription_accuracy/results/asr_eval_20260619_002524_report.md .
 
-scp ubuntu@bugsy.staging.heartbug.com.au:/home/ubuntu/bugsy-mcp-server/main_server/tests/evaluation/transcription_accuracy/results/asr_eval_20260619_003844.zip .
+scp ubuntu@bugsy.staging.heartbug.com.au:/home/ubuntu/bugsy-mcp-server/main_server/tests/evaluation/intent_recognition/results/intent_eval_20260619_045146.zip .

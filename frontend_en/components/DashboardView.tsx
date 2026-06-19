@@ -109,6 +109,14 @@ function turnCountDetail(count: number, totalTurns: number) {
   return `${formatNumber(count)} of ${formatNumber(totalTurns)} turns`;
 }
 
+function formatTokenCount(value: number) {
+  const safeValue = Number.isFinite(value) ? value : 0;
+  if (safeValue >= 1_000_000) {
+    return `${(safeValue / 1_000_000).toFixed(3)}M`;
+  }
+  return formatNumber(safeValue);
+}
+
 function DistributionRows({ items }: { items: Array<{ label: string; value: number }> }) {
   const max = Math.max(...items.map((item) => item.value), 1);
 
@@ -221,18 +229,6 @@ export function DashboardView({ overview, filters }: DashboardViewProps) {
           icon={Brain}
         />
         <MetricCard
-          label="OpenAI Tokens"
-          value={formatNumber(overview.kpis.openAiTotalTokens)}
-          detail={`${formatNumber(overview.kpis.openAiPromptTokens)} input / ${formatNumber(overview.kpis.openAiCompletionTokens)} output`}
-          icon={Cpu}
-        />
-        <MetricCard
-          label="Prompt Cache"
-          value={formatPercent(overview.kpis.openAiCacheHitRate)}
-          detail={`${formatNumber(overview.kpis.openAiCachedPromptTokens)} of ${formatNumber(overview.kpis.openAiPromptTokens)} input`}
-          icon={Gauge}
-        />
-        <MetricCard
           label="Agreement LLM"
           value={formatPercent(overview.kpis.agreementHitRate)}
           detail={turnCountDetail(overview.kpis.agreementTurns, overview.kpis.totalTurns)}
@@ -249,6 +245,18 @@ export function DashboardView({ overview, filters }: DashboardViewProps) {
           value={formatPercent(overview.kpis.cacheHitRate)}
           detail={turnCountDetail(overview.kpis.cacheHitTurns, overview.kpis.totalTurns)}
           icon={DatabaseZap}
+        />
+        <MetricCard
+          label="OpenAI Tokens"
+          value={formatTokenCount(overview.kpis.openAiTotalTokens)}
+          detail={`${formatTokenCount(overview.kpis.openAiPromptTokens)} input / ${formatTokenCount(overview.kpis.openAiCompletionTokens)} output`}
+          icon={Cpu}
+        />
+        <MetricCard
+          label="Prompt Cache"
+          value={formatPercent(overview.kpis.openAiCacheHitRate)}
+          detail={`${formatTokenCount(overview.kpis.openAiCachedPromptTokens)} of ${formatTokenCount(overview.kpis.openAiPromptTokens)} input`}
+          icon={Gauge}
         />
       </div>
 
