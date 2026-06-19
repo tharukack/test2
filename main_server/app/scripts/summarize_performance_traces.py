@@ -161,11 +161,6 @@ def phase_response_openai(row: Row) -> Optional[float]:
     route = row.get("route")
     if route == "semantic_cache_multi_deterministic_combined":
         return value(row, "semantic_cache_deterministic_combine_ms")
-    if route == "semantic_cache_multi_combined":
-        return (
-            value(row, "openai_cache_combiner_openai_request_ms")
-            or value(row, "openai_cache_combiner_request_ms")
-        )
     if route == "general_web_search":
         return sum_columns(
             row,
@@ -181,8 +176,6 @@ def phase_response_openai_wait(row: Row) -> Optional[float]:
     route = row.get("route")
     if route == "semantic_cache_multi_deterministic_combined":
         return None
-    if route == "semantic_cache_multi_combined":
-        return value(row, "openai_cache_combiner_wait_ms")
     if route == "general_web_search":
         return sum_columns(row, ["openai_web_wait_ms", "openai_web_response_wait_ms"])
     return value(row, "openai_general_wait_ms")
@@ -192,8 +185,6 @@ def phase_response_first_token(row: Row) -> Optional[float]:
     route = row.get("route")
     if route == "semantic_cache_multi_deterministic_combined":
         return None
-    if route == "semantic_cache_multi_combined":
-        return value(row, "openai_cache_combiner_first_response_ms")
     if route == "general_web_search":
         return value(row, "openai_web_response_first_token_ms")
     return value(row, "openai_general_first_token_ms")

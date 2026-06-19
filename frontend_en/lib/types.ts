@@ -79,6 +79,13 @@ export type DashboardOverview = {
     cacheHitTurns: number;
     semanticCacheRate: number;
     smallTalkCacheRate: number;
+    openAiPromptTokens: number;
+    openAiCompletionTokens: number;
+    openAiTotalTokens: number;
+    openAiCachedPromptTokens: number;
+    openAiUncachedPromptTokens: number;
+    openAiReasoningTokens: number;
+    openAiCacheHitRate: number;
   };
   trends: {
     chats: Array<{ day: string; value: number }>;
@@ -153,6 +160,20 @@ export type ClassificationItem = {
   confidence: number;
 };
 
+export type OpenAITokenUsageEntry = {
+  phase: string;
+  model: string;
+  prompt_cache_key: string;
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  cached_prompt_tokens: number;
+  uncached_prompt_tokens: number;
+  reasoning_tokens: number;
+  accepted_prediction_tokens: number;
+  rejected_prediction_tokens: number;
+};
+
 export type SessionTurn = {
   turnId: string;
   requestId: string;
@@ -178,6 +199,13 @@ export type SessionTurn = {
   semanticCacheCombinerModel: string | null;
   smallTalkCacheHit: boolean;
   smallTalkCacheScore: number | null;
+  openaiPromptTokens: number;
+  openaiCompletionTokens: number;
+  openaiTotalTokens: number;
+  openaiCachedPromptTokens: number;
+  openaiUncachedPromptTokens: number;
+  openaiReasoningTokens: number;
+  openaiTokenUsage: OpenAITokenUsageEntry[];
   status: string;
   createdAt: string;
   updatedAt: string | null;

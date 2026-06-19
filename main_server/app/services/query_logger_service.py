@@ -315,6 +315,13 @@ class QueryLoggerService:
         small_talk_cache_id: Optional[uuid.UUID] = None,
         small_talk_cache_score: Optional[float] = None,
         response_source: Optional[str] = None,
+        openai_prompt_tokens: int = 0,
+        openai_completion_tokens: int = 0,
+        openai_total_tokens: int = 0,
+        openai_cached_prompt_tokens: int = 0,
+        openai_uncached_prompt_tokens: int = 0,
+        openai_reasoning_tokens: int = 0,
+        openai_token_usage: Optional[List[Dict[str, Any]]] = None,
         perf_trace=None,
     ):
         async with self._db_conn(perf_trace, "db_finish_turn") as conn:
@@ -335,6 +342,13 @@ class QueryLoggerService:
                     small_talk_cache_id=small_talk_cache_id,
                     small_talk_cache_score=small_talk_cache_score,
                     response_source=response_source,
+                    openai_prompt_tokens=openai_prompt_tokens,
+                    openai_completion_tokens=openai_completion_tokens,
+                    openai_total_tokens=openai_total_tokens,
+                    openai_cached_prompt_tokens=openai_cached_prompt_tokens,
+                    openai_uncached_prompt_tokens=openai_uncached_prompt_tokens,
+                    openai_reasoning_tokens=openai_reasoning_tokens,
+                    openai_token_usage=openai_token_usage,
                 )
 
     async def _finish_turn_conn(
@@ -354,6 +368,13 @@ class QueryLoggerService:
         small_talk_cache_id: Optional[uuid.UUID] = None,
         small_talk_cache_score: Optional[float] = None,
         response_source: Optional[str] = None,
+        openai_prompt_tokens: int = 0,
+        openai_completion_tokens: int = 0,
+        openai_total_tokens: int = 0,
+        openai_cached_prompt_tokens: int = 0,
+        openai_uncached_prompt_tokens: int = 0,
+        openai_reasoning_tokens: int = 0,
+        openai_token_usage: Optional[List[Dict[str, Any]]] = None,
     ) -> None:
         await conn.execute("""
             UPDATE conversation_turns
@@ -370,6 +391,16 @@ class QueryLoggerService:
                 small_talk_cache_id=$12,
                 small_talk_cache_score=$13,
                 response_source=$14,
+                openai_prompt_tokens=GREATEST(openai_prompt_tokens, $15),
+                openai_completion_tokens=GREATEST(openai_completion_tokens, $16),
+                openai_total_tokens=GREATEST(openai_total_tokens, $17),
+                openai_cached_prompt_tokens=GREATEST(openai_cached_prompt_tokens, $18),
+                openai_uncached_prompt_tokens=GREATEST(openai_uncached_prompt_tokens, $19),
+                openai_reasoning_tokens=GREATEST(openai_reasoning_tokens, $20),
+                openai_token_usage=CASE
+                    WHEN $17 >= openai_total_tokens THEN $21::jsonb
+                    ELSE openai_token_usage
+                END,
                 updated_at=NOW(),
                 completed_at=NOW()
             WHERE turn_id=$1
@@ -388,6 +419,75 @@ class QueryLoggerService:
         uuid.UUID(str(small_talk_cache_id)) if small_talk_cache_id else None,
         small_talk_cache_score,
         response_source,
+        int(openai_prompt_tokens or 0),
+        int(openai_completion_tokens or 0),
+        int(openai_total_tokens or 0),
+        int(openai_cached_prompt_tokens or 0),
+        int(openai_uncached_prompt_tokens or 0),
+        int(openai_reasoning_tokens or 0),
+        self.to_jsonable(openai_token_usage or []),
+        )
+
+    async def update_openai_token_usage(
+        self,
+        turn_id: uuid.UUID,
+        *,
+        openai_prompt_tokens: int = 0,
+        openai_completion_tokens: int = 0,
+        openai_total_tokens: int = 0,
+        openai_cached_prompt_tokens: int = 0,
+        openai_uncached_prompt_tokens: int = 0,
+        openai_reasoning_tokens: int = 0,
+        openai_token_usage: Optional[List[Dict[str, Any]]] = None,
+        perf_trace=None,
+    ) -> None:
+        async with self._db_conn(perf_trace, "db_update_openai_token_usage") as conn:
+            with self._span(perf_trace, "db_update_openai_token_usage_execute"):
+                await self._update_openai_token_usage_conn(
+                    conn,
+                    turn_id=turn_id,
+                    openai_prompt_tokens=openai_prompt_tokens,
+                    openai_completion_tokens=openai_completion_tokens,
+                    openai_total_tokens=openai_total_tokens,
+                    openai_cached_prompt_tokens=openai_cached_prompt_tokens,
+                    openai_uncached_prompt_tokens=openai_uncached_prompt_tokens,
+                    openai_reasoning_tokens=openai_reasoning_tokens,
+                    openai_token_usage=openai_token_usage,
+                )
+
+    async def _update_openai_token_usage_conn(
+        self,
+        conn,
+        turn_id: uuid.UUID,
+        *,
+        openai_prompt_tokens: int = 0,
+        openai_completion_tokens: int = 0,
+        openai_total_tokens: int = 0,
+        openai_cached_prompt_tokens: int = 0,
+        openai_uncached_prompt_tokens: int = 0,
+        openai_reasoning_tokens: int = 0,
+        openai_token_usage: Optional[List[Dict[str, Any]]] = None,
+    ) -> None:
+        await conn.execute("""
+            UPDATE conversation_turns
+            SET openai_prompt_tokens=$2,
+                openai_completion_tokens=$3,
+                openai_total_tokens=$4,
+                openai_cached_prompt_tokens=$5,
+                openai_uncached_prompt_tokens=$6,
+                openai_reasoning_tokens=$7,
+                openai_token_usage=$8::jsonb,
+                updated_at=NOW()
+            WHERE turn_id=$1
+        """,
+        turn_id if isinstance(turn_id, uuid.UUID) else uuid.UUID(str(turn_id)),
+        int(openai_prompt_tokens or 0),
+        int(openai_completion_tokens or 0),
+        int(openai_total_tokens or 0),
+        int(openai_cached_prompt_tokens or 0),
+        int(openai_uncached_prompt_tokens or 0),
+        int(openai_reasoning_tokens or 0),
+        self.to_jsonable(openai_token_usage or []),
         )
 
     async def upsert_user_data(

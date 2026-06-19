@@ -38,7 +38,7 @@ except ModuleNotFoundError:
 import app.services.semantic_response_cache_service as semantic_cache_module
 import app.services.query_logger_service as query_logger_module
 from app.services.local_llm_combiner_service import CachedAnswerForCombiner, LocalLlmCombinerService
-from app.services.llm_service_open_ai import CachedAnswerForOpenAICombiner, LLMService
+from app.services.llm_service_open_ai import LLMService
 from app.services.query_logger_service import QueryLoggerService
 from app.services.semantic_response_cache_service import SemanticResponseCacheService
 from app.services.semantic_response_cache_service import SemanticCacheIndexEntry
@@ -789,7 +789,8 @@ class _FakeOpenAICompletions:
                 types.SimpleNamespace(
                     message=types.SimpleNamespace(content=self.content)
                 )
-            ]
+            ],
+            usage=None,
         )
 
 
@@ -798,55 +799,7 @@ class _FakeOpenAIClient:
         self.chat = types.SimpleNamespace(completions=completions)
 
 
-class OpenAICacheCombinerTests(unittest.IsolatedAsyncioTestCase):
-    def _answers(self):
-        return [
-            CachedAnswerForOpenAICombiner(
-                query="can i shower with heartbug?",
-                response_text="You can shower after the setup instructions.",
-                cache_id=str(uuid.uuid4()),
-                score=0.96,
-            ),
-            CachedAnswerForOpenAICombiner(
-                query="can i travel with heartbug?",
-                response_text="You can travel with HeartBug.",
-                cache_id=str(uuid.uuid4()),
-                score=0.94,
-            ),
-        ]
-
-    async def test_openai_combiner_uses_small_cache_prompt(self):
-        completions = _FakeOpenAICompletions(
-            "You can shower after setup, and you can travel with HeartBug."
-        )
-        service = LLMService(model="test-model", client=_FakeOpenAIClient(completions))
-
-        response, status = await service.combine_cached_answers(
-            raw_text="Can I shower and travel with HeartBug?",
-            cached_answers=self._answers(),
-        )
-
-        self.assertEqual(status, "combined")
-        self.assertIn("travel", response)
-        self.assertEqual(len(completions.calls), 1)
-        call = completions.calls[0]
-        self.assertEqual(call["model"], "test-model")
-        self.assertEqual(len(call["messages"]), 2)
-        self.assertIn("Use only the supplied answers", call["messages"][0]["content"])
-        self.assertIn("Approved answers", call["messages"][1]["content"])
-
-    async def test_openai_combiner_fallback_token_falls_back(self):
-        completions = _FakeOpenAICompletions("FALLBACK_OPENAI")
-        service = LLMService(model="test-model", client=_FakeOpenAIClient(completions))
-
-        response, status = await service.combine_cached_answers(
-            raw_text="question",
-            cached_answers=self._answers(),
-        )
-
-        self.assertIsNone(response)
-        self.assertEqual(status, "model_fallback")
-
+class OpenAICombinableAnswerTests(unittest.IsolatedAsyncioTestCase):
     async def test_generate_combinable_answer_uses_dedicated_prompt(self):
         completions = _FakeOpenAICompletions("You can shower with HeartBug.")
         service = LLMService(model="test-model", client=_FakeOpenAIClient(completions))

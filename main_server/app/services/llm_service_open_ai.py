@@ -5,14 +5,12 @@ import json
 import logging
 import time
 from dataclasses import dataclass
-from typing import Optional, Sequence
+from typing import Optional
 from typing import AsyncGenerator
 import re
 from contextlib import nullcontext
 from app.prompts.llm_prompts_open_ai import (
     AGREEMENT_PROMPT,
-    CACHE_COMBINER_SYSTEM_PROMPT,
-    CACHE_COMBINER_USER_PROMPT,
     CLEAN_PROMPT,
     COMBINABLE_ANSWER_SYSTEM_PROMPT,
     COMBINABLE_ANSWER_USER_PROMPT,
@@ -38,9 +36,6 @@ from zoneinfo import ZoneInfo
 logger = logging.getLogger(__name__)
 config = Config()
 chat_history_manager = ChatHistoryManager()
-OPENAI_CACHE_COMBINER_TEMPERATURE = 0.1
-OPENAI_CACHE_COMBINER_MAX_TOKENS = 160
-OPENAI_CACHE_COMBINER_MAX_RESPONSE_CHARS = 1600
 OPENAI_COMBINABLE_ANSWER_MAX_TOKENS = 120
 OPENAI_COMBINABLE_ANSWER_MAX_CHARS = 1200
 
@@ -96,14 +91,6 @@ current_datetime_msg = {
 
 
 @dataclass(frozen=True)
-class CachedAnswerForOpenAICombiner:
-    query: str
-    response_text: str
-    cache_id: str
-    score: float
-
-
-@dataclass(frozen=True)
 class CleanTranscriptionResult:
     response: Optional[OpenAICleanResponse]
     clean_retry: bool = False
@@ -137,6 +124,93 @@ class LLMService:
         if perf_trace is not None and getattr(perf_trace, "enabled", False):
             perf_trace.record_duration_ms(name, duration_ms, **metadata)
 
+    def _usage_value(self, obj, key: str, default=0):
+        if obj is None:
+            return default
+        if isinstance(obj, dict):
+            return obj.get(key, default)
+        return getattr(obj, key, default)
+
+    def _normalise_usage_entry(
+        self,
+        *,
+        phase: str,
+        usage,
+        prompt_cache_key: str,
+    ) -> Optional[dict]:
+        if usage is None:
+            return None
+
+        prompt_tokens = self._usage_value(usage, "prompt_tokens", None)
+        completion_tokens = self._usage_value(usage, "completion_tokens", None)
+        if prompt_tokens is None:
+            prompt_tokens = self._usage_value(usage, "input_tokens", 0)
+        if completion_tokens is None:
+            completion_tokens = self._usage_value(usage, "output_tokens", 0)
+
+        total_tokens = self._usage_value(usage, "total_tokens", 0)
+        input_details = self._usage_value(usage, "prompt_tokens_details", None)
+        if input_details is None:
+            input_details = self._usage_value(usage, "input_tokens_details", None)
+        output_details = self._usage_value(usage, "completion_tokens_details", None)
+        if output_details is None:
+            output_details = self._usage_value(usage, "output_tokens_details", None)
+
+        cached_prompt_tokens = int(self._usage_value(input_details, "cached_tokens", 0) or 0)
+        prompt_tokens = int(prompt_tokens or 0)
+        completion_tokens = int(completion_tokens or 0)
+        total_tokens = int(total_tokens or (prompt_tokens + completion_tokens))
+        reasoning_tokens = int(self._usage_value(output_details, "reasoning_tokens", 0) or 0)
+        accepted_prediction_tokens = int(self._usage_value(output_details, "accepted_prediction_tokens", 0) or 0)
+        rejected_prediction_tokens = int(self._usage_value(output_details, "rejected_prediction_tokens", 0) or 0)
+
+        return {
+            "phase": phase,
+            "model": self.model,
+            "prompt_cache_key": prompt_cache_key,
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens,
+            "total_tokens": total_tokens,
+            "cached_prompt_tokens": cached_prompt_tokens,
+            "uncached_prompt_tokens": max(0, prompt_tokens - cached_prompt_tokens),
+            "reasoning_tokens": reasoning_tokens,
+            "accepted_prediction_tokens": accepted_prediction_tokens,
+            "rejected_prediction_tokens": rejected_prediction_tokens,
+        }
+
+    def _record_openai_usage(
+        self,
+        perf_trace,
+        *,
+        phase: str,
+        usage,
+        prompt_cache_key: str,
+    ) -> None:
+        if perf_trace is None or not getattr(perf_trace, "enabled", False):
+            return
+
+        entry = self._normalise_usage_entry(
+            phase=phase,
+            usage=usage,
+            prompt_cache_key=prompt_cache_key,
+        )
+        if entry is None:
+            return
+
+        metadata = getattr(perf_trace, "metadata", {}) or {}
+        entries = list(metadata.get("openai_token_usage") or [])
+        entries.append(entry)
+
+        perf_trace.set_metadata(
+            openai_token_usage=entries,
+            openai_prompt_tokens=sum(item.get("prompt_tokens", 0) for item in entries),
+            openai_completion_tokens=sum(item.get("completion_tokens", 0) for item in entries),
+            openai_total_tokens=sum(item.get("total_tokens", 0) for item in entries),
+            openai_cached_prompt_tokens=sum(item.get("cached_prompt_tokens", 0) for item in entries),
+            openai_uncached_prompt_tokens=sum(item.get("uncached_prompt_tokens", 0) for item in entries),
+            openai_reasoning_tokens=sum(item.get("reasoning_tokens", 0) for item in entries),
+        )
+
     def _openai_span_prefix(self, wait_span_name: str) -> str:
         if wait_span_name.endswith("_wait"):
             return wait_span_name[:-5]
@@ -147,14 +221,23 @@ class LLMService:
             await semaphore.acquire()
 
     async def _create_clean_completion(self, messages: list, perf_trace, span_name: str):
+        prompt_cache_key = config.OPEN_AI_CLEAN_PROMPT_CACHE_KEY
         await self._acquire(self._clean_semaphore, perf_trace, "openai_clean_wait")
         try:
             with self._span(perf_trace, span_name):
-                return await self.client.chat.completions.create(
+                response = await self.client.chat.completions.create(
                     model=self.model,
                     response_format=BUGSY_RESPONSE_FORMAT,
                     messages=messages,
+                    prompt_cache_key=prompt_cache_key,
                 )
+                self._record_openai_usage(
+                    perf_trace,
+                    phase=span_name,
+                    usage=response.usage,
+                    prompt_cache_key=prompt_cache_key,
+                )
+                return response
         finally:
             self._clean_semaphore.release()
 
@@ -292,6 +375,7 @@ class LLMService:
         temperature: float = 0.2,
         perf_trace=None,
         wait_span_name: str = "openai_chat_wait",
+        prompt_cache_key: str = "",
     ) -> AsyncGenerator[str, None]:
         """
         Streams raw tokens from openai as they are generated.
@@ -312,6 +396,8 @@ class LLMService:
         first_token_recorded = False
         first_token_span_name = f"{span_prefix}_first_token"
 
+        prompt_cache_key = prompt_cache_key or config.OPEN_AI_RESPONSE_PROMPT_CACHE_KEY
+
         await self._acquire(self._response_semaphore, perf_trace, wait_span_name)
         try:
             request_started_at = time.perf_counter()
@@ -321,6 +407,8 @@ class LLMService:
                     temperature=temperature,
                     messages=messages,
                     stream=True,
+                    stream_options={"include_usage": True},
+                    prompt_cache_key=prompt_cache_key,
                 )
 
             stream_iter = stream.__aiter__()
@@ -336,7 +424,20 @@ class LLMService:
                     raise
 
                 stream_read_ms += (time.perf_counter() - read_started_at) * 1000
-                delta = event.choices[0].delta
+                event_usage = getattr(event, "usage", None)
+                if event_usage is not None:
+                    self._record_openai_usage(
+                        perf_trace,
+                        phase=request_span_name,
+                        usage=event_usage,
+                        prompt_cache_key=prompt_cache_key,
+                    )
+
+                choices = getattr(event, "choices", None) or []
+                if not choices:
+                    continue
+
+                delta = choices[0].delta
                 if delta and delta.content:
                     if (
                         not first_token_recorded
@@ -402,91 +503,9 @@ class LLMService:
             temperature=temperature,
             perf_trace=perf_trace,
             wait_span_name="openai_general_wait",
+            prompt_cache_key=config.OPEN_AI_RESPONSE_PROMPT_CACHE_KEY,
         ):
             yield token
-
-    async def combine_cached_answers(
-        self,
-        raw_text: str,
-        cached_answers: Sequence[CachedAnswerForOpenAICombiner],
-        perf_trace=None,
-    ) -> tuple[Optional[str], str]:
-        if not config.MULTI_INTENT_CACHE_COMBINE_ENABLED:
-            return None, "disabled"
-
-        answers = list(cached_answers)
-        if len(answers) < 2:
-            return None, "not_multi"
-
-        if len(answers) > config.MULTI_INTENT_CACHE_MAX_ITEMS:
-            return None, "too_many_items"
-
-        if any(not answer.response_text.strip() for answer in answers):
-            return None, "empty_cached_answer"
-
-        messages = self._build_cached_answer_combiner_messages(raw_text, answers)
-
-        try:
-            await self._acquire(self._response_semaphore, perf_trace, "openai_cache_combiner_wait")
-            try:
-                request_started_at = time.perf_counter()
-                with self._span(perf_trace, "openai_cache_combiner_openai_request"):
-                    response = await self.client.chat.completions.create(
-                        model=self.model,
-                        messages=messages,
-                        temperature=OPENAI_CACHE_COMBINER_TEMPERATURE,
-                        max_tokens=OPENAI_CACHE_COMBINER_MAX_TOKENS,
-                    )
-            finally:
-                self._response_semaphore.release()
-
-            text = response.choices[0].message.content
-            if perf_trace is not None and getattr(perf_trace, "enabled", False):
-                perf_trace.record_duration_ms(
-                    "openai_cache_combiner_first_response",
-                    (time.perf_counter() - request_started_at) * 1000,
-                )
-        except Exception:
-            logger.exception("OpenAI cache combiner request failed")
-            return None, "request_failed"
-
-        if not isinstance(text, str):
-            return None, "invalid_response"
-
-        normalized = text.strip()
-        if not normalized:
-            return None, "empty_response"
-
-        if normalized.upper() == "FALLBACK_OPENAI":
-            return None, "model_fallback"
-
-        if len(normalized) > OPENAI_CACHE_COMBINER_MAX_RESPONSE_CHARS:
-            return None, "overlong_response"
-
-        return normalized, "combined"
-
-    def _build_cached_answer_combiner_messages(
-        self,
-        raw_text: str,
-        cached_answers: Sequence[CachedAnswerForOpenAICombiner],
-    ) -> list[dict]:
-        answer_blocks = []
-        for index, answer in enumerate(cached_answers, start=1):
-            answer_blocks.append(f"{index}. {answer.response_text.strip()}")
-
-        return [
-            {
-                "role": "system",
-                "content": CACHE_COMBINER_SYSTEM_PROMPT.strip(),
-            },
-            {
-                "role": "user",
-                "content": CACHE_COMBINER_USER_PROMPT.format(
-                    raw_text=raw_text.strip(),
-                    answer_blocks=chr(10).join(answer_blocks),
-                ).strip(),
-            },
-        ]
 
     async def generate_combinable_answer(
         self,
@@ -519,6 +538,13 @@ class LLMService:
                         messages=messages,
                         temperature=0.0,
                         max_tokens=OPENAI_COMBINABLE_ANSWER_MAX_TOKENS,
+                        prompt_cache_key=config.OPEN_AI_COMBINABLE_ANSWER_PROMPT_CACHE_KEY,
+                    )
+                    self._record_openai_usage(
+                        perf_trace,
+                        phase="openai_combinable_answer_request",
+                        usage=response.usage,
+                        prompt_cache_key=config.OPEN_AI_COMBINABLE_ANSWER_PROMPT_CACHE_KEY,
                     )
             finally:
                 self._response_semaphore.release()
@@ -563,6 +589,7 @@ class LLMService:
                     include=["web_search_call.action.sources"],
                     max_output_tokens=2048,
                     text= BUGSY_RESPONSE_FORMAT_WEB,
+                    prompt_cache_key=config.OPEN_AI_WEB_SEARCH_PROMPT_CACHE_KEY,
                     tools=[
                             {
                                 "type": "web_search",
@@ -575,6 +602,12 @@ class LLMService:
                                 "search_context_size": "medium"
                             },
                         ],
+                )
+                self._record_openai_usage(
+                    perf_trace,
+                    phase="openai_web_search_request",
+                    usage=response.usage,
+                    prompt_cache_key=config.OPEN_AI_WEB_SEARCH_PROMPT_CACHE_KEY,
                 )
         finally:
             self._web_search_semaphore.release()
@@ -590,6 +623,7 @@ class LLMService:
             temperature=temperature,
             perf_trace=perf_trace,
             wait_span_name="openai_web_response_wait",
+            prompt_cache_key=config.OPEN_AI_WEB_RESPONSE_PROMPT_CACHE_KEY,
         ):
             yield token
 
@@ -618,6 +652,13 @@ class LLMService:
                         model=self.model,
                         response_format=AGREEMENT_RESPONSE_FORMAT,
                         messages=messages,
+                        prompt_cache_key=config.OPEN_AI_AGREEMENT_PROMPT_CACHE_KEY,
+                    )
+                    self._record_openai_usage(
+                        perf_trace,
+                        phase="openai_agreement_request",
+                        usage=resp.usage,
+                        prompt_cache_key=config.OPEN_AI_AGREEMENT_PROMPT_CACHE_KEY,
                     )
             finally:
                 self._clean_semaphore.release()

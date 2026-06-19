@@ -5,6 +5,7 @@ import {
   DashboardOverview,
   InsightsPayload,
   ManualEndSessionResult,
+  OpenAITokenUsageEntry,
   SessionDetail,
   SessionListItem,
   SessionListResult,
@@ -224,6 +225,10 @@ function mapMessageRow(row: Record<string, unknown>): SessionDetail["messages"][
 }
 
 function mapTurnRow(row: Record<string, unknown>): SessionDetail["turns"][number] {
+  const openaiTokenUsage = Array.isArray(row.openai_token_usage)
+    ? (row.openai_token_usage as OpenAITokenUsageEntry[])
+    : [];
+
   return {
     turnId: String(row.turn_id),
     requestId: String(row.request_id),
@@ -249,6 +254,13 @@ function mapTurnRow(row: Record<string, unknown>): SessionDetail["turns"][number
     semanticCacheCombinerModel: row.semantic_cache_combiner_model ? String(row.semantic_cache_combiner_model) : null,
     smallTalkCacheHit: Boolean(row.small_talk_cache_hit),
     smallTalkCacheScore: row.small_talk_cache_score == null ? null : Number(row.small_talk_cache_score),
+    openaiPromptTokens: Number(row.openai_prompt_tokens ?? 0),
+    openaiCompletionTokens: Number(row.openai_completion_tokens ?? 0),
+    openaiTotalTokens: Number(row.openai_total_tokens ?? 0),
+    openaiCachedPromptTokens: Number(row.openai_cached_prompt_tokens ?? 0),
+    openaiUncachedPromptTokens: Number(row.openai_uncached_prompt_tokens ?? 0),
+    openaiReasoningTokens: Number(row.openai_reasoning_tokens ?? 0),
+    openaiTokenUsage,
     status: String(row.status),
     createdAt: String(row.created_at),
     updatedAt: row.updated_at ? String(row.updated_at) : null,
@@ -577,6 +589,13 @@ export async function getConversationDetail(sessionId: string): Promise<SessionD
           semantic_cache_combiner_model,
           small_talk_cache_hit,
           small_talk_cache_score,
+          openai_prompt_tokens,
+          openai_completion_tokens,
+          openai_total_tokens,
+          openai_cached_prompt_tokens,
+          openai_uncached_prompt_tokens,
+          openai_reasoning_tokens,
+          openai_token_usage,
           status,
           created_at,
           updated_at,
@@ -688,6 +707,13 @@ export async function getConversationDetails(sessionIds: string[]): Promise<Sess
           semantic_cache_combiner_model,
           small_talk_cache_hit,
           small_talk_cache_score,
+          openai_prompt_tokens,
+          openai_completion_tokens,
+          openai_total_tokens,
+          openai_cached_prompt_tokens,
+          openai_uncached_prompt_tokens,
+          openai_reasoning_tokens,
+          openai_token_usage,
           status,
           created_at,
           updated_at,
@@ -1118,7 +1144,43 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
             ) / NULLIF((SELECT COUNT(*)::float FROM metric_turns), 0)
           ) * 100,
           0
-        )::float AS small_talk_cache_rate
+        )::float AS small_talk_cache_rate,
+        COALESCE((
+          SELECT SUM(openai_prompt_tokens)
+          FROM metric_turns
+        ), 0)::bigint AS openai_prompt_tokens,
+        COALESCE((
+          SELECT SUM(openai_completion_tokens)
+          FROM metric_turns
+        ), 0)::bigint AS openai_completion_tokens,
+        COALESCE((
+          SELECT SUM(openai_total_tokens)
+          FROM metric_turns
+        ), 0)::bigint AS openai_total_tokens,
+        COALESCE((
+          SELECT SUM(openai_cached_prompt_tokens)
+          FROM metric_turns
+        ), 0)::bigint AS openai_cached_prompt_tokens,
+        COALESCE((
+          SELECT SUM(openai_uncached_prompt_tokens)
+          FROM metric_turns
+        ), 0)::bigint AS openai_uncached_prompt_tokens,
+        COALESCE((
+          SELECT SUM(openai_reasoning_tokens)
+          FROM metric_turns
+        ), 0)::bigint AS openai_reasoning_tokens,
+        COALESCE(
+          (
+            (
+              SELECT SUM(openai_cached_prompt_tokens)::float
+              FROM metric_turns
+            ) / NULLIF((
+              SELECT SUM(openai_prompt_tokens)::float
+              FROM metric_turns
+            ), 0)
+          ) * 100,
+          0
+        )::float AS openai_cache_hit_rate
     `,
     params,
   ),
@@ -1204,6 +1266,13 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
       cacheHitTurns: Number(row.cache_hit_turns ?? 0),
       semanticCacheRate: Number(row.semantic_cache_rate ?? 0),
       smallTalkCacheRate: Number(row.small_talk_cache_rate ?? 0),
+      openAiPromptTokens: Number(row.openai_prompt_tokens ?? 0),
+      openAiCompletionTokens: Number(row.openai_completion_tokens ?? 0),
+      openAiTotalTokens: Number(row.openai_total_tokens ?? 0),
+      openAiCachedPromptTokens: Number(row.openai_cached_prompt_tokens ?? 0),
+      openAiUncachedPromptTokens: Number(row.openai_uncached_prompt_tokens ?? 0),
+      openAiReasoningTokens: Number(row.openai_reasoning_tokens ?? 0),
+      openAiCacheHitRate: Number(row.openai_cache_hit_rate ?? 0),
     },
     trends: {
       chats,

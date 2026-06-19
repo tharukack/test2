@@ -30,6 +30,7 @@ DB_WRITE_CLAIM_BATCH_SIZE = 100
 
 EVENT_TURN_CLEANED = "turn_cleaned"
 EVENT_TURN_FINISHED = "turn_finished"
+EVENT_OPENAI_TOKEN_USAGE = "openai_token_usage"
 EVENT_MESSAGES_INSERT = "messages_insert"
 EVENT_SEMANTIC_CACHE_HITS = "semantic_cache_hits"
 EVENT_SEMANTIC_CACHE_SAVE = "semantic_cache_save"
@@ -86,6 +87,18 @@ class DbWriteEventPublisher:
         if isinstance(value, dict):
             return {str(key): self._json_safe(item) for key, item in value.items()}
         return value
+
+    def _openai_usage_payload_from_trace(self, perf_trace) -> dict[str, Any]:
+        metadata = getattr(perf_trace, "metadata", {}) or {}
+        return {
+            "openai_prompt_tokens": int(metadata.get("openai_prompt_tokens") or 0),
+            "openai_completion_tokens": int(metadata.get("openai_completion_tokens") or 0),
+            "openai_total_tokens": int(metadata.get("openai_total_tokens") or 0),
+            "openai_cached_prompt_tokens": int(metadata.get("openai_cached_prompt_tokens") or 0),
+            "openai_uncached_prompt_tokens": int(metadata.get("openai_uncached_prompt_tokens") or 0),
+            "openai_reasoning_tokens": int(metadata.get("openai_reasoning_tokens") or 0),
+            "openai_token_usage": metadata.get("openai_token_usage") or [],
+        }
 
     async def _enqueue(
         self,
@@ -204,8 +217,31 @@ class DbWriteEventPublisher:
         small_talk_cache_id: Optional[uuid.UUID] = None,
         small_talk_cache_score: Optional[float] = None,
         response_source: Optional[str] = None,
+        openai_prompt_tokens: Optional[int] = None,
+        openai_completion_tokens: Optional[int] = None,
+        openai_total_tokens: Optional[int] = None,
+        openai_cached_prompt_tokens: Optional[int] = None,
+        openai_uncached_prompt_tokens: Optional[int] = None,
+        openai_reasoning_tokens: Optional[int] = None,
+        openai_token_usage: Optional[list[dict[str, Any]]] = None,
         perf_trace=None,
     ) -> None:
+        usage_payload = self._openai_usage_payload_from_trace(perf_trace)
+        if openai_prompt_tokens is not None:
+            usage_payload["openai_prompt_tokens"] = int(openai_prompt_tokens or 0)
+        if openai_completion_tokens is not None:
+            usage_payload["openai_completion_tokens"] = int(openai_completion_tokens or 0)
+        if openai_total_tokens is not None:
+            usage_payload["openai_total_tokens"] = int(openai_total_tokens or 0)
+        if openai_cached_prompt_tokens is not None:
+            usage_payload["openai_cached_prompt_tokens"] = int(openai_cached_prompt_tokens or 0)
+        if openai_uncached_prompt_tokens is not None:
+            usage_payload["openai_uncached_prompt_tokens"] = int(openai_uncached_prompt_tokens or 0)
+        if openai_reasoning_tokens is not None:
+            usage_payload["openai_reasoning_tokens"] = int(openai_reasoning_tokens or 0)
+        if openai_token_usage is not None:
+            usage_payload["openai_token_usage"] = openai_token_usage
+
         async def fallback():
             await self._logger_db.finish_turn(
                 turn_id=turn_id,
@@ -222,6 +258,7 @@ class DbWriteEventPublisher:
                 small_talk_cache_id=small_talk_cache_id,
                 small_talk_cache_score=small_talk_cache_score,
                 response_source=response_source,
+                **usage_payload,
                 perf_trace=perf_trace,
             )
 
@@ -242,8 +279,35 @@ class DbWriteEventPublisher:
                 "small_talk_cache_id": small_talk_cache_id,
                 "small_talk_cache_score": small_talk_cache_score,
                 "response_source": response_source,
+                **usage_payload,
             },
             span_name="db_event_enqueue_finish_turn",
+            perf_trace=perf_trace,
+            fallback=fallback,
+        )
+
+    async def update_openai_token_usage(
+        self,
+        *,
+        turn_id: uuid.UUID,
+        perf_trace=None,
+    ) -> None:
+        usage_payload = self._openai_usage_payload_from_trace(perf_trace)
+
+        async def fallback():
+            await self._logger_db.update_openai_token_usage(
+                turn_id=turn_id,
+                **usage_payload,
+                perf_trace=perf_trace,
+            )
+
+        await self._enqueue(
+            event_type=EVENT_OPENAI_TOKEN_USAGE,
+            payload={
+                "turn_id": turn_id,
+                **usage_payload,
+            },
+            span_name="db_event_enqueue_openai_token_usage",
             perf_trace=perf_trace,
             fallback=fallback,
         )

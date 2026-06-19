@@ -1559,6 +1559,8 @@ async def handleGeneralIntent(
         ),
         perf_trace=trace,
     )
+    if semantic_cache_candidate is not None:
+        await db_write_events.update_openai_token_usage(turn_id=turn_id, perf_trace=trace)
     logger.info("Semantic cache save queue result: %s", cache_save_queued)
     trace.set_metadata(response_chars=len(llmResponse or ""))
     return

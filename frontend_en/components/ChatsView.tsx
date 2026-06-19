@@ -16,7 +16,7 @@ import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { formatDateTime, formatDuration, formatPercent } from "@/lib/format";
+import { formatDateTime, formatDuration, formatNumber, formatPercent } from "@/lib/format";
 import { toSearchParams } from "@/lib/filters";
 import { ChatsFilterOptions, DashboardFilters, SessionDetail, SessionListItem, SessionListResult } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -234,6 +234,17 @@ function Score({ label, value }: { label: string; value: number }) {
       <Progress value={value} />
     </div>
   );
+}
+
+function formatTokenValue(value: number | null | undefined) {
+  return formatNumber(value ?? 0);
+}
+
+function formatTokenCacheRate(cachedTokens: number, promptTokens: number) {
+  if (!promptTokens) {
+    return formatPercent(0);
+  }
+  return formatPercent((cachedTokens / promptTokens) * 100);
 }
 
 export function ChatsView({ filters, options, result, selectedSessionId, details }: ChatsViewProps) {
@@ -846,6 +857,41 @@ export function ChatsView({ filters, options, result, selectedSessionId, details
                                 {turn.semanticCacheMode ? ` (${turn.semanticCacheMode})` : ""}; small-talk{" "}
                                 {turn.smallTalkCacheScore == null ? "-" : formatPercent(turn.smallTalkCacheScore * 100)}
                               </p>
+                            </div>
+                            <div>
+                              <p className="text-xs font-semibold uppercase text-muted-foreground">OpenAI tokens</p>
+                              <div className="mt-1 grid gap-2 sm:grid-cols-2">
+                                <p>Total {formatTokenValue(turn.openaiTotalTokens)}</p>
+                                <p>Input {formatTokenValue(turn.openaiPromptTokens)}</p>
+                                <p>Cached {formatTokenValue(turn.openaiCachedPromptTokens)}</p>
+                                <p>Uncached {formatTokenValue(turn.openaiUncachedPromptTokens)}</p>
+                                <p>Output {formatTokenValue(turn.openaiCompletionTokens)}</p>
+                                <p>Cache hit {formatTokenCacheRate(turn.openaiCachedPromptTokens, turn.openaiPromptTokens)}</p>
+                              </div>
+                              {turn.openaiReasoningTokens > 0 ? (
+                                <p className="mt-1 text-muted-foreground">
+                                  Reasoning {formatTokenValue(turn.openaiReasoningTokens)}
+                                </p>
+                              ) : null}
+                              {turn.openaiTokenUsage.length > 0 ? (
+                                <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+                                  {turn.openaiTokenUsage.map((entry, index) => (
+                                    <div
+                                      key={`${turn.turnId}-${entry.phase}-${index}`}
+                                      className="grid gap-1 rounded-md bg-secondary/60 px-2 py-1 sm:grid-cols-[minmax(0,1fr)_auto]"
+                                    >
+                                      <span className="truncate">
+                                        {entry.phase}
+                                        {entry.prompt_cache_key ? ` / ${entry.prompt_cache_key}` : ""}
+                                      </span>
+                                      <span>
+                                        {formatTokenValue(entry.total_tokens)} total,{" "}
+                                        {formatTokenValue(entry.cached_prompt_tokens)} cached
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : null}
                             </div>
                             <div>
                               <p className="text-xs font-semibold uppercase text-muted-foreground">Response</p>

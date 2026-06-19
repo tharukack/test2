@@ -5,7 +5,9 @@ import {
   DatabaseZap,
   Brain,
   CheckCircle2,
+  Cpu,
   FileCheck2,
+  Gauge,
   MessageCircle,
   RefreshCw,
   Search,
@@ -217,6 +219,18 @@ export function DashboardView({ overview, filters }: DashboardViewProps) {
           value={formatPercent(overview.kpis.finalLlmHitRate)}
           detail={turnCountDetail(overview.kpis.finalLlmTurns, overview.kpis.totalTurns)}
           icon={Brain}
+        />
+        <MetricCard
+          label="OpenAI Tokens"
+          value={formatNumber(overview.kpis.openAiTotalTokens)}
+          detail={`${formatNumber(overview.kpis.openAiPromptTokens)} input / ${formatNumber(overview.kpis.openAiCompletionTokens)} output`}
+          icon={Cpu}
+        />
+        <MetricCard
+          label="Prompt Cache"
+          value={formatPercent(overview.kpis.openAiCacheHitRate)}
+          detail={`${formatNumber(overview.kpis.openAiCachedPromptTokens)} of ${formatNumber(overview.kpis.openAiPromptTokens)} input`}
+          icon={Gauge}
         />
         <MetricCard
           label="Agreement LLM"

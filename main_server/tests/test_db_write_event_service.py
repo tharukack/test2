@@ -22,6 +22,7 @@ except ModuleNotFoundError:
 
 from app.services.db_write_event_service import (  # noqa: E402
     DB_WRITE_STREAM_KEY,
+    EVENT_OPENAI_TOKEN_USAGE,
     EVENT_SEMANTIC_CACHE_SAVE,
     EVENT_SMALL_TALK_CACHE_HITS,
     EVENT_SMALL_TALK_CACHE_SAVE,
@@ -50,6 +51,7 @@ class _FakeLoggerDb:
     def __init__(self):
         self.saved_cleaning = []
         self.finished_turns = []
+        self.updated_openai_usage = []
 
     def build_norm_pairs(self, normalized_list):
         return [(uuid.uuid4(), text) for text in normalized_list]
@@ -59,6 +61,49 @@ class _FakeLoggerDb:
 
     async def finish_turn(self, **kwargs):
         self.finished_turns.append(kwargs)
+
+    async def update_openai_token_usage(self, **kwargs):
+        self.updated_openai_usage.append(kwargs)
+
+
+class _FakeSpan:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return False
+
+
+class _FakeTrace:
+    enabled = True
+
+    def __init__(self):
+        self.metadata = {
+            "openai_prompt_tokens": 100,
+            "openai_completion_tokens": 25,
+            "openai_total_tokens": 125,
+            "openai_cached_prompt_tokens": 64,
+            "openai_uncached_prompt_tokens": 36,
+            "openai_reasoning_tokens": 3,
+            "openai_token_usage": [
+                {
+                    "phase": "openai_general_request",
+                    "model": "gpt-test",
+                    "prompt_cache_key": "bugsy-response-v1",
+                    "prompt_tokens": 100,
+                    "completion_tokens": 25,
+                    "total_tokens": 125,
+                    "cached_prompt_tokens": 64,
+                    "uncached_prompt_tokens": 36,
+                    "reasoning_tokens": 3,
+                    "accepted_prediction_tokens": 0,
+                    "rejected_prediction_tokens": 0,
+                }
+            ],
+        }
+
+    def span(self, *args, **kwargs):
+        return _FakeSpan()
 
 
 class DbWriteEventPublisherTests(unittest.IsolatedAsyncioTestCase):
@@ -209,6 +254,42 @@ class DbWriteEventPublisherTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(fields["event_type"], EVENT_TURN_FINISHED)
         payload = json.loads(fields["payload"])["payload"]
         self.assertEqual(payload["response_source"], "semantic_cache_single")
+
+    async def test_finish_turn_enqueues_openai_usage_from_trace(self):
+        logger_db = _FakeLoggerDb()
+        redis = _FakeRedis()
+        publisher = DbWriteEventPublisher(logger_db)
+        publisher.set_client(redis)
+
+        await publisher.finish_turn(
+            turn_id=uuid.uuid4(),
+            llm_response="Done.",
+            response_source="general_llm",
+            perf_trace=_FakeTrace(),
+        )
+
+        self.assertEqual(len(redis.xadd_calls), 1)
+        _, fields = redis.xadd_calls[0]
+        payload = json.loads(fields["payload"])["payload"]
+        self.assertEqual(payload["openai_prompt_tokens"], 100)
+        self.assertEqual(payload["openai_completion_tokens"], 25)
+        self.assertEqual(payload["openai_cached_prompt_tokens"], 64)
+        self.assertEqual(payload["openai_token_usage"][0]["prompt_cache_key"], "bugsy-response-v1")
+
+    async def test_update_openai_token_usage_enqueues_event(self):
+        logger_db = _FakeLoggerDb()
+        redis = _FakeRedis()
+        publisher = DbWriteEventPublisher(logger_db)
+        publisher.set_client(redis)
+
+        await publisher.update_openai_token_usage(turn_id=uuid.uuid4(), perf_trace=_FakeTrace())
+
+        self.assertEqual(len(redis.xadd_calls), 1)
+        stream, fields = redis.xadd_calls[0]
+        self.assertEqual(stream, DB_WRITE_STREAM_KEY)
+        self.assertEqual(fields["event_type"], EVENT_OPENAI_TOKEN_USAGE)
+        payload = json.loads(fields["payload"])["payload"]
+        self.assertEqual(payload["openai_total_tokens"], 125)
 
     async def test_publisher_uses_assigned_db_write_redis_client(self):
         logger_db = _FakeLoggerDb()

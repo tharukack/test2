@@ -33,6 +33,12 @@ class Config:
         os.getenv("OPEN_AI_RESPONSE_MAX_CONCURRENT", str(OPEN_AI_MAX_CONCURRENT))
     )
     OPEN_AI_WEB_MAX_CONCURRENT = int(os.getenv("OPEN_AI_WEB_MAX_CONCURRENT", "10"))
+    OPEN_AI_CLEAN_PROMPT_CACHE_KEY = os.getenv("OPEN_AI_CLEAN_PROMPT_CACHE_KEY", "bugsy-clean-v1")
+    OPEN_AI_RESPONSE_PROMPT_CACHE_KEY = os.getenv("OPEN_AI_RESPONSE_PROMPT_CACHE_KEY", "bugsy-response-v1")
+    OPEN_AI_WEB_SEARCH_PROMPT_CACHE_KEY = os.getenv("OPEN_AI_WEB_SEARCH_PROMPT_CACHE_KEY", "bugsy-web-search-v1")
+    OPEN_AI_WEB_RESPONSE_PROMPT_CACHE_KEY = os.getenv("OPEN_AI_WEB_RESPONSE_PROMPT_CACHE_KEY", "bugsy-web-response-v1")
+    OPEN_AI_AGREEMENT_PROMPT_CACHE_KEY = os.getenv("OPEN_AI_AGREEMENT_PROMPT_CACHE_KEY", "bugsy-agreement-v1")
+    OPEN_AI_COMBINABLE_ANSWER_PROMPT_CACHE_KEY = os.getenv("OPEN_AI_COMBINABLE_ANSWER_PROMPT_CACHE_KEY", "bugsy-combinable-answer-v1")
 
     # Semantic response cache
     SEMANTIC_CACHE_ENABLED = os.getenv("SEMANTIC_CACHE_ENABLED", "true").lower() == "true"

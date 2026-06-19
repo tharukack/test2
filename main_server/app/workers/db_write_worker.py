@@ -24,6 +24,7 @@ from app.services.db_write_event_service import (
     DB_WRITE_PENDING_IDLE_MS,
     DB_WRITE_STREAM_KEY,
     EVENT_MESSAGES_INSERT,
+    EVENT_OPENAI_TOKEN_USAGE,
     EVENT_SEMANTIC_CACHE_HITS,
     EVENT_SEMANTIC_CACHE_SAVE,
     EVENT_SMALL_TALK_CACHE_HITS,
@@ -255,6 +256,27 @@ class DbWriteWorker:
                 small_talk_cache_id=uuid.UUID(payload["small_talk_cache_id"]) if payload.get("small_talk_cache_id") else None,
                 small_talk_cache_score=payload.get("small_talk_cache_score"),
                 response_source=payload.get("response_source"),
+                openai_prompt_tokens=int(payload.get("openai_prompt_tokens") or 0),
+                openai_completion_tokens=int(payload.get("openai_completion_tokens") or 0),
+                openai_total_tokens=int(payload.get("openai_total_tokens") or 0),
+                openai_cached_prompt_tokens=int(payload.get("openai_cached_prompt_tokens") or 0),
+                openai_uncached_prompt_tokens=int(payload.get("openai_uncached_prompt_tokens") or 0),
+                openai_reasoning_tokens=int(payload.get("openai_reasoning_tokens") or 0),
+                openai_token_usage=payload.get("openai_token_usage") or [],
+            )
+            return
+
+        if event_type == EVENT_OPENAI_TOKEN_USAGE:
+            await self.logger_db._update_openai_token_usage_conn(
+                conn,
+                turn_id=uuid.UUID(payload["turn_id"]),
+                openai_prompt_tokens=int(payload.get("openai_prompt_tokens") or 0),
+                openai_completion_tokens=int(payload.get("openai_completion_tokens") or 0),
+                openai_total_tokens=int(payload.get("openai_total_tokens") or 0),
+                openai_cached_prompt_tokens=int(payload.get("openai_cached_prompt_tokens") or 0),
+                openai_uncached_prompt_tokens=int(payload.get("openai_uncached_prompt_tokens") or 0),
+                openai_reasoning_tokens=int(payload.get("openai_reasoning_tokens") or 0),
+                openai_token_usage=payload.get("openai_token_usage") or [],
             )
             return
 
