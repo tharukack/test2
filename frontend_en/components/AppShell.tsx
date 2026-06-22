@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ReactNode, Suspense } from "react";
-import { LayoutDashboard, LogOut, Menu, MessageSquare, Users } from "lucide-react";
+import { ReactNode } from "react";
+import { CreditCard, LayoutDashboard, LogOut, Menu, MessageSquare, Users } from "lucide-react";
 
-import { OpenAICostSidebarSection } from "@/components/OpenAICostSidebarSection";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -19,6 +18,7 @@ type AppShellProps = {
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/chats", label: "Chats", icon: MessageSquare },
+  { href: "/billing", label: "Billing", icon: CreditCard },
   { href: "/users", label: "Users", icon: Users },
 ];
 
@@ -58,9 +58,6 @@ function NavContent() {
             );
           })}
         </nav>
-        <Suspense fallback={null}>
-          <OpenAICostSidebarSection className="-mx-3 mt-2" />
-        </Suspense>
       </ScrollArea>
 
       <div className="border-t p-3">
