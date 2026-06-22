@@ -28,6 +28,7 @@ const TIME_RANGE_INTERVALS: Partial<Record<DashboardFilters["timeRange"], string
   last_6_hours: "6 hours",
   last_12_hours: "12 hours",
   last_day: "1 day",
+  last_3_days: "3 days",
   last_week: "7 days",
   last_two_weeks: "14 days",
   last_month: "1 month",

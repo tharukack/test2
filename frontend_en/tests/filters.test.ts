@@ -25,6 +25,7 @@ describe("parseFilters", () => {
     expect(parseFilters({ timeRange: "last_3_hours" }).timeRange).toBe("last_3_hours");
     expect(parseFilters({ timeRange: "last_6_hours" }).timeRange).toBe("last_6_hours");
     expect(parseFilters({ timeRange: "last_12_hours" }).timeRange).toBe("last_12_hours");
+    expect(parseFilters({ timeRange: "last_3_days" }).timeRange).toBe("last_3_days");
     expect(parseFilters({ timeRange: "invalid" }).timeRange).toBe("all");
   });
 

@@ -52,6 +52,7 @@ const timeRangeOptions: Array<{ label: string; value: DashboardFilters["timeRang
   { label: "6 hours", value: "last_6_hours" },
   { label: "12 hours", value: "last_12_hours" },
   { label: "Day", value: "last_day" },
+  { label: "3 days", value: "last_3_days" },
   { label: "Week", value: "last_week" },
   { label: "2 weeks", value: "last_two_weeks" },
   { label: "Month", value: "last_month" },

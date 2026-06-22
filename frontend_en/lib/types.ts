@@ -8,6 +8,7 @@ export type DashboardFilters = {
     | "last_6_hours"
     | "last_12_hours"
     | "last_day"
+    | "last_3_days"
     | "last_week"
     | "last_two_weeks"
     | "last_month"

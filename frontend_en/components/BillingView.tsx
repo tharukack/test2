@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { Banknote, Brain, CreditCard, Gauge, Search, Zap } from "lucide-react";
 
-import { FilterBar } from "@/components/FilterBar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Select } from "@/components/ui/select";
 import { formatNumber, formatPercent } from "@/lib/format";
@@ -35,6 +36,7 @@ const timeRangeOptions: Array<{ label: string; value: DashboardFilters["timeRang
   { label: "6 hours", value: "last_6_hours" },
   { label: "12 hours", value: "last_12_hours" },
   { label: "Day", value: "last_day" },
+  { label: "3 days", value: "last_3_days" },
   { label: "Week", value: "last_week" },
   { label: "2 weeks", value: "last_two_weeks" },
   { label: "Month", value: "last_month" },
@@ -89,6 +91,33 @@ function DetailRow({ label, value, detail }: { label: string; value: string; det
   );
 }
 
+function BillingDateFilter({ filters }: { filters: DashboardFilters }) {
+  return (
+    <Card>
+      <CardContent className="p-5">
+        <form className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]" method="get">
+          <div className="space-y-2">
+            <Label htmlFor="billing-from">From</Label>
+            <Input id="billing-from" name="from" type="date" defaultValue={filters.from} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="billing-to">To</Label>
+            <Input id="billing-to" name="to" type="date" defaultValue={filters.to} />
+          </div>
+          <div className="flex items-end">
+            <Button type="submit">Apply dates</Button>
+          </div>
+          <div className="flex items-end">
+            <Button asChild variant="outline">
+              <Link href="/billing">Reset</Link>
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function BillingView({ overview, filters }: BillingViewProps) {
   const [pricingModelId, setPricingModelId] = useState<PricingModelId>("gpt-4.1-mini");
   const kpis = overview.kpis;
@@ -127,7 +156,7 @@ export function BillingView({ overview, filters }: BillingViewProps) {
         </div>
       </div>
 
-      <FilterBar filters={filters} />
+      <BillingDateFilter filters={filters} />
 
       <Card>
         <CardHeader className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
