@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ReactNode } from "react";
+import { ReactNode, Suspense } from "react";
 import { LayoutDashboard, LogOut, Menu, MessageSquare, Users } from "lucide-react";
 
+import { OpenAICostSidebarSection } from "@/components/OpenAICostSidebarSection";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -57,6 +58,9 @@ function NavContent() {
             );
           })}
         </nav>
+        <Suspense fallback={null}>
+          <OpenAICostSidebarSection className="-mx-3 mt-2" />
+        </Suspense>
       </ScrollArea>
 
       <div className="border-t p-3">

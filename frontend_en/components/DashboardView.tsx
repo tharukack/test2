@@ -35,6 +35,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { toSearchParams } from "@/lib/filters";
 import { formatDuration, formatNumber, formatPercent } from "@/lib/format";
+import { formatTokenCount } from "@/lib/openai-cost";
 import { DashboardFilters, DashboardOverview } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -107,14 +108,6 @@ function MetricCard({
 
 function turnCountDetail(count: number, totalTurns: number) {
   return `${formatNumber(count)} of ${formatNumber(totalTurns)} turns`;
-}
-
-function formatTokenCount(value: number) {
-  const safeValue = Number.isFinite(value) ? value : 0;
-  if (safeValue >= 1_000_000) {
-    return `${(safeValue / 1_000_000).toFixed(3)}M`;
-  }
-  return formatNumber(safeValue);
 }
 
 function DistributionRows({ items }: { items: Array<{ label: string; value: number }> }) {
