@@ -296,19 +296,6 @@ export function BillingView({ overview, filters }: BillingViewProps) {
           </CardContent>
         </Card>
       </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Pricing Assumptions</CardTitle>
-          <CardDescription>Keep these in mind when comparing this page with provider billing.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3 text-sm text-muted-foreground md:grid-cols-2">
-          <p>Token pricing is calculated per one million tokens using the selected model rates.</p>
-          <p>Cached input uses the cached-input rate when OpenAI reports cached prompt tokens.</p>
-          <p>Web search is estimated from recorded web-search turns and the configured per-1K-call rate.</p>
-          <p>Actual invoices can differ if provider pricing changes, if extra tools are used, or if usage is not recorded.</p>
-        </CardContent>
-      </Card>
     </div>
   );
 }
