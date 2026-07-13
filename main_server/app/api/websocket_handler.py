@@ -1050,7 +1050,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
                                 response_msg = WSResponseStream(
                                     requestId=msg.requestId,
                                     data=StreamData(
-                                        chunk= f"Sure mate, here’s what I mentioned earlier: {lastMessage}" ,
+                                        chunk= f"Sure, here’s what I mentioned earlier: {lastMessage}" ,
                                         isFinal=False
                                     )
                                 )
@@ -1098,7 +1098,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
                             questionCommandResp = "Sure thing. Do you want me to start a manual recording now?"
 
                         case BugsyControlQSub.REPEAT_SHOW_HEART_TRACE:
-                            questionCommandResp = "Sure mate, I can do that. Do you want me to show it again now?"
+                            questionCommandResp = "Sure, I can do that. Do you want me to show it again now?"
 
                         case BugsyControlQSub.REPEAT_STICKER_ORDER:
                             questionCommandResp = "No worries at all. Should I begin the sticker order again?"
@@ -1190,7 +1190,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
         return
 
     if(check_only_cancel_command(llmCleanResponse.classification)):
-        resp = "All good mate, I won't go ahead. I'm here if you need anything else."
+        resp = "All good, I won't go ahead. I'm here if you need anything else."
         response_msg = WSResponseStream(
             requestId=msg.requestId,
             data=StreamData(
