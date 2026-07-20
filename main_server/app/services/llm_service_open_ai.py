@@ -84,10 +84,16 @@ AGREEMENT_RESPONSE_FORMAT = {
     }
 }
 
-current_datetime_msg = {
-  "role": "system",
-  "content": f'Current datetime (Australia/Sydney): {datetime.now(ZoneInfo("Australia/Sydney"))}. Treat this as factual ground truth.'
-}
+def _current_datetime_msg() -> dict[str, str]:
+    """Build fresh Sydney date/time context for each OpenAI request."""
+    return {
+        "role": "system",
+        "content": (
+            "Current datetime (Australia/Sydney): "
+            f'{datetime.now(ZoneInfo("Australia/Sydney"))}. '
+            "Treat this as factual ground truth."
+        ),
+    }
 
 
 @dataclass(frozen=True)
@@ -303,7 +309,7 @@ class LLMService:
         """
         messages=[
             {"role": "system", "content": CLEAN_PROMPT},
-            current_datetime_msg,
+            _current_datetime_msg(),
             *chat_history,
             {"role": "user", "content": raw_text}
             ]
@@ -383,7 +389,7 @@ class LLMService:
 
         messages=[
             {"role": "system", "content": prompt},
-            current_datetime_msg,
+            _current_datetime_msg(),
             *chat_history
             ]
 
