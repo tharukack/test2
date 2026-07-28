@@ -144,6 +144,22 @@ export type SessionListResult = {
   totalPages: number;
 };
 
+export type VoiceFeedSummary = {
+  voiceFeedId: string;
+  entryCount: number;
+  lastReceivedAt: string;
+};
+
+export type VoiceFeedEntry = {
+  entryId: string;
+  voiceFeedId: string;
+  requestId: string;
+  transcription: string;
+  clientTimestampMs: number | null;
+  receivedAt: string;
+  transcribedAt: string;
+};
+
 export type SessionMessage = {
   messageId: string;
   turnId: string | null;

@@ -8,6 +8,7 @@ from app.api.websocket_handler import (
     db_write_events,
     logger_db,
 )
+from app.api.voice_feed_handler import router as voice_feed_router
 import uvicorn
 from app.core.config import Config
 from app.core.logging_config import setup_logging, uvicorn_log_level
@@ -122,6 +123,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Voice Agent Server", lifespan=lifespan)
 
 app.include_router(ws_router)
+app.include_router(voice_feed_router)
 
 
 @app.get("/health")

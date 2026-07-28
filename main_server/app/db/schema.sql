@@ -108,6 +108,17 @@ CREATE TABLE IF NOT EXISTS conversation_messages (
   created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS voice_feed_entries (
+  entry_id            UUID PRIMARY KEY,
+  voice_feed_id       TEXT NOT NULL,
+  request_id          TEXT NOT NULL,
+  transcription       TEXT NOT NULL,
+  client_timestamp_ms BIGINT,
+  received_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  transcribed_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT uq_voice_feed_entries_feed_request UNIQUE (voice_feed_id, request_id)
+);
+
 CREATE TABLE IF NOT EXISTS user_data (
   patient_id           TEXT PRIMARY KEY,
   first_name           TEXT,
@@ -190,3 +201,6 @@ CREATE INDEX IF NOT EXISTS idx_conversation_messages_session_time
 
 CREATE INDEX IF NOT EXISTS idx_conversation_messages_turn
   ON conversation_messages (turn_id);
+
+CREATE INDEX IF NOT EXISTS idx_voice_feed_entries_feed_time
+  ON voice_feed_entries (voice_feed_id, received_at DESC);

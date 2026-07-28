@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ReactNode } from "react";
-import { CreditCard, LayoutDashboard, LogOut, Menu, MessageSquare, Users } from "lucide-react";
+import { CreditCard, LayoutDashboard, LogOut, Menu, MessageSquare, Radio, Users } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -18,6 +18,7 @@ type AppShellProps = {
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/chats", label: "Chats", icon: MessageSquare },
+  { href: "/voice-feed", label: "Voice Feed", icon: Radio },
   { href: "/billing", label: "Billing", icon: CreditCard },
   { href: "/users", label: "Users", icon: Users },
 ];
