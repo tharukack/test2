@@ -1,7 +1,7 @@
 """add persistent memory lifecycle and outbox
 
 Revision ID: 20260831_0010
-Revises: 20260619_0009
+Revises: 20260728_0010
 Create Date: 2026-08-31 00:00:00
 """
 from __future__ import annotations
@@ -12,7 +12,7 @@ from sqlalchemy.dialects import postgresql
 
 
 revision = "20260831_0010"
-down_revision = "20260619_0009"
+down_revision = "20260728_0010"
 branch_labels = None
 depends_on = None
 
