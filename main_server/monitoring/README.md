@@ -69,6 +69,9 @@ The monitored targets are:
 - `postgres-exporter:9187`
 - `redis-exporter:9121`
 - `app-state-redis-exporter:9121`
+- `hindsight:8888/metrics`
+- `app:8091/metrics`
+- `memory_dispatcher:9101/metrics`
 - `dcgm-exporter:9400`
 
 ## Verify Exporters

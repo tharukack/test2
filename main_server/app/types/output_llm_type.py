@@ -176,6 +176,10 @@ def repair_clean_response_payload(payload: Any) -> tuple[Any, int]:
     if not isinstance(payload, dict):
         return payload, 0
 
+    if "memory_relevance" not in payload:
+        payload = dict(payload)
+        payload["memory_relevance"] = "none"
+
     classifications = payload.get("classification")
     if not isinstance(classifications, list):
         return payload, 0
@@ -249,6 +253,7 @@ class OpenAICleanResponse(BaseModel):
     calming_response: str
     needs_web_search: bool
     remindPeriod: Optional[str]
+    memory_relevance: Literal["none", "helpful", "required"]
 
     @model_validator(mode="after")
     def validate_response_contract(self) -> "OpenAICleanResponse":

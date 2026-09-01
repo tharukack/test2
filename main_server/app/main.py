@@ -8,17 +8,21 @@ from app.api.websocket_handler import (
     db_write_events,
     logger_db,
 )
+from app.api.memory_admin import router as memory_admin_router
 import uvicorn
 from app.core.config import Config
 from app.core.logging_config import setup_logging, uvicorn_log_level
 import logging
 import asyncio
+from fastapi import Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from contextlib import asynccontextmanager
 from app.db.create_db import create_database_if_missing
 from app.db.pool import init_pool, get_pool
 from app.db.init_db import init_tables
 from app.scripts.backfill_semantic_cache_combinable_answers import backfill_combinable_answers
+from app.services.memory_service import memory_service
 from app.services.transcription.redis_service import initRedis, closeRedis
 from app.services.session.session_service import SESSION_TIMEOUT_SECONDS
 
@@ -122,11 +126,25 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Voice Agent Server", lifespan=lifespan)
 
 app.include_router(ws_router)
+app.include_router(memory_admin_router)
 
 
 @app.get("/health")
-def health_check():
-    return {"status": "ok"}
+async def health_check():
+    memory_enabled = config.MEMORY_RETAIN_ENABLED or config.MEMORY_RECALL_ENABLED
+    memory_status = "disabled"
+    if memory_enabled:
+        try:
+            memory_status = "healthy" if await asyncio.wait_for(memory_service.health(), 1.0) else "degraded"
+        except TimeoutError:
+            memory_status = "degraded"
+    # Memory is fail-open for live chat; report degradation without restarting Bugsy.
+    return {"status": "ok", "memory": memory_status}
+
+
+@app.get("/metrics", include_in_schema=False)
+def prometheus_metrics():
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 if __name__ == "__main__":
     # Run server with dynamic config

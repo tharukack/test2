@@ -87,6 +87,9 @@ export type DashboardOverview = {
     openAiUncachedPromptTokens: number;
     openAiReasoningTokens: number;
     openAiCacheHitRate: number;
+    longTermMemoryInputTokens: number | null;
+    longTermMemoryOutputTokens: number | null;
+    longTermMemoryTotalTokens: number | null;
   };
   trends: {
     chats: Array<{ day: string; value: number }>;

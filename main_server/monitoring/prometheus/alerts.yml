@@ -1,0 +1,48 @@
+groups:
+  - name: bugsy-memory
+    rules:
+      - alert: BugsyMemoryRecallErrorsHigh
+        expr: sum(rate(bugsy_memory_recall_total{status=~"error|timeout"}[5m])) / clamp_min(sum(rate(bugsy_memory_recall_total[5m])), 0.001) > 0.05
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Bugsy memory recall error rate exceeds 5%
+      - alert: BugsyMemoryOutboxOld
+        expr: bugsy_memory_outbox_oldest_age_seconds > 900
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Bugsy memory outbox has been delayed for over 15 minutes
+      - alert: BugsyMemoryRetainFailures
+        expr: increase(bugsy_memory_retain_submissions_total{status="failed"}[15m]) > 5
+        labels:
+          severity: warning
+        annotations:
+          summary: Bugsy memory retain submissions are failing
+      - alert: BugsyMemoryRetentionPurgeFailure
+        expr: increase(bugsy_memory_retention_purge_failures_total[6h]) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: A patient memory bank could not be physically deleted
+      - alert: HindsightExtractionFailed
+        expr: increase(hindsight_operation_total{operation="retain",success="false"}[15m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: Hindsight reported a failed asynchronous retain/extraction operation
+      - alert: HindsightOpenAIRequestsFailing
+        expr: increase(hindsight_llm_calls_total{provider="openai",success="false"}[10m]) > 2
+        labels:
+          severity: warning
+        annotations:
+          summary: Hindsight OpenAI requests are failing (including possible rate limits)
+      - alert: HindsightTokenUsageGrowth
+        expr: (sum(increase(hindsight_llm_tokens_input_total[1h])) + sum(increase(hindsight_llm_tokens_output_total[1h]))) > 1000000
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: Hindsight used more than one million extraction tokens in the last hour

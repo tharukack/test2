@@ -1,4 +1,5 @@
 import { getDb } from "@/lib/db";
+import { getHindsightTokenUsage } from "@/lib/hindsight-metrics";
 import {
   ChatsFilterOptions,
   DashboardFilters,
@@ -955,7 +956,7 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
   const db = getDb();
   const { whereSql, params } = buildSessionFilters(filters);
 
-  const [result, statusResult, osResult, appVersionResult, responseSourceResult, chats, messages, turns] = await Promise.all([
+  const [result, statusResult, osResult, appVersionResult, responseSourceResult, chats, messages, turns, hindsightTokens] = await Promise.all([
     db.query(
     `
       WITH filtered_sessions AS (
@@ -1235,6 +1236,7 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
     getTrendSeries("conversation_sessions", "started_at", filters),
     getTrendSeries("conversation_messages", "created_at", filters),
     getTrendSeries("conversation_turns", "created_at", filters, { completedTurnsOnly: true }),
+    getHindsightTokenUsage(filters),
   ]);
 
   const row = result.rows[0];
@@ -1274,6 +1276,9 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
       openAiUncachedPromptTokens: Number(row.openai_uncached_prompt_tokens ?? 0),
       openAiReasoningTokens: Number(row.openai_reasoning_tokens ?? 0),
       openAiCacheHitRate: Number(row.openai_cache_hit_rate ?? 0),
+      longTermMemoryInputTokens: hindsightTokens?.inputTokens ?? null,
+      longTermMemoryOutputTokens: hindsightTokens?.outputTokens ?? null,
+      longTermMemoryTotalTokens: hindsightTokens?.totalTokens ?? null,
     },
     trends: {
       chats,

@@ -32,6 +32,15 @@ from app.services.semantic_response_cache_service import (
 )
 from app.services.small_talk_cache_service import SmallTalkCacheService
 from app.services.performance_trace_service import PerformanceTraceService
+from app.services.memory_service import (
+    MemoryFact,
+    MemoryRecall,
+    deduplicate_facts,
+    format_memory_context,
+    memory_service,
+    parse_enrollment_end_date,
+    should_bypass_semantic_cache,
+)
 from app.core.config import Config
 from app.utils.keyword_corrector import KeywordCorrector
 from datetime import date
@@ -266,7 +275,13 @@ async def websocket_endpoint(ws: WebSocket):
 
                         msg.data.todaysDate = today_date.isoformat()
                         if msg.data.enrollmentEndDate:
-                            msg.data.remainingMonitoringPeriod = (date.fromisoformat(msg.data.enrollmentEndDate) - today_date).days
+                            enrollment_end = parse_enrollment_end_date(msg.data.enrollmentEndDate)
+                            if enrollment_end is not None:
+                                msg.data.remainingMonitoringPeriod = (enrollment_end - today_date).days
+                            else:
+                                logger.warning(
+                                    "Patient memory disabled because enrollmentEndDate is invalid"
+                                )
                             
 
                         session.patientInfo = msg.data
@@ -621,6 +636,8 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
     direct_routing_recorded = False
     semantic_cache_pipeline_started_ms: Optional[float] = None
     semantic_cache_pipeline_recorded = False
+    pre_memory_recall = MemoryRecall(status="not_run")
+    post_memory_recall = MemoryRecall(status="not_run")
 
     def record_direct_routing_pipeline() -> None:
         nonlocal direct_routing_recorded
@@ -897,10 +914,38 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
     with trace.span("classification_pipeline"):
         with trace.span("chat_history_get_history"):
             history = await chat_history.get_history(session.patientId)
+        latest_user = next(
+            (item.get("content", "") for item in reversed(history) if item.get("role") == "user"),
+            "",
+        )
+        pre_query = "\n".join(
+            part for part in (transcription, f"Latest prior user turn: {latest_user}" if latest_user else "")
+            if part
+        )
+        with trace.span("memory_recall_pre_classification"):
+            pre_memory_recall = await memory_service.recall(
+                patient_id=session.patientId,
+                query=pre_query,
+                budget="low",
+                top_k=3,
+                max_tokens=400,
+                timeout_s=config.MEMORY_PRE_RECALL_TIMEOUT_S,
+            )
+        trace.set_metadata(
+            memory_pre_status=pre_memory_recall.status,
+            memory_pre_result_count=len(pre_memory_recall.facts),
+            memory_pre_latency_ms=round(pre_memory_recall.latency_ms, 2),
+        )
+        pre_memory_context = (
+            format_memory_context(pre_memory_recall.facts, 400)
+            if config.MEMORY_PROMPT_INJECTION_ENABLED
+            else ""
+        )
         with trace.span("clean_classification"):
             clean_result = await llm.clean_transcription(
                 raw_text=transcription,
                 chat_history=history,
+                memory_context=pre_memory_context,
                 perf_trace=trace,
             )
             llmCleanResponse: Optional[OpenAICleanResponse] = clean_result.response
@@ -1242,28 +1287,83 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
         ### History update 2:
         with trace.span("chat_history_add_assistant_temp"):
             await chat_history.add_assistant_message_temp(session, llmCleanResponse.small_talk_response, turn_id=turn_id)
-        with trace.span("small_talk_cache_save"):
-            small_talk_entries = small_talk_cache.build_entries_from_openai(
-                transcription,
-                llmCleanResponse,
-            )
-            small_talk_cache_queued = await db_write_events.save_small_talk_cache_entries(
-                small_talk_entries,
-                fallback=lambda: small_talk_cache.save_entries_to_db(small_talk_entries),
-                perf_trace=trace,
-            )
-            if small_talk_cache_queued:
-                try:
-                    await small_talk_cache.upsert_entries(small_talk_entries)
-                except Exception:
-                    logger.exception("Small-talk cache memory update failed after queue")
+        if not (
+            config.MEMORY_PROMPT_INJECTION_ENABLED
+            and llmCleanResponse.memory_relevance in ("helpful", "required")
+        ):
+            with trace.span("small_talk_cache_save"):
+                small_talk_entries = small_talk_cache.build_entries_from_openai(
+                    transcription,
+                    llmCleanResponse,
+                )
+                small_talk_cache_queued = await db_write_events.save_small_talk_cache_entries(
+                    small_talk_entries,
+                    fallback=lambda: small_talk_cache.save_entries_to_db(small_talk_entries),
+                    perf_trace=trace,
+                )
+                if small_talk_cache_queued:
+                    try:
+                        await small_talk_cache.upsert_entries(small_talk_entries)
+                    except Exception:
+                        logger.exception("Small-talk cache memory update failed after queue")
         await finalize_turn(llmCleanResponse.small_talk_response, route="small_talk_openai")
         return
 
     record_direct_routing_pipeline()
     semantic_cache_pipeline_started_ms = trace.elapsed_ms() if trace.enabled else None
+    memory_cache_bypass = should_bypass_semantic_cache(
+        llmCleanResponse.memory_relevance,
+        config.MEMORY_PROMPT_INJECTION_ENABLED,
+    )
+    trace.set_metadata(
+        memory_relevance=llmCleanResponse.memory_relevance,
+        cache_bypass_reason=(
+            f"memory_{llmCleanResponse.memory_relevance}" if memory_cache_bypass else None
+        ),
+    )
+
+    async def recall_after_classification() -> MemoryRecall:
+        classification_labels = ", ".join(
+            f"{item.intent}/{item.category}/{item.subcategory or '-'}"
+            for item in llmCleanResponse.classification
+        )
+        query = (
+            f"Raw user text: {transcription}\n"
+            f"Normalized: {'; '.join(llmCleanResponse.normalized_text)}\n"
+            f"Classifications: {classification_labels}"
+        )
+        with trace.span("memory_recall_post_classification"):
+            result = await memory_service.recall(
+                patient_id=session.patientId,
+                query=query,
+                budget="mid",
+                top_k=6,
+                max_tokens=800,
+                timeout_s=config.MEMORY_POST_RECALL_TIMEOUT_S,
+            )
+        result.facts = deduplicate_facts(
+            result.facts,
+            seen_ids=(
+                [fact.memory_id for fact in pre_memory_recall.facts]
+                if llmCleanResponse.memory_relevance in ("helpful", "required")
+                else []
+            ),
+        )
+        trace.set_metadata(
+            memory_post_status=result.status,
+            memory_post_result_count=len(result.facts),
+            memory_post_latency_ms=round(result.latency_ms, 2),
+        )
+        return result
+
+    if memory_cache_bypass:
+        post_memory_recall = await recall_after_classification()
+
     multi_cache_result = None
-    can_multi_lookup, multi_cache_status = semantic_cache.can_lookup_many(llmCleanResponse)
+    if memory_cache_bypass:
+        can_multi_lookup, multi_cache_status = False, "bypassed_patient_memory"
+    else:
+        can_multi_lookup, multi_cache_status = semantic_cache.can_lookup_many(llmCleanResponse)
     if can_multi_lookup:
         with trace.span("semantic_cache_lookup_multi"):
             multi_cache_result, _, multi_cache_status = await semantic_cache.lookup_many(
@@ -1331,12 +1431,15 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
             )
             return
 
-    with trace.span("semantic_cache_lookup_single"):
-        cache_result, cache_candidate, cache_status = await semantic_cache.lookup(
-            llmCleanResponse,
-            mark_hits=False,
-            perf_trace=trace,
-        )
+    if memory_cache_bypass:
+        cache_result, cache_candidate, cache_status = None, None, "bypassed_patient_memory"
+    else:
+        with trace.span("semantic_cache_lookup_single"):
+            cache_result, cache_candidate, cache_status = await semantic_cache.lookup(
+                llmCleanResponse,
+                mark_hits=False,
+                perf_trace=trace,
+            )
     trace.set_metadata(
         semantic_cache_status=cache_status,
         semantic_cache_hit=cache_result is not None,
@@ -1383,6 +1486,16 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
 
     ### Anythig not under priority list or small talk
     record_semantic_cache_pipeline()
+    if post_memory_recall.status == "not_run":
+        post_memory_recall = await recall_after_classification()
+    pre_facts_for_response = (
+        pre_memory_recall.facts
+        if llmCleanResponse.memory_relevance in ("helpful", "required")
+        else []
+    )
+    final_memory_facts = deduplicate_facts(
+        [*pre_facts_for_response, *post_memory_recall.facts]
+    )
     with trace.span("handle_general_intent"):
         await handleGeneralIntent(
             requestId= msg.requestId,
@@ -1393,6 +1506,7 @@ async def _handleProcessQuery_impl(msg: WSMessage, ws: WebSocket, session: Bugsy
             turn_id=turn_id,
             session=session,
             semantic_cache_candidate=cache_candidate,
+            memory_facts=final_memory_facts,
             perf_trace=trace,
         )
             
@@ -1402,6 +1516,7 @@ async def handleGeneralIntent(
         llmOutput: OpenAICleanResponse, norm_pairs: List[Tuple[Any, str]], 
         turn_id:Any, session: BugsySession, connectivityData: ConnectivityData = None,
         semantic_cache_candidate: Optional[SemanticCacheCandidate] = None,
+        memory_facts: Optional[List[MemoryFact]] = None,
         perf_trace=None):
     trace = perf_trace or performance_traces.noop()
     ##classification and normalization most of the time correlated. but not all the time.
@@ -1450,6 +1565,14 @@ async def handleGeneralIntent(
     
     llmResponse = ""
     response_source = "general_llm"
+    memory_context = ""
+    if config.MEMORY_PROMPT_INJECTION_ENABLED:
+        memory_context = format_memory_context(memory_facts or [], 800)
+    memory_influenced = bool(memory_context)
+    trace.set_metadata(
+        memory_prompt_injected=memory_influenced,
+        memory_prompt_result_count=len(memory_facts or []) if memory_influenced else 0,
+    )
 
     if(check_need_to_search_web(llmOutput)):
         response_source = "general_web_search"
@@ -1475,7 +1598,11 @@ async def handleGeneralIntent(
         logger.info("Started web search")
         
         with trace.span("openai_web_stream"):
-            async for phrase in llm.web_search_response(chat_history=previousChat, perf_trace=trace):
+            async for phrase in llm.web_search_response(
+                chat_history=previousChat,
+                memory_context=memory_context,
+                perf_trace=trace,
+            ):
                 llmResponse += phrase
                 response_msg = WSResponseStream(
                     requestId=requestId,
@@ -1501,6 +1628,7 @@ async def handleGeneralIntent(
             async for phrase in llm.stream_response_phrases(
                 chat_history=previousChat,
                 context=context,
+                memory_context=memory_context,
                 perf_trace=trace,
             ):
                 llmResponse += phrase
@@ -1536,7 +1664,7 @@ async def handleGeneralIntent(
     )
 
     combinable_answer = None
-    if semantic_cache_candidate is not None:
+    if semantic_cache_candidate is not None and not memory_influenced:
         combinable_answer, combinable_status = await llm.generate_combinable_answer(
             llmResponse,
             perf_trace=trace,
@@ -1545,20 +1673,24 @@ async def handleGeneralIntent(
     else:
         logger.info("Semantic cache save skipped before enqueue: candidate missing")
 
-    cache_save_queued = await db_write_events.save_semantic_cache(
-        candidate=semantic_cache_candidate,
-        response_text=llmResponse,
-        combinable_answer=combinable_answer,
-        kb_item_ids=kb_item_ids or None,
-        fallback=lambda: semantic_cache.save(
+    if memory_influenced:
+        cache_save_queued = False
+        logger.info("Semantic cache save skipped because patient memory influenced response")
+    else:
+        cache_save_queued = await db_write_events.save_semantic_cache(
             candidate=semantic_cache_candidate,
             response_text=llmResponse,
             combinable_answer=combinable_answer,
             kb_item_ids=kb_item_ids or None,
+            fallback=lambda: semantic_cache.save(
+                candidate=semantic_cache_candidate,
+                response_text=llmResponse,
+                combinable_answer=combinable_answer,
+                kb_item_ids=kb_item_ids or None,
+                perf_trace=trace,
+            ),
             perf_trace=trace,
-        ),
-        perf_trace=trace,
-    )
+        )
     if semantic_cache_candidate is not None:
         await db_write_events.update_openai_token_usage(turn_id=turn_id, perf_trace=trace)
     logger.info("Semantic cache save queue result: %s", cache_save_queued)

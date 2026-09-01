@@ -34,6 +34,7 @@ from app.services.db_write_event_service import (
     vector_literal,
 )
 from app.services.query_logger_service import QueryLoggerService
+from app.services.memory_service import enqueue_completed_turn_conn
 
 
 setup_logging()
@@ -264,6 +265,7 @@ class DbWriteWorker:
                 openai_reasoning_tokens=int(payload.get("openai_reasoning_tokens") or 0),
                 openai_token_usage=payload.get("openai_token_usage") or [],
             )
+            await enqueue_completed_turn_conn(conn, uuid.UUID(payload["turn_id"]))
             return
 
         if event_type == EVENT_OPENAI_TOKEN_USAGE:

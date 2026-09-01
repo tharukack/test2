@@ -9,10 +9,13 @@ services:
       POSTGRES_DB: ${DB_NAME:-heartbug}
       POSTGRES_USER: ${DB_USER:-heartbug_user}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      HINDSIGHT_DB_USER: ${HINDSIGHT_DB_USER:?HINDSIGHT_DB_USER is required}
+      HINDSIGHT_DB_PASSWORD: ${HINDSIGHT_DB_PASSWORD:?HINDSIGHT_DB_PASSWORD is required}
     ports:
       - "127.0.0.1:${DB_PORT_LOCAL:-5433}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres-init/20-hindsight.sh:/docker-entrypoint-initdb.d/20-hindsight.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-heartbug_user} -d ${DB_NAME:-heartbug}"]
       interval: 5s
@@ -101,6 +104,78 @@ services:
       - ./performance_logs:/app/performance_logs:rw
     command: ["python", "-m", "app.workers.db_write_worker"]
 
+  hindsight:
+    image: ghcr.io/vectorize-io/hindsight-api:0.9.0@sha256:cff188aaf35d1ccee1ff22aab02a07dcfedbecefea28ca37cecb9d8a212095a1
+    container_name: bugsy_hindsight
+    restart: unless-stopped
+    networks: [bugsy_net]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      HINDSIGHT_API_DATABASE_URL: postgresql://${HINDSIGHT_DB_USER}:${HINDSIGHT_DB_PASSWORD}@db:5432/hindsight
+      HINDSIGHT_API_LLM_PROVIDER: openai
+      HINDSIGHT_API_LLM_API_KEY: ${HINDSIGHT_OPENAI_API_KEY:?HINDSIGHT_OPENAI_API_KEY is required}
+      HINDSIGHT_API_LLM_MODEL: gpt-4.1-mini
+      HINDSIGHT_API_LLM_MAX_CONCURRENT: 5
+      HINDSIGHT_API_RETAIN_LLM_MAX_CONCURRENT: 3
+      HINDSIGHT_API_RETAIN_MAX_CONCURRENT: 3
+      HINDSIGHT_API_RETAIN_BATCH_ENABLED: "false"
+      HINDSIGHT_API_EMBEDDINGS_PROVIDER: local
+      HINDSIGHT_API_EMBEDDINGS_LOCAL_MODEL: BAAI/bge-small-en-v1.5
+      HINDSIGHT_API_RERANKER_PROVIDER: local
+      HINDSIGHT_API_RERANKER_LOCAL_MODEL: cross-encoder/ms-marco-MiniLM-L-6-v2
+      HINDSIGHT_API_WORKER_ENABLED: "true"
+      HINDSIGHT_API_WORKER_ID: bugsy-hindsight-worker-1
+      HINDSIGHT_API_TENANT_EXTENSION: hindsight_api.extensions.builtin.tenant:ApiKeyTenantExtension
+      HINDSIGHT_API_TENANT_API_KEY: ${MEMORY_HINDSIGHT_API_KEY:?MEMORY_HINDSIGHT_API_KEY is required}
+      HINDSIGHT_API_STORE_DOCUMENT_TEXT: "false"
+      HINDSIGHT_API_ENABLE_OBSERVATIONS: "false"
+      HINDSIGHT_API_ENABLE_AUTO_CONSOLIDATION: "false"
+      HINDSIGHT_API_RETAIN_EXTRACTION_MODE: concise
+      HINDSIGHT_API_MCP_ENABLED: "false"
+      HINDSIGHT_API_ENABLE_FILE_UPLOAD_API: "false"
+      HINDSIGHT_API_ENABLE_DOCUMENT_IMPORT_API: "false"
+      HINDSIGHT_API_ENABLE_DOCUMENT_EXPORT_API: "false"
+      HINDSIGHT_API_ENABLE_DRY_RUN_EXTRACT: "false"
+      HINDSIGHT_API_AUDIT_LOG_ENABLED: "true"
+      HINDSIGHT_API_AUDIT_LOG_RETENTION_DAYS: 7
+      HINDSIGHT_API_OPERATION_RETENTION_DAYS: 7
+      HINDSIGHT_API_LLM_TRACE_ENABLED: "false"
+      HINDSIGHT_API_MEMORY_DEFENSE_EXTENSION: bugsy_memory_defense:BugsyMemoryDefense
+      HINDSIGHT_API_MEMORY_DEFENSE_MAX_CONTENT_CHARS: 12000
+      PYTHONPATH: /opt/bugsy_extensions
+      HINDSIGHT_API_MCP_ENABLED_TOOLS: ""
+    volumes:
+      - hindsight_hf_cache:/home/hindsight/.cache/huggingface
+      - ./docker/hindsight-extensions:/opt/bugsy_extensions:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8888/health', timeout=5).read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  memory_dispatcher:
+    image: ${DOCKER_IMAGE:?DOCKER_IMAGE is required}:${IMAGE_TAG:?IMAGE_TAG is required}
+    container_name: bugsy_memory_dispatcher
+    restart: unless-stopped
+    networks: [bugsy_net]
+    depends_on:
+      db:
+        condition: service_healthy
+      hindsight:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      ENV: prod
+      LOG_LEVEL: ${LOG_LEVEL:-WARNING}
+      DB_HOST: db
+      DB_PORT: 5432
+      MEMORY_HINDSIGHT_URL: http://hindsight:8888
+    command: ["python", "-m", "app.workers.memory_dispatcher"]
+
   pgadmin:
     image: dpage/pgadmin4:8
     container_name: bugsy_pgadmin
@@ -123,6 +198,7 @@ volumes:
   pgdata:
   hf_cache:
   redis_data:
+  hindsight_hf_cache:
   pgadmin_data:
 
 networks:

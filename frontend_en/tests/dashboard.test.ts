@@ -1,6 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const query = vi.fn();
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 vi.mock("@/lib/db", () => ({
   getDb: () => ({
@@ -13,6 +17,7 @@ describe("getDashboardOverview", async () => {
 
   beforeEach(() => {
     query.mockReset();
+    vi.stubEnv("PROMETHEUS_URL", "");
   });
 
   it("maps KPI, distributions, and trends from DB results", async () => {
@@ -127,6 +132,7 @@ describe("getDashboardOverview", async () => {
     expect(result.kpis.cacheHitTurns).toBe(5);
     expect(result.kpis.semanticCacheRate).toBe(22.2);
     expect(result.kpis.smallTalkCacheRate).toBe(5.5);
+    expect(result.kpis.longTermMemoryTotalTokens).toBeNull();
     expect(result.trends.chats).toEqual([
       { day: "2026-04-01", value: 3 },
       { day: "2026-04-02", value: 5 },

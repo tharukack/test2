@@ -68,6 +68,30 @@ class Config:
     PERFORMANCE_TRACE_INCLUDE_TEXT = os.getenv("PERFORMANCE_TRACE_INCLUDE_TEXT", "false").lower() == "true"
     DB_WRITE_FLUSH_MS = int(os.getenv("DB_WRITE_FLUSH_MS", "500"))
 
+    # Durable per-patient memory (Hindsight)
+    MEMORY_RETAIN_ENABLED = os.getenv("MEMORY_RETAIN_ENABLED", "false").lower() == "true"
+    MEMORY_RECALL_ENABLED = os.getenv("MEMORY_RECALL_ENABLED", "false").lower() == "true"
+    MEMORY_PROMPT_INJECTION_ENABLED = os.getenv(
+        "MEMORY_PROMPT_INJECTION_ENABLED", "false"
+    ).lower() == "true"
+    MEMORY_HINDSIGHT_URL = os.getenv("MEMORY_HINDSIGHT_URL", "http://hindsight:8888")
+    MEMORY_HINDSIGHT_API_KEY = os.getenv("MEMORY_HINDSIGHT_API_KEY", "")
+    MEMORY_BANK_HMAC_SECRET = os.getenv("MEMORY_BANK_HMAC_SECRET", "")
+    MEMORY_INTERNAL_API_KEY = os.getenv("MEMORY_INTERNAL_API_KEY", "")
+    MEMORY_INTERNAL_ALLOWED_CIDRS = os.getenv(
+        "MEMORY_INTERNAL_ALLOWED_CIDRS",
+        "127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16",
+    )
+    MEMORY_PRE_RECALL_TIMEOUT_S = float(os.getenv("MEMORY_PRE_RECALL_TIMEOUT_S", "0.3"))
+    MEMORY_POST_RECALL_TIMEOUT_S = float(os.getenv("MEMORY_POST_RECALL_TIMEOUT_S", "0.6"))
+    MEMORY_DISPATCH_BATCH_SIZE = int(os.getenv("MEMORY_DISPATCH_BATCH_SIZE", "10"))
+    MEMORY_DISPATCH_MAX_CONCURRENT = int(os.getenv("MEMORY_DISPATCH_MAX_CONCURRENT", "3"))
+    MEMORY_DISPATCH_POLL_S = float(os.getenv("MEMORY_DISPATCH_POLL_S", "1.0"))
+    MEMORY_MAX_RETRIES = int(os.getenv("MEMORY_MAX_RETRIES", "12"))
+    MEMORY_RETENTION_GRACE_DAYS = int(os.getenv("MEMORY_RETENTION_GRACE_DAYS", "30"))
+    MEMORY_PURGE_INTERVAL_S = int(os.getenv("MEMORY_PURGE_INTERVAL_S", "21600"))
+    MEMORY_METRICS_PORT = int(os.getenv("MEMORY_METRICS_PORT", "9101"))
+
     SMALL_TALK_CACHE_ENABLED = os.getenv("SMALL_TALK_CACHE_ENABLED", "true").lower() == "true"
     SMALL_TALK_CACHE_MAX_WORDS = int(os.getenv("SMALL_TALK_CACHE_MAX_WORDS", "8"))
     SMALL_TALK_CACHE_FUZZY_SCORE = float(os.getenv("SMALL_TALK_CACHE_FUZZY_SCORE", "92"))

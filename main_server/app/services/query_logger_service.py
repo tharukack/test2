@@ -6,6 +6,10 @@ from typing import List, Dict, Tuple, Optional
 from app.types.output_llm_type import ClassificationItem
 from pydantic import BaseModel
 from typing import Any
+from app.services.memory_service import (
+    enqueue_completed_turn_conn,
+    sync_patient_memory_state_conn,
+)
 
 
 class QueryLoggerService:
@@ -325,31 +329,33 @@ class QueryLoggerService:
         perf_trace=None,
     ):
         async with self._db_conn(perf_trace, "db_finish_turn") as conn:
-            with self._span(perf_trace, "db_finish_turn_execute"):
-                await self._finish_turn_conn(
-                    conn,
-                    turn_id=turn_id,
-                    llm_response=llm_response,
-                    kb_item_ids=kb_item_ids,
-                    status=status,
-                    semantic_cache_hit=semantic_cache_hit,
-                    semantic_cache_id=semantic_cache_id,
-                    semantic_cache_score=semantic_cache_score,
-                    semantic_cache_mode=semantic_cache_mode,
-                    semantic_cache_ids=semantic_cache_ids,
-                    semantic_cache_combiner_model=semantic_cache_combiner_model,
-                    small_talk_cache_hit=small_talk_cache_hit,
-                    small_talk_cache_id=small_talk_cache_id,
-                    small_talk_cache_score=small_talk_cache_score,
-                    response_source=response_source,
-                    openai_prompt_tokens=openai_prompt_tokens,
-                    openai_completion_tokens=openai_completion_tokens,
-                    openai_total_tokens=openai_total_tokens,
-                    openai_cached_prompt_tokens=openai_cached_prompt_tokens,
-                    openai_uncached_prompt_tokens=openai_uncached_prompt_tokens,
-                    openai_reasoning_tokens=openai_reasoning_tokens,
-                    openai_token_usage=openai_token_usage,
-                )
+            async with conn.transaction():
+                with self._span(perf_trace, "db_finish_turn_execute"):
+                    await self._finish_turn_conn(
+                        conn,
+                        turn_id=turn_id,
+                        llm_response=llm_response,
+                        kb_item_ids=kb_item_ids,
+                        status=status,
+                        semantic_cache_hit=semantic_cache_hit,
+                        semantic_cache_id=semantic_cache_id,
+                        semantic_cache_score=semantic_cache_score,
+                        semantic_cache_mode=semantic_cache_mode,
+                        semantic_cache_ids=semantic_cache_ids,
+                        semantic_cache_combiner_model=semantic_cache_combiner_model,
+                        small_talk_cache_hit=small_talk_cache_hit,
+                        small_talk_cache_id=small_talk_cache_id,
+                        small_talk_cache_score=small_talk_cache_score,
+                        response_source=response_source,
+                        openai_prompt_tokens=openai_prompt_tokens,
+                        openai_completion_tokens=openai_completion_tokens,
+                        openai_total_tokens=openai_total_tokens,
+                        openai_cached_prompt_tokens=openai_cached_prompt_tokens,
+                        openai_uncached_prompt_tokens=openai_uncached_prompt_tokens,
+                        openai_reasoning_tokens=openai_reasoning_tokens,
+                        openai_token_usage=openai_token_usage,
+                    )
+                    await enqueue_completed_turn_conn(conn, turn_id)
 
     async def _finish_turn_conn(
         self,
@@ -502,35 +508,41 @@ class QueryLoggerService:
     ):
         pool = await get_pool()
         async with pool.acquire() as conn:
-            await conn.execute("""
-                INSERT INTO user_data(
-                    patient_id,
-                    first_name,
-                    last_name,
-                    enrollment_end_date,
-                    mobile_os,
-                    app_version,
-                    mobile_os_version,
-                    updated_at
+            async with conn.transaction():
+                await conn.execute("""
+                    INSERT INTO user_data(
+                        patient_id,
+                        first_name,
+                        last_name,
+                        enrollment_end_date,
+                        mobile_os,
+                        app_version,
+                        mobile_os_version,
+                        updated_at
+                    )
+                    VALUES ($1,$2,$3,$4,$5,$6,$7,NOW())
+                    ON CONFLICT (patient_id) DO UPDATE
+                    SET first_name = EXCLUDED.first_name,
+                        last_name = EXCLUDED.last_name,
+                        enrollment_end_date = EXCLUDED.enrollment_end_date,
+                        mobile_os = EXCLUDED.mobile_os,
+                        app_version = EXCLUDED.app_version,
+                        mobile_os_version = EXCLUDED.mobile_os_version,
+                        updated_at = NOW()
+                """,
+                patient_id,
+                first_name,
+                last_name,
+                enrollment_end_date,
+                mobile_os,
+                app_version,
+                mobile_os_version,
                 )
-                VALUES ($1,$2,$3,$4,$5,$6,$7,NOW())
-                ON CONFLICT (patient_id) DO UPDATE
-                SET first_name = EXCLUDED.first_name,
-                    last_name = EXCLUDED.last_name,
-                    enrollment_end_date = EXCLUDED.enrollment_end_date,
-                    mobile_os = EXCLUDED.mobile_os,
-                    app_version = EXCLUDED.app_version,
-                    mobile_os_version = EXCLUDED.mobile_os_version,
-                    updated_at = NOW()
-            """,
-            patient_id,
-            first_name,
-            last_name,
-            enrollment_end_date,
-            mobile_os,
-            app_version,
-            mobile_os_version,
-            )
+                await sync_patient_memory_state_conn(
+                    conn,
+                    patient_id=patient_id,
+                    enrollment_end_date=enrollment_end_date,
+                )
 
     async def get_unsynced_messages(self, patient_id: str) -> List[Dict[str, Any]]:
         pool = await get_pool()

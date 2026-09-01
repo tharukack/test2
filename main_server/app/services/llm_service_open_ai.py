@@ -302,6 +302,7 @@ class LLMService:
         self,
         raw_text: str = "",
         chat_history: list = [],
+        memory_context: str = "",
         perf_trace=None,
     ) -> CleanTranscriptionResult:
         """
@@ -311,6 +312,7 @@ class LLMService:
             {"role": "system", "content": CLEAN_PROMPT},
             _current_datetime_msg(),
             *chat_history,
+            *([{"role": "system", "content": memory_context}] if memory_context else []),
             {"role": "user", "content": raw_text}
             ]
         
@@ -382,6 +384,7 @@ class LLMService:
         perf_trace=None,
         wait_span_name: str = "openai_chat_wait",
         prompt_cache_key: str = "",
+        memory_context: str = "",
     ) -> AsyncGenerator[str, None]:
         """
         Streams raw tokens from openai as they are generated.
@@ -390,6 +393,7 @@ class LLMService:
         messages=[
             {"role": "system", "content": prompt},
             _current_datetime_msg(),
+            *([{"role": "system", "content": memory_context}] if memory_context else []),
             *chat_history
             ]
 
@@ -478,6 +482,7 @@ class LLMService:
         temperature: float = 0.4,
         min_words: int = 10,
         perf_trace=None,
+        memory_context: str = "",
     ) -> AsyncGenerator[str, None]:
         """
         Streams from Ollama token-by-token but returns larger natural phrases for TTS.
@@ -510,6 +515,7 @@ class LLMService:
             perf_trace=perf_trace,
             wait_span_name="openai_general_wait",
             prompt_cache_key=config.OPEN_AI_RESPONSE_PROMPT_CACHE_KEY,
+            memory_context=memory_context,
         ):
             yield token
 
@@ -578,6 +584,7 @@ class LLMService:
         temperature: float = 0.4,
         min_words: int = 10,
         perf_trace=None,
+        memory_context: str = "",
     ) -> AsyncGenerator[str, None]:
         """
         Streams raw tokens from openai as they are generated. Web tool
@@ -630,6 +637,7 @@ class LLMService:
             perf_trace=perf_trace,
             wait_span_name="openai_web_response_wait",
             prompt_cache_key=config.OPEN_AI_WEB_RESPONSE_PROMPT_CACHE_KEY,
+            memory_context=memory_context,
         ):
             yield token
 

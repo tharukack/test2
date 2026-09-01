@@ -23,3 +23,5 @@ rank-bm25
 redis
 metaphone
 rapidfuzz
+hindsight-client==0.9.0
+prometheus-client

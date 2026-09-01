@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   DatabaseZap,
   Brain,
+  BrainCircuit,
   CheckCircle2,
   Cpu,
   FileCheck2,
@@ -245,6 +246,20 @@ export function DashboardView({ overview, filters }: DashboardViewProps) {
           value={formatTokenCount(overview.kpis.openAiTotalTokens)}
           detail={`${formatTokenCount(overview.kpis.openAiPromptTokens)} input / ${formatTokenCount(overview.kpis.openAiCompletionTokens)} output`}
           icon={Cpu}
+        />
+        <MetricCard
+          label="Long-term Memory"
+          value={
+            overview.kpis.longTermMemoryTotalTokens === null
+              ? "—"
+              : formatTokenCount(overview.kpis.longTermMemoryTotalTokens)
+          }
+          detail={
+            overview.kpis.longTermMemoryTotalTokens === null
+              ? "Token metrics unavailable"
+              : `${formatTokenCount(overview.kpis.longTermMemoryInputTokens ?? 0)} input / ${formatTokenCount(overview.kpis.longTermMemoryOutputTokens ?? 0)} output · system-wide`
+          }
+          icon={BrainCircuit}
         />
         <MetricCard
           label="Prompt Cache"

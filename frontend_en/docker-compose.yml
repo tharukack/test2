@@ -6,6 +6,9 @@ services:
     container_name: bugsy_frontend_en
     env_file:
       - .env
+    environment:
+      PROMETHEUS_URL: ${PROMETHEUS_URL:-http://prometheus:9090}
+      HINDSIGHT_EXTRACTION_MODEL: ${HINDSIGHT_EXTRACTION_MODEL:-gpt-4.1-mini}
     ports:
       - "${FRONTEND_PORT_LOCAL:-3001}:3000"
     restart: unless-stopped

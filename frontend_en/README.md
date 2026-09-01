@@ -58,6 +58,9 @@ postgresql://heartbug_user:1234@bugsy_postgres:5432/heartbug
 ## Notes
 
 - The dashboard reads conversation analytics from Postgres.
+- The long-term-memory token KPI reads Hindsight's system-wide
+  `retain_extract_facts` counters from Prometheus. It follows the selected time range but is
+  intentionally not filterable by patient or session because memory metrics contain no patient IDs.
 - The manual session end action updates `conversation_sessions` for eligible sessions.
 - It does not import or modify `main_server`.
 - It does not use Redis.
