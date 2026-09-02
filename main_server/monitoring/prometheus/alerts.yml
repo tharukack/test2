@@ -40,7 +40,7 @@ groups:
         annotations:
           summary: Hindsight OpenAI requests are failing (including possible rate limits)
       - alert: HindsightTokenUsageGrowth
-        expr: (sum(increase(hindsight_llm_tokens_input_total[1h])) + sum(increase(hindsight_llm_tokens_output_total[1h]))) > 1000000
+        expr: (sum(increase(hindsight_llm_tokens_input_tokens_total[1h])) + sum(increase(hindsight_llm_tokens_output_tokens_total[1h]))) > 1000000
         for: 15m
         labels:
           severity: warning

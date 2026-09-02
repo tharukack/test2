@@ -51,8 +51,8 @@ describe("getHindsightTokenUsage", () => {
     });
 
     const queries = fetchMock.mock.calls.map(([url]) => new URL(String(url)).searchParams.get("query"));
-    expect(queries[0]).toContain("hindsight_llm_tokens_input_total");
-    expect(queries[1]).toContain("hindsight_llm_tokens_output_total");
+    expect(queries[0]).toContain("hindsight_llm_tokens_input_tokens_total");
+    expect(queries[1]).toContain("hindsight_llm_tokens_output_tokens_total");
     expect(queries[0]).toContain('scope="retain_extract_facts"');
     expect(queries[0]).toContain("[3600s]");
   });

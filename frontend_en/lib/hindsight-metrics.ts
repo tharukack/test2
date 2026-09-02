@@ -87,14 +87,14 @@ export async function getHindsightTokenUsage(
     const [inputTokens, outputTokens] = await Promise.all([
       queryCounter(
         baseUrl,
-        "hindsight_llm_tokens_input_total",
+        "hindsight_llm_tokens_input_tokens_total",
         rangeSeconds,
         endSeconds,
         controller.signal,
       ),
       queryCounter(
         baseUrl,
-        "hindsight_llm_tokens_output_total",
+        "hindsight_llm_tokens_output_tokens_total",
         rangeSeconds,
         endSeconds,
         controller.signal,
