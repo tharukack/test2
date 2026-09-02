@@ -45,7 +45,26 @@ export function calculateOpenAiCost(kpis: DashboardOverview["kpis"], modelId: Pr
   const cachedInputCost = (kpis.openAiCachedPromptTokens / 1_000_000) * pricingModel.cachedInput;
   const outputCost = (kpis.openAiCompletionTokens / 1_000_000) * pricingModel.output;
   const webSearchCost = (kpis.webSearchTurns / 1_000) * WEB_SEARCH_PRICE_PER_1000_CALLS;
-  const estimatedCost = uncachedInputCost + cachedInputCost + outputCost + webSearchCost;
+  const longTermMemoryInputTokens = kpis.longTermMemoryInputTokens ?? 0;
+  const longTermMemoryCachedInputTokens = Math.min(
+    longTermMemoryInputTokens,
+    kpis.longTermMemoryCachedInputTokens ?? 0,
+  );
+  const longTermMemoryUncachedInputTokens = Math.max(
+    0,
+    longTermMemoryInputTokens - longTermMemoryCachedInputTokens,
+  );
+  const longTermMemoryOutputTokens = kpis.longTermMemoryOutputTokens ?? 0;
+  const longTermMemoryUncachedInputCost =
+    (longTermMemoryUncachedInputTokens / 1_000_000) * pricingModel.input;
+  const longTermMemoryCachedInputCost =
+    (longTermMemoryCachedInputTokens / 1_000_000) * pricingModel.cachedInput;
+  const longTermMemoryOutputCost =
+    (longTermMemoryOutputTokens / 1_000_000) * pricingModel.output;
+  const longTermMemoryCost =
+    longTermMemoryUncachedInputCost + longTermMemoryCachedInputCost + longTermMemoryOutputCost;
+  const estimatedCost =
+    uncachedInputCost + cachedInputCost + outputCost + webSearchCost + longTermMemoryCost;
   const cacheSavings =
     (kpis.openAiCachedPromptTokens / 1_000_000) *
     Math.max(0, pricingModel.input - pricingModel.cachedInput);
@@ -57,6 +76,15 @@ export function calculateOpenAiCost(kpis: DashboardOverview["kpis"], modelId: Pr
     cachedInputCost,
     outputCost,
     webSearchCost,
+    longTermMemoryMetricsAvailable: kpis.longTermMemoryTotalTokens !== null,
+    longTermMemoryInputTokens,
+    longTermMemoryCachedInputTokens,
+    longTermMemoryUncachedInputTokens,
+    longTermMemoryOutputTokens,
+    longTermMemoryUncachedInputCost,
+    longTermMemoryCachedInputCost,
+    longTermMemoryOutputCost,
+    longTermMemoryCost,
     estimatedCost,
     cacheSavings,
   };

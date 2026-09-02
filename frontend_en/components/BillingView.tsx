@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Banknote, Brain, CreditCard, Gauge, Search, Zap } from "lucide-react";
+import { Banknote, Brain, BrainCircuit, CreditCard, Gauge, Search, Zap } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -135,7 +135,7 @@ export function BillingView({ overview, filters }: BillingViewProps) {
         <div className="flex flex-col gap-2">
           <h1 className="text-2xl font-bold tracking-normal">Billing</h1>
           <p className="text-sm text-muted-foreground">
-            Estimate OpenAI usage cost from recorded tokens, cache usage, and web-search calls.
+            Estimate conversation and long-term-memory OpenAI cost from recorded token usage.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -166,7 +166,8 @@ export function BillingView({ overview, filters }: BillingViewProps) {
               OpenAI Cost Estimate
             </CardTitle>
             <CardDescription>
-              USD estimate for the current filters. This is not an OpenAI invoice.
+              USD estimate for the current time range. Long-term memory is system-wide and is not
+              narrowed by patient or session filters. This is not an OpenAI invoice.
             </CardDescription>
           </div>
           <Select
@@ -182,11 +183,13 @@ export function BillingView({ overview, filters }: BillingViewProps) {
           </Select>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
             <CostCard
               label="Estimated total"
               value={formatUsd(estimate.estimatedCost)}
-              detail={`${formatTokenCount(kpis.openAiTotalTokens)} tokens + tools`}
+              detail={`${formatTokenCount(
+                kpis.openAiTotalTokens + (kpis.longTermMemoryTotalTokens ?? 0),
+              )} conversation + memory tokens, plus tools`}
               icon={Banknote}
             />
             <CostCard
@@ -212,6 +215,20 @@ export function BillingView({ overview, filters }: BillingViewProps) {
               value={formatUsd(estimate.webSearchCost)}
               detail={`${formatNumber(kpis.webSearchTurns)} calls at ${formatUsd(WEB_SEARCH_PRICE_PER_1000_CALLS)} / 1K`}
               icon={Search}
+            />
+            <CostCard
+              label="Long-term memory"
+              value={
+                estimate.longTermMemoryMetricsAvailable
+                  ? formatUsd(estimate.longTermMemoryCost)
+                  : "Unavailable"
+              }
+              detail={
+                estimate.longTermMemoryMetricsAvailable
+                  ? `${formatTokenCount(kpis.longTermMemoryTotalTokens ?? 0)} system-wide tokens · ${estimate.pricingModel.label}`
+                  : "Prometheus memory-token metrics are unavailable"
+              }
+              icon={BrainCircuit}
             />
           </div>
         </CardContent>
@@ -258,6 +275,21 @@ export function BillingView({ overview, filters }: BillingViewProps) {
               label="Web-search turns"
               value={formatNumber(kpis.webSearchTurns)}
               detail="Estimated as one web-search tool call per web-search response turn."
+            />
+            <DetailRow
+              label="Long-term-memory tokens"
+              value={
+                estimate.longTermMemoryMetricsAvailable
+                  ? formatTokenCount(kpis.longTermMemoryTotalTokens ?? 0)
+                  : "Unavailable"
+              }
+              detail={
+                estimate.longTermMemoryMetricsAvailable
+                  ? `${formatTokenCount(estimate.longTermMemoryInputTokens)} input (${formatTokenCount(
+                      estimate.longTermMemoryCachedInputTokens,
+                    )} cached) + ${formatTokenCount(estimate.longTermMemoryOutputTokens)} output. System-wide for this time range.`
+                  : "Prometheus did not return the Hindsight token counters."
+              }
             />
           </CardContent>
         </Card>

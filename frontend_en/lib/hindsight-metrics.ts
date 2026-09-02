@@ -9,6 +9,7 @@ type PrometheusResponse = {
 
 export type HindsightTokenUsage = {
   inputTokens: number;
+  cachedInputTokens: number;
   outputTokens: number;
   totalTokens: number;
 };
@@ -84,10 +85,17 @@ export async function getHindsightTokenUsage(
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 1500);
   try {
-    const [inputTokens, outputTokens] = await Promise.all([
+    const [inputTokens, cachedInputTokens, outputTokens] = await Promise.all([
       queryCounter(
         baseUrl,
         "hindsight_llm_tokens_input_tokens_total",
+        rangeSeconds,
+        endSeconds,
+        controller.signal,
+      ),
+      queryCounter(
+        baseUrl,
+        "hindsight_llm_tokens_cached_input_tokens_total",
         rangeSeconds,
         endSeconds,
         controller.signal,
@@ -100,7 +108,12 @@ export async function getHindsightTokenUsage(
         controller.signal,
       ),
     ]);
-    return { inputTokens, outputTokens, totalTokens: inputTokens + outputTokens };
+    return {
+      inputTokens,
+      cachedInputTokens: Math.min(inputTokens, cachedInputTokens),
+      outputTokens,
+      totalTokens: inputTokens + outputTokens,
+    };
   } catch {
     return null;
   } finally {

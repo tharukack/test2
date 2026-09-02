@@ -133,6 +133,7 @@ describe("getDashboardOverview", async () => {
     expect(result.kpis.semanticCacheRate).toBe(22.2);
     expect(result.kpis.smallTalkCacheRate).toBe(5.5);
     expect(result.kpis.longTermMemoryTotalTokens).toBeNull();
+    expect(result.kpis.longTermMemoryCachedInputTokens).toBeNull();
     expect(result.trends.chats).toEqual([
       { day: "2026-04-01", value: 3 },
       { day: "2026-04-02", value: 5 },

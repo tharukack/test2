@@ -88,6 +88,7 @@ export type DashboardOverview = {
     openAiReasoningTokens: number;
     openAiCacheHitRate: number;
     longTermMemoryInputTokens: number | null;
+    longTermMemoryCachedInputTokens: number | null;
     longTermMemoryOutputTokens: number | null;
     longTermMemoryTotalTokens: number | null;
   };

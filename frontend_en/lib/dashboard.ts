@@ -1277,6 +1277,7 @@ export async function getDashboardOverview(filters: DashboardFilters): Promise<D
       openAiReasoningTokens: Number(row.openai_reasoning_tokens ?? 0),
       openAiCacheHitRate: Number(row.openai_cache_hit_rate ?? 0),
       longTermMemoryInputTokens: hindsightTokens?.inputTokens ?? null,
+      longTermMemoryCachedInputTokens: hindsightTokens?.cachedInputTokens ?? null,
       longTermMemoryOutputTokens: hindsightTokens?.outputTokens ?? null,
       longTermMemoryTotalTokens: hindsightTokens?.totalTokens ?? null,
     },

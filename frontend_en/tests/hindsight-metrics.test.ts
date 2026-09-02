@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 describe("getHindsightTokenUsage", () => {
-  it("sums Hindsight retain extraction input and output counters", async () => {
+  it("sums Hindsight retain extraction input, cached input, and output counters", async () => {
     vi.stubEnv("PROMETHEUS_URL", "http://prometheus:9090");
     const fetchMock = vi
       .fn()
@@ -40,19 +40,25 @@ describe("getHindsightTokenUsage", () => {
       })
       .mockResolvedValueOnce({
         ok: true,
+        json: async () => ({ data: { result: [{ value: [1, "400"] }] } }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
         json: async () => ({ data: { result: [{ value: [1, "300"] }] } }),
       });
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(getHindsightTokenUsage(filters)).resolves.toEqual({
       inputTokens: 1200,
+      cachedInputTokens: 400,
       outputTokens: 300,
       totalTokens: 1500,
     });
 
     const queries = fetchMock.mock.calls.map(([url]) => new URL(String(url)).searchParams.get("query"));
     expect(queries[0]).toContain("hindsight_llm_tokens_input_tokens_total");
-    expect(queries[1]).toContain("hindsight_llm_tokens_output_tokens_total");
+    expect(queries[1]).toContain("hindsight_llm_tokens_cached_input_tokens_total");
+    expect(queries[2]).toContain("hindsight_llm_tokens_output_tokens_total");
     expect(queries[0]).toContain('scope="retain_extract_facts"');
     expect(queries[0]).toContain("[3600s]");
   });
