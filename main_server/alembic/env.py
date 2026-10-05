@@ -21,7 +21,7 @@ target_metadata = None
 
 def get_url() -> str:
     app_config = Config()
-    return app_config.db_url
+    return app_config.sqlalchemy_db_url
 
 
 def run_migrations_offline() -> None:
