@@ -121,7 +121,7 @@ class Config:
     @property
     def db_url(self):
         pwd = quote_plus(self.DB_PASSWORD)
-        return f"postgresql://{self.DB_USER}:{pwd}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
+        return f"postgresql+psycopg2://{self.DB_USER}:{pwd}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
 
     #Transcription Worker
 
