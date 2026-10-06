@@ -20,6 +20,10 @@ REDIS_PORT = env("REDIS_PORT", 6379, int)
 
 ASR_INPUT_STREAM_KEY = env("ASR_STREAM_KEY", "asr:input")
 ASR_OUTPUT_STREAM_KEY = env("ASR_OUTPUT_STREAM_KEY", "asr:output")
+# Bounded recent results for all server listeners; slower listeners can miss trimmed results.
+ASR_OUTPUT_MAXLEN = env("ASR_OUTPUT_MAXLEN", 10000, int)
+if ASR_OUTPUT_MAXLEN <= 0:
+    raise ValueError("ASR_OUTPUT_MAXLEN must be positive")
 GROUP = env("ASR_GROUP", "asr-group")
 CONSUMER = env("ASR_CONSUMER", "worker-1")
 

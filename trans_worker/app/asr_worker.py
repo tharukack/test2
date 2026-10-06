@@ -25,13 +25,17 @@ if str(ENV).lower() == "prod":
 # =========================
 # Redis
 # =========================
-r = redis.Redis(host=REDIS_HOST, decode_responses=True)
+r = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, decode_responses=True)
 
 # Create consumer group
 try:
     r.xgroup_create(ASR_INPUT_STREAM_KEY, GROUP, id="0", mkstream=True)
 except redis.exceptions.ResponseError:
     pass
+
+groups = r.xinfo_groups(ASR_INPUT_STREAM_KEY)
+if any(group["name"] != GROUP for group in groups):
+    raise RuntimeError("ASR input cleanup requires a single consumer group; found another group")
 
 # =========================
 # Load ASR model
@@ -124,8 +128,11 @@ while True:
                     batch.append(audio)
                     meta.append((msg_id, data))
                 except Exception as e:
-                    # bad payload -> ack so it doesn't poison the queue
-                    r.xack(ASR_INPUT_STREAM_KEY, GROUP, msg_id)
+                    # Discard invalid audio as well as acknowledging it.
+                    with r.pipeline(transaction=True) as pipe:
+                        pipe.xack(ASR_INPUT_STREAM_KEY, GROUP, msg_id)
+                        pipe.xdel(ASR_INPUT_STREAM_KEY, msg_id)
+                        pipe.execute()
                     logger.warning("Bad ASR message msg_id=%s error=%s", msg_id, e)
 
     if not batch:
@@ -148,10 +155,14 @@ while True:
             "ts": str(now()),
         }
 
-        # 🔥 Push event instead of SET
-        r.xadd(ASR_OUTPUT_STREAM_KEY, out_event)
-
-        # Ack input message
-        r.xack(ASR_INPUT_STREAM_KEY, GROUP, msg_id)
+        # Keep the result available before removing the large audio payload.
+        # Input is a work queue owned by this consumer group; output is broadcast.
+        # Publish separately: a failed XADD must never acknowledge/delete input.
+        r.xadd(ASR_OUTPUT_STREAM_KEY, out_event,
+               maxlen=ASR_OUTPUT_MAXLEN, approximate=True)
+        with r.pipeline(transaction=True) as pipe:
+            pipe.xack(ASR_INPUT_STREAM_KEY, GROUP, msg_id)
+            pipe.xdel(ASR_INPUT_STREAM_KEY, msg_id)
+            pipe.execute()
 
     logger.debug("Processed ASR batch size=%s", len(batch))
