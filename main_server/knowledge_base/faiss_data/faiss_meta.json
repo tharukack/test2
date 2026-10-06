@@ -1425,8 +1425,8 @@
   {
     "id": "kb_company_q_about_86",
     "question": "Does HeartBug alert my doctor in real time?",
-    "short_answer": "No. HeartBug is not a real-time alert system. Recordings are reviewed by the clinical team, and your doctor is usually notified within 1 business day if an alertable event is confirmed.",
-    "long_answer": "HeartBug does not send live alerts or real-time notifications to your doctor and is not an emergency system. Recordings upload to HeartBug servers where cardiac technicians and cardiologists review them. If an alertable event is confirmed, we generally notify your doctor within 1 business day. Your doctor may contact you if something needs attention.",
+    "short_answer": "No. HeartBug is not a real-time alert system. Recordings are reviewed by the clinical team, and your doctor is usually notified as soon as possible if an alertable event is confirmed.",
+    "long_answer": "HeartBug does not send live alerts or real-time notifications to your doctor and is not an emergency system. Recordings upload to HeartBug servers where cardiac technicians and cardiologists review them. If an alertable event is confirmed, we generally notify your doctor as soon as possible. Your doctor may contact you if something needs attention.",
     "aliases": [
       "live alerts to doctor",
       "emergency alerts",
@@ -2257,7 +2257,7 @@
   {
     "id": "kb_company_q_about_134",
     "question": "How do I apply the patches correctly?",
-    "short_answer": "Apply patches to clean, dry skin after a warm shower. Place one sticker high on the right chest near the collarbone and the other lower left under the breast/rib area, then attach the device and lead. Smooth out air bubbles.",
+    "short_answer": "Apply patches to clean, dry skin after a warm shower. Place one sticker high on the right chest near the collarbone and the other lower left under the breast/rib area. Smooth out any air bubbles before attaching the HeartBug device and lead.",
     "long_answer": "Have a warm shower and clean the skin well with soap and water, making sure the area is free of hair, moisturiser, creams, oils, or perfume. Dry the skin completely, then peel the backing off the stickers. Place one sticker on the right near your collarbone and the other lower on the left under your left breast on the ribs near your bra line, with the blue tag facing down. Make sure the stickers are smooth with no air bubbles. Attach the HeartBug to the upper sticker and the fly-lead to the lower sticker. Avoid bony areas, wear comfortable breathable clothing, and reposition with a fresh patch if needed. Nothing should press against the stickers, lead, or HeartBug.",
     "aliases": [
       "how to apply stickers",
@@ -2783,8 +2783,8 @@
   {
     "id": "kb_company_q_about_164",
     "question": "Can I travel overseas with HeartBug?",
-    "short_answer": "No. HeartBug monitoring is provided under Medicare, so the device should not be taken overseas. Please tell your doctor or clinic if you plan to travel.",
-    "long_answer": "HeartBug monitoring is provided under Medicare and must be used within Australia. For this reason, you should not travel overseas with the HeartBug device. If you are planning to travel internationally during your monitoring period, please let your doctor or clinic know beforehand so they can advise you on next steps.",
+    "short_answer": "Yes. You can travel anywhere with HeartBug, including overseas. If you are planning to go overseas, please discuss your travel plans with your doctor or clinic before you leave.",
+    "long_answer": "You can travel anywhere while wearing HeartBug, including within Australia and overseas. If you are planning to go overseas during your monitoring period, please discuss your travel plans with your doctor or clinic before you leave so they can advise you on your monitoring arrangements.",
     "aliases": [
       "overseas travel heartbug",
       "international travel heartbug",
