@@ -11,6 +11,7 @@ from collections import defaultdict
 import os
 from config import *
 import numpy as np
+from audio_retention import AUDIO_RETENTION_SECONDS, discard_audio, start_audio_retention
 
 logging.basicConfig(
     level=getattr(logging, str(LOG_LEVEL).upper(), logging.INFO),
@@ -36,6 +37,9 @@ except redis.exceptions.ResponseError:
 groups = r.xinfo_groups(ASR_INPUT_STREAM_KEY)
 if any(group["name"] != GROUP for group in groups):
     raise RuntimeError("ASR input cleanup requires a single consumer group; found another group")
+
+# Run cleanup independently of model loading and transcription work.
+start_audio_retention()
 
 # =========================
 # Load ASR model
@@ -123,6 +127,10 @@ while True:
 
         for _, entries in msgs:
             for msg_id, data in entries:
+                if time.time() * 1000 - int(msg_id.split("-", 1)[0]) >= AUDIO_RETENTION_SECONDS * 1000:
+                    discard_audio(r, [msg_id])
+                    logger.info("Skipped expired ASR audio msg_id=%s", msg_id)
+                    continue
                 try:
                     audio, sr = decode_audio(data)
                     batch.append(audio)
@@ -146,6 +154,10 @@ while True:
 
     # -------- Publish results --------
     for text, (msg_id, data) in zip(texts, meta):
+        if time.time() * 1000 - int(msg_id.split("-", 1)[0]) >= AUDIO_RETENTION_SECONDS * 1000:
+            discard_audio(r, [msg_id])
+            logger.info("Discarded expired ASR result msg_id=%s", msg_id)
+            continue
         out_event = {
             "session_id": data["session_id"],
             "utterance_id": data["utterance_id"],
