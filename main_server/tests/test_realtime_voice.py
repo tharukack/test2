@@ -66,6 +66,7 @@ class ProviderSocket:
 
 
 def test_realtime_text_session_and_cancel_drain(monkeypatch, caplog):
+    monkeypatch.delenv("ENV", raising=False)
     caplog.set_level(logging.INFO, logger=realtime_provider.__name__)
     server_time = datetime(2026, 12, 17, 13, 30, tzinfo=timezone.utc)
     monkeypatch.setattr(realtime_provider, "datetime", SimpleNamespace(now=server_time.astimezone))
@@ -130,8 +131,17 @@ def test_realtime_text_session_and_cancel_drain(monkeypatch, caplog):
     assert "Realtime sent event=response.cancel" in caplog.text
 
 
-@pytest.mark.parametrize("log_test_content", [False, True])
-def test_realtime_receive_log_previews_the_completed_response(caplog, log_test_content):
+@pytest.mark.parametrize(("env", "log_test_content", "shows_content"), [
+    (None, False, False),
+    ("prod", False, False),
+    ("dev", False, True),
+    ("prod", True, True),
+])
+def test_realtime_receive_log_previews_the_completed_response(caplog, monkeypatch, env, log_test_content, shows_content):
+    if env is None:
+        monkeypatch.delenv("ENV", raising=False)
+    else:
+        monkeypatch.setenv("ENV", env)
     caplog.set_level(logging.INFO, logger=realtime_provider.__name__)
 
     async def run():
@@ -147,6 +157,12 @@ def test_realtime_receive_log_previews_the_completed_response(caplog, log_test_c
             ],
         }
         try:
+            context = 'APP_PATIENT_CONTEXT\n{"firstName":"Example Patient"}'
+            send_context = asyncio.create_task(realtime.add_text("user", context))
+            item = (await socket.request("conversation.item.create"))["item"]
+            await socket.event("conversation.item.added", item=item)
+            await send_context
+
             response = asyncio.create_task(realtime.respond(allow_tools=True, guided=False, on_delta=None))
             await socket.request("response.create")
             await socket.event("response.created", response={"id": "r1"})
@@ -172,7 +188,8 @@ def test_realtime_receive_log_previews_the_completed_response(caplog, log_test_c
     assert "usage" not in preview
     assert preview["output"][1]["name"] == "lookup_heartbug_kb"
     text = preview["output"][0]["content"][0]["text"]
-    if log_test_content:
+    if shows_content:
+        assert "Example Patient" in caplog.text
         assert text.startswith("Example reply.")
         assert text.endswith("…")
         assert "Example lookup" in caplog.text
@@ -183,7 +200,8 @@ def test_realtime_receive_log_previews_the_completed_response(caplog, log_test_c
         assert "Example" not in caplog.text
 
 
-def test_realtime_send_log_bounds_preview_and_redacts_tool_output(caplog):
+def test_realtime_send_log_bounds_preview_and_redacts_tool_output(caplog, monkeypatch):
+    monkeypatch.delenv("ENV", raising=False)
     caplog.set_level(logging.INFO, logger=realtime_provider.__name__)
 
     async def run():

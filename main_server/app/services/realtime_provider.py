@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 import json
 import logging
+import os
 from urllib.parse import urlencode
 from uuid import uuid4
 from zoneinfo import ZoneInfo
@@ -103,7 +104,8 @@ class Response:
 class RealtimeSession:
     def __init__(self, socket, *, log_test_content=False):
         self.socket = socket
-        self.log_test_content = log_test_content
+        # Require an explicit dev environment before logging conversation values.
+        self.log_content = log_test_content or os.getenv("ENV", "").strip().lower() == "dev"
         today = datetime.now(ZoneInfo("Australia/Sydney")).date()
         self.instructions = f"{INSTRUCTIONS}\nToday's date in Australia/Sydney is {today.isoformat()}."
         self.active: Response | None = None
@@ -137,7 +139,7 @@ class RealtimeSession:
         wire = json.dumps({"type": event_type, **payload}, separators=(",", ":"))
         await self.socket.send(wire)
         if log.isEnabledFor(logging.INFO):
-            _log_preview("sent", event_type, wire, _outbound_preview(payload, self.log_test_content))
+            _log_preview("sent", event_type, wire, _outbound_preview(payload, self.log_content))
 
     async def configure(self, model):
         async with asyncio.timeout(6):
@@ -168,7 +170,7 @@ class RealtimeSession:
                 kind = event["type"]
                 if kind == "response.done" and log.isEnabledFor(logging.INFO):
                     _log_preview(
-                        "received", kind, message, _response_preview(event["response"], self.log_test_content),
+                        "received", kind, message, _response_preview(event["response"], self.log_content),
                     )
                 if kind == "error":
                     code = (event.get("error") or {}).get("code")
