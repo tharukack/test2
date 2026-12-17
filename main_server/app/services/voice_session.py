@@ -430,7 +430,7 @@ class VoiceSession:
                 turn.route = "realtime_tool_" + name
             terminal = name != "device_status"
         safe_name = name if args is not None else "invalid_tool"
-        log.info("Realtime tool name=%s status=%s", safe_name, result["status"])
+        log.info("Realtime tool name=%s call_id=%s status=%s", safe_name, call["call_id"], result["status"])
         if self.dashboard_test and safe_name in SERVER_TOOLS:
             await self.send(
                 "tool.executed", id=call["call_id"], name=safe_name,

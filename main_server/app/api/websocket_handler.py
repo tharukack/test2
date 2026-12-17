@@ -132,7 +132,9 @@ async def dashboard_voice(ws, redis):
         async def discard(_):
             pass
 
-        async with RealtimeSession.open(config.OPEN_AI_KEY, config.OPEN_AI_REALTIME_MODEL) as realtime:
+        async with RealtimeSession.open(
+            config.OPEN_AI_KEY, config.OPEN_AI_REALTIME_MODEL, log_test_content=True,
+        ) as realtime:
             await run_voice(
                 ws, realtime, uuid4(), {"preferred_name": "Alex"}, discard, discard,
                 dashboard_test=True,
@@ -206,6 +208,7 @@ async def websocket_endpoint(ws: WebSocket):
                 await realtime.add_text(
                     "user", "APP_PATIENT_CONTEXT\n" + json.dumps(patient_info, separators=(",", ":")),
                 )
+                log.info("Realtime patient context sent fields=%s", sorted(patient_info))
             if not test_session:
                 await logger_db.start_session(session_id, patient)
                 registered = True

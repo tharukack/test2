@@ -1,6 +1,7 @@
 import asyncio
 from datetime import datetime, timezone
 import json
+import logging
 from time import monotonic
 from types import SimpleNamespace
 from uuid import uuid4
@@ -64,7 +65,8 @@ class ProviderSocket:
         return request
 
 
-def test_realtime_text_session_and_cancel_drain(monkeypatch):
+def test_realtime_text_session_and_cancel_drain(monkeypatch, caplog):
+    caplog.set_level(logging.INFO, logger=realtime_provider.__name__)
     server_time = datetime(2026, 12, 17, 13, 30, tzinfo=timezone.utc)
     monkeypatch.setattr(realtime_provider, "datetime", SimpleNamespace(now=server_time.astimezone))
 
@@ -120,6 +122,87 @@ def test_realtime_text_session_and_cancel_drain(monkeypatch):
             await asyncio.gather(realtime.reader, return_exceptions=True)
 
     asyncio.run(asyncio.wait_for(run(), 3))
+    assert "Realtime sent event=session.update" in caplog.text
+    assert "Today's date in Australia/Sydney is 2026-12-18." in caplog.text
+    assert "Realtime sent event=conversation.item.create" in caplog.text
+    assert '"redacted_chars":5' in caplog.text
+    assert "Hello" not in caplog.text
+    assert "Realtime sent event=response.cancel" in caplog.text
+
+
+@pytest.mark.parametrize("log_test_content", [False, True])
+def test_realtime_receive_log_previews_the_completed_response(caplog, log_test_content):
+    caplog.set_level(logging.INFO, logger=realtime_provider.__name__)
+
+    async def run():
+        socket = ProviderSocket()
+        realtime = RealtimeSession(socket, log_test_content=log_test_content)
+        reader = asyncio.create_task(realtime.read_events())
+        reply = {
+            "id": "r1", "status": "completed",
+            "usage": {"input_tokens": 75, "output_tokens": 8, "total_tokens": 83},
+            "output": [
+                message("a1", "Example reply. " + "x" * 400),
+                call("t1", "lookup_heartbug_kb", query="Example lookup"),
+            ],
+        }
+        try:
+            response = asyncio.create_task(realtime.respond(allow_tools=True, guided=False, on_delta=None))
+            await socket.request("response.create")
+            await socket.event("response.created", response={"id": "r1"})
+            await socket.event("response.done", response=reply)
+            assert await response == reply
+            output = {"status": "found", "answer": "Example result"}
+            send_output = asyncio.create_task(realtime.add_tool_output("call_t1", output, "tool_output"))
+            item = (await socket.request("conversation.item.create"))["item"]
+            assert json.loads(item["output"]) == output
+            await socket.event("conversation.item.added", item=item)
+            await send_output
+        finally:
+            reader.cancel()
+            await asyncio.gather(reader, return_exceptions=True)
+
+    asyncio.run(asyncio.wait_for(run(), 3))
+    received = [record.getMessage() for record in caplog.records if "Realtime received" in record.getMessage()]
+    assert len(received) == 1
+    assert received[0].startswith("Realtime received event=response.done bytes=")
+    preview = json.loads(received[0].partition(" data=")[2])
+    assert preview["id"] == "r1"
+    assert preview["status"] == "completed"
+    assert "usage" not in preview
+    assert preview["output"][1]["name"] == "lookup_heartbug_kb"
+    text = preview["output"][0]["content"][0]["text"]
+    if log_test_content:
+        assert text.startswith("Example reply.")
+        assert text.endswith("…")
+        assert "Example lookup" in caplog.text
+        assert "Example result" in caplog.text
+    else:
+        assert text == {"redacted_chars": 415}
+        assert "redacted_chars" in preview["output"][1]["arguments"]
+        assert "Example" not in caplog.text
+
+
+def test_realtime_send_log_bounds_preview_and_redacts_tool_output(caplog):
+    caplog.set_level(logging.INFO, logger=realtime_provider.__name__)
+
+    async def run():
+        socket = ProviderSocket()
+        realtime = RealtimeSession(socket)
+        await realtime.send("response.create", response={"model": "x" * 1000})
+        output = json.dumps({"value": "private patient value"})
+        await realtime.send("conversation.item.create", item={
+            "type": "function_call_output", "call_id": "call_1", "output": output,
+        })
+
+    asyncio.run(run())
+    messages = [record.getMessage() for record in caplog.records]
+    preview = messages[0].partition(" data=")[2]
+    assert len(preview) == realtime_provider.LOG_PREVIEW_LIMIT + 1
+    assert preview.endswith("…")
+    assert "function_call_output" in messages[1]
+    assert "call_1" in messages[1]
+    assert "private patient value" not in caplog.text
 
 
 def message(item_id, text):

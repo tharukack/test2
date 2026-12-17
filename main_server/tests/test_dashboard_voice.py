@@ -52,7 +52,8 @@ def test_dashboard_test_ticket_is_single_use_and_isolated(monkeypatch):
     opened = []
 
     @asynccontextmanager
-    async def open_realtime(*args):
+    async def open_realtime(*args, log_test_content):
+        assert log_test_content is True
         opened.append(True)
         yield object()
 

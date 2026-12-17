@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 import json
+import logging
 from urllib.parse import urlencode
 from uuid import uuid4
 from zoneinfo import ZoneInfo
@@ -12,6 +13,71 @@ from zoneinfo import ZoneInfo
 from websockets.asyncio.client import connect
 
 from app.services.realtime_tools import INSTRUCTIONS, TOOL_SCHEMAS
+
+
+log = logging.getLogger(__name__)
+LOG_PREVIEW_LIMIT = 800
+TOOL_NAMES = {tool["name"] for tool in TOOL_SCHEMAS}
+
+
+def _log_preview(direction, event_type, wire, data):
+    preview = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    if len(preview) > LOG_PREVIEW_LIMIT:
+        preview = preview[:LOG_PREVIEW_LIMIT] + "…"
+    size = len(wire.encode("utf-8") if isinstance(wire, str) else wire)
+    log.info("Realtime %s event=%s bytes=%d data=%s", direction, event_type, size, preview)
+
+
+def _text_preview(text, include_text):
+    if not include_text:
+        return {"redacted_chars": len(text)}
+    return text if len(text) <= 320 else text[:320] + "…"
+
+
+def _item_preview(item, include_text):
+    # Conversation text, tool arguments, and tool outputs can contain patient details.
+    preview = {key: item[key] for key in ("id", "type", "role", "call_id") if key in item}
+    if item.get("type") == "function_call":
+        name = item.get("name")
+        preview["name"] = name if isinstance(name, str) and name in TOOL_NAMES else "unknown"
+    if content := item.get("content"):
+        preview["content"] = [
+            {"type": part.get("type"), "text": _text_preview(part.get("text") or "", include_text)}
+            for part in content
+        ]
+    for key in ("arguments", "output"):
+        if isinstance(item.get(key), str):
+            preview[key] = _text_preview(item[key], include_text)
+    return preview
+
+
+def _response_preview(response, include_text):
+    return {
+        "id": response["id"],
+        "status": response["status"],
+        "output": [_item_preview(item, include_text) for item in response.get("output", ())],
+    }
+
+
+def _outbound_preview(payload, include_text):
+    if settings := payload.get("session") or payload.get("response"):
+        preview = {
+            key: settings[key] for key in
+            ("model", "output_modalities", "tool_choice", "max_output_tokens") if key in settings
+        }
+        if instructions := settings.get("instructions"):
+            # The opening and closing lines include the voice role and server date.
+            preview["instructions"] = (
+                instructions if len(instructions) <= 240 else instructions[:100] + " … " + instructions[-137:]
+            )
+        if "tools" in settings:
+            preview["tools"] = [tool["name"] for tool in settings["tools"]]
+        return preview
+
+    if item := payload.get("item"):
+        return _item_preview(item, include_text)
+
+    return {key: payload[key] for key in ("item_id", "response_id") if key in payload}
 
 
 class RealtimeError(RuntimeError):
@@ -35,8 +101,9 @@ class Response:
 
 
 class RealtimeSession:
-    def __init__(self, socket):
+    def __init__(self, socket, *, log_test_content=False):
         self.socket = socket
+        self.log_test_content = log_test_content
         today = datetime.now(ZoneInfo("Australia/Sydney")).date()
         self.instructions = f"{INSTRUCTIONS}\nToday's date in Australia/Sydney is {today.isoformat()}."
         self.active: Response | None = None
@@ -46,7 +113,7 @@ class RealtimeSession:
 
     @classmethod
     @asynccontextmanager
-    async def open(cls, api_key: str, model: str):
+    async def open(cls, api_key: str, model: str, *, log_test_content=False):
         if not api_key:
             raise RealtimeError("OpenAI key is missing")
         url = "wss://api.openai.com/v1/realtime?" + urlencode({"model": model})
@@ -55,7 +122,7 @@ class RealtimeSession:
             open_timeout=8, close_timeout=2, max_size=256 * 1024, max_queue=24,
             compression=None,
         ) as socket:
-            session = cls(socket)
+            session = cls(socket, log_test_content=log_test_content)
             await session.configure(model)
             session.reader = asyncio.create_task(session.read_events())
             try:
@@ -67,7 +134,10 @@ class RealtimeSession:
     async def send(self, event_type, **payload):
         if self.reader is not None and self.reader.done():
             raise self.reader_error or RealtimeError("Realtime disconnected")
-        await self.socket.send(json.dumps({"type": event_type, **payload}, separators=(",", ":")))
+        wire = json.dumps({"type": event_type, **payload}, separators=(",", ":"))
+        await self.socket.send(wire)
+        if log.isEnabledFor(logging.INFO):
+            _log_preview("sent", event_type, wire, _outbound_preview(payload, self.log_test_content))
 
     async def configure(self, model):
         async with asyncio.timeout(6):
@@ -96,6 +166,10 @@ class RealtimeSession:
             async for message in self.socket:
                 event = json.loads(message)
                 kind = event["type"]
+                if kind == "response.done" and log.isEnabledFor(logging.INFO):
+                    _log_preview(
+                        "received", kind, message, _response_preview(event["response"], self.log_test_content),
+                    )
                 if kind == "error":
                     code = (event.get("error") or {}).get("code")
                     if code == "response_cancel_not_active" and self.active and self.active.done.is_set():
