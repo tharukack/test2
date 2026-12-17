@@ -295,7 +295,7 @@ class VoiceSession:
                     result = {"status": "unavailable"}
                 else:
                     result, terminal = await self.execute_tool(turn, call)
-                output_id = "item_" + uuid4().hex
+                output_id = uuid4().hex
                 turn.tool_items.append(output_id)
                 await self.realtime.add_tool_output(call_id, result, output_id)
             if turn.route == "stop":
@@ -311,7 +311,7 @@ class VoiceSession:
             for item_id in messages:
                 turn.assistant_items.discard(item_id)
                 await self.realtime.delete_item(item_id)
-            item_id = "item_" + uuid4().hex
+            item_id = uuid4().hex
             turn.assistant_items.add(item_id)
             await self.realtime.add_item(
                 id=item_id, type="message", role="assistant",

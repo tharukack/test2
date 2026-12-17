@@ -17,7 +17,7 @@ class RealtimeError(RuntimeError):
         super().__init__(message)
         self.code = code if isinstance(code, str) and code in {
             "invalid_api_key", "insufficient_quota", "rate_limit_exceeded",
-            "model_not_found", "invalid_request_error", "session_expired",
+            "model_not_found", "invalid_request_error", "session_expired", "string_above_max_length",
         } else None
 
 
@@ -36,6 +36,7 @@ class RealtimeSession:
         self.active: Response | None = None
         self.item_events: dict[str, asyncio.Future] = {}
         self.reader: asyncio.Task | None = None
+        self.reader_error: RealtimeError | None = None
 
     @classmethod
     @asynccontextmanager
@@ -59,7 +60,7 @@ class RealtimeSession:
 
     async def send(self, event_type, **payload):
         if self.reader is not None and self.reader.done():
-            raise RealtimeError("Realtime disconnected")
+            raise self.reader_error or RealtimeError("Realtime disconnected")
         await self.socket.send(json.dumps({"type": event_type, **payload}, separators=(",", ":")))
 
     async def configure(self, model):
@@ -118,6 +119,9 @@ class RealtimeSession:
                         response.items[item["id"]] = item["type"]
                     elif kind == "response.output_text.delta":
                         response.events.put_nowait(event)
+        except RealtimeError as error:
+            self.reader_error = error
+            raise
         finally:
             for waiter in self.item_events.values():
                 if not waiter.done():
@@ -135,7 +139,7 @@ class RealtimeSession:
             async with asyncio.timeout(4):
                 await self.send(event_type, **payload)
                 if not await waiter:
-                    raise RealtimeError("Realtime disconnected while updating conversation")
+                    raise self.reader_error or RealtimeError("Realtime disconnected while updating conversation")
 
         operation = asyncio.create_task(update())
         try:
@@ -148,7 +152,8 @@ class RealtimeSession:
             self.item_events.pop(tracked_id, None)
 
     async def add_item(self, **item):
-        item_id = item.get("id") or f"item_{uuid4().hex}"
+        # Client-generated conversation item IDs can be at most 32 characters.
+        item_id = item.get("id") or uuid4().hex
         await self.change_item("conversation.item.create", item_id, item={**item, "id": item_id})
         return item_id
 
@@ -179,7 +184,7 @@ class RealtimeSession:
             while True:
                 event = await response.events.get()
                 if event is None:
-                    raise RealtimeError("Realtime disconnected before response completion")
+                    raise self.reader_error or RealtimeError("Realtime disconnected before response completion")
                 if event["type"] == "response.output_text.delta":
                     await on_delta(event["delta"])
                     continue

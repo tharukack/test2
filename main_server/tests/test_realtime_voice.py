@@ -78,6 +78,7 @@ def test_realtime_text_session_and_cancel_drain():
         try:
             user = asyncio.create_task(realtime.add_text("user", "Hello"))
             item = (await socket.request("conversation.item.create"))["item"]
+            assert len(item["id"]) <= 32
             assert item["content"] == [{"type": "input_text", "text": "Hello"}]
             await socket.event("conversation.item.added", item=item)
             await user
@@ -126,6 +127,7 @@ class FakeRealtime:
         self.events.append((role, text))
 
     async def add_item(self, **item):
+        assert len(item["id"]) <= 32
         self.events.append(("item", item))
         return item["id"]
 
@@ -141,6 +143,7 @@ class FakeRealtime:
         self.events.append(("delete", item_id))
 
     async def add_tool_output(self, call_id, result, item_id):
+        assert len(item_id) <= 32
         self.events.append(("tool_output", call_id, result))
 
     async def interrupt(self):
@@ -338,3 +341,26 @@ def test_realtime_setup_error_preserves_code_only():
         assert "sensitive fixture" not in str(error.value)
 
     asyncio.run(run())
+
+
+def test_conversation_item_error_reaches_caller_without_provider_message():
+    async def run():
+        socket = ProviderSocket()
+        realtime = RealtimeSession(socket)
+        realtime.reader = asyncio.create_task(realtime.read_events())
+        add_text = asyncio.create_task(realtime.add_text("user", "Hello"))
+        try:
+            await socket.request("conversation.item.create")
+            await socket.event("error", error={
+                "code": "string_above_max_length", "message": "sensitive fixture",
+            })
+            with pytest.raises(RealtimeError) as error:
+                await add_text
+            assert error.value.code == "string_above_max_length"
+            assert "sensitive fixture" not in str(error.value)
+        finally:
+            add_text.cancel()
+            realtime.reader.cancel()
+            await asyncio.gather(add_text, realtime.reader, return_exceptions=True)
+
+    asyncio.run(asyncio.wait_for(run(), 3))
