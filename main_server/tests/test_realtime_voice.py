@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime, timezone
 import json
 from time import monotonic
 from types import SimpleNamespace
@@ -7,6 +8,7 @@ from uuid import uuid4
 import httpx
 import pytest
 
+from app.services import realtime_provider
 from app.services.realtime_provider import RealtimeError, RealtimeSession
 from app.services.speech_vad import SpeechEndpoint, SileroStream, load_silero
 from app.services.transcription.asr_runtime import UtteranceRegistry
@@ -62,7 +64,10 @@ class ProviderSocket:
         return request
 
 
-def test_realtime_text_session_and_cancel_drain():
+def test_realtime_text_session_and_cancel_drain(monkeypatch):
+    server_time = datetime(2026, 12, 17, 13, 30, tzinfo=timezone.utc)
+    monkeypatch.setattr(realtime_provider, "datetime", SimpleNamespace(now=server_time.astimezone))
+
     async def run():
         socket = ProviderSocket()
         realtime = RealtimeSession(socket)
@@ -71,6 +76,7 @@ def test_realtime_text_session_and_cancel_drain():
         update = (await socket.request("session.update"))["session"]
         assert update["output_modalities"] == ["text"]
         assert update["tool_choice"] == "auto"
+        assert update["instructions"].endswith("Today's date in Australia/Sydney is 2026-12-18.")
         assert all(tool["type"] == "function" for tool in update["tools"])
         await socket.event("session.updated")
         await setup
@@ -88,8 +94,11 @@ def test_realtime_text_session_and_cancel_drain():
                 assert delta == "Hi"
                 delta_received.set()
 
-            response = asyncio.create_task(realtime.respond(allow_tools=True, guided=False, on_delta=on_delta))
-            await socket.request("response.create")
+            response = asyncio.create_task(realtime.respond(allow_tools=True, guided=True, on_delta=on_delta))
+            request = (await socket.request("response.create"))["response"]
+            assert request["instructions"] == (
+                update["instructions"] + "\nThe app has an active guided yes/no confirmation."
+            )
             await socket.event("response.created", response={"id": "r1"})
             await socket.event("response.output_item.added", response_id="r1",
                                item={"id": "a1", "type": "message"})

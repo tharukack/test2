@@ -3,9 +3,11 @@
 import asyncio
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from datetime import datetime
 import json
 from urllib.parse import urlencode
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 from websockets.asyncio.client import connect
 
@@ -35,6 +37,8 @@ class Response:
 class RealtimeSession:
     def __init__(self, socket):
         self.socket = socket
+        today = datetime.now(ZoneInfo("Australia/Sydney")).date()
+        self.instructions = f"{INSTRUCTIONS}\nToday's date in Australia/Sydney is {today.isoformat()}."
         self.active: Response | None = None
         self.item_events: dict[str, asyncio.Future] = {}
         self.reader: asyncio.Task | None = None
@@ -71,7 +75,7 @@ class RealtimeSession:
             await self.send("session.update", session={
                 "type": "realtime",
                 "model": model,
-                "instructions": INSTRUCTIONS,
+                "instructions": self.instructions,
                 "output_modalities": ["text"],
                 "tools": TOOL_SCHEMAS,
                 "tool_choice": "auto",
@@ -181,7 +185,7 @@ class RealtimeSession:
         response = self.active = Response()
         settings = {"output_modalities": ["text"], "tool_choice": "auto" if allow_tools else "none"}
         if guided:
-            settings["instructions"] = INSTRUCTIONS + "\nThe app has an active guided yes/no confirmation."
+            settings["instructions"] = self.instructions + "\nThe app has an active guided yes/no confirmation."
         async with asyncio.timeout(20):
             await self.send("response.create", response=settings)
             while True:
