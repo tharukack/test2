@@ -166,6 +166,8 @@ export type ClassificationItem = {
 };
 
 export type OpenAITokenUsageEntry = {
+  response_id?: string;
+  status?: string;
   phase: string;
   model: string;
   prompt_cache_key: string;

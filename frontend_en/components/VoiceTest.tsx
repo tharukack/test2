@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { formatTokenCount } from "@/lib/openai-cost";
+import type { OpenAITokenUsageEntry } from "@/lib/types";
 
 type ConversationLine = {
   id: string;
@@ -23,7 +25,9 @@ type Session = {
   timeout?: number;
   lastSpeechEnd?: number;
 };
+type ResponseUsage = OpenAITokenUsageEntry & { type: "response.usage"; response_id: string; turn: number };
 type VoiceEvent =
+  | ResponseUsage
   | { type: "session.ready"; output_sample_rate: number; thinker?: string; tts?: string }
   | { type: "user.speech.started" | "user.speech.ended" | "session.ended" }
   | { type: "user.text"; text: string }
@@ -77,6 +81,7 @@ export function VoiceTest({ enabled }: { enabled: boolean }) {
   const [userSpeaking, setUserSpeaking] = useState(false);
   const [lines, setLines] = useState<ConversationLine[]>([]);
   const [calls, setCalls] = useState<ToolCall[]>([]);
+  const [usage, setUsage] = useState<ResponseUsage[]>([]);
   const [model, setModel] = useState("");
   const [firstAudioMs, setFirstAudioMs] = useState<number>();
   const [buffer, setBuffer] = useState({ queueMs: 0, underruns: 0 });
@@ -190,6 +195,11 @@ export function VoiceTest({ enabled }: { enabled: boolean }) {
           id: event.id, name: event.name, status: event.status, elapsed: event.elapsed,
         }]);
         break;
+      case "response.usage":
+        setUsage((current) => current.some((entry) => entry.response_id === event.response_id)
+          ? current
+          : [...current, event]);
+        break;
       case "session.ended":
         finish(session);
         break;
@@ -219,6 +229,7 @@ export function VoiceTest({ enabled }: { enabled: boolean }) {
     setNotice("");
     setLines([]);
     setCalls([]);
+    setUsage([]);
     setModel("");
     setFirstAudioMs(undefined);
     setBuffer({ queueMs: 0, underruns: 0 });
@@ -298,7 +309,7 @@ export function VoiceTest({ enabled }: { enabled: boolean }) {
             {muted ? "Unmute microphone" : "Mute microphone"}
           </Button>
           <Button variant="outline" onClick={() => active.current && finish(active.current, "", true)} disabled={status === "Idle"}>Stop</Button>
-          <Button variant="ghost" onClick={() => { setLines([]); setCalls([]); }} disabled={!lines.length && !calls.length}>Clear conversation</Button>
+          <Button variant="ghost" onClick={() => { setLines([]); setCalls([]); setUsage([]); }} disabled={!lines.length && !calls.length && !usage.length}>Clear conversation</Button>
           <span role="status" className="ml-auto text-sm text-muted-foreground">{userSpeaking ? "Speaking" : status}</span>
         </div>
         {model && <p className="text-xs text-muted-foreground">{model}</p>}
@@ -328,6 +339,26 @@ export function VoiceTest({ enabled }: { enabled: boolean }) {
                 <li key={call.id}>
                   <p className="font-medium">{call.name.replaceAll("_", " ")}</p>
                   <p className="text-xs text-muted-foreground">{call.status} · {call.elapsed} ms</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="rounded-lg border bg-card p-4" aria-label="Token usage">
+            <h2 className="mb-2 text-sm font-semibold">Token usage</h2>
+            {usage.length === 0 && <p className="text-sm text-muted-foreground">No model responses yet.</p>}
+            <ul className="max-h-52 space-y-2 overflow-y-auto text-sm">
+              {usage.map((entry) => (
+                <li key={entry.response_id}>
+                  <p className="font-medium">
+                    Turn {entry.turn} · {entry.phase === "realtime_tool_call" ? "Tool call" : "Reply"}
+                    {entry.status && entry.status !== "completed" ? ` · ${entry.status}` : ""}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {formatTokenCount(entry.prompt_tokens)} input ({formatTokenCount(entry.cached_prompt_tokens)} cached,{" "}
+                    {formatTokenCount(entry.uncached_prompt_tokens)} uncached),{" "}
+                    {formatTokenCount(entry.completion_tokens)} output, {formatTokenCount(entry.total_tokens)} total
+                    {entry.reasoning_tokens > 0 ? ` · ${formatTokenCount(entry.reasoning_tokens)} reasoning` : ""}
+                  </p>
                 </li>
               ))}
             </ul>

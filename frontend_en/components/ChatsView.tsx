@@ -881,12 +881,15 @@ export function ChatsView({ filters, options, result, selectedSessionId, details
                                       className="grid gap-1 rounded-md bg-secondary/60 px-2 py-1 sm:grid-cols-[minmax(0,1fr)_auto]"
                                     >
                                       <span className="truncate">
-                                        {entry.phase}
+                                        {entry.phase.replaceAll("_", " ")}
+                                        {entry.status && entry.status !== "completed" ? ` · ${entry.status}` : ""}
                                         {entry.prompt_cache_key ? ` / ${entry.prompt_cache_key}` : ""}
                                       </span>
                                       <span>
-                                        {formatTokenValue(entry.total_tokens)} total,{" "}
-                                        {formatTokenValue(entry.cached_prompt_tokens)} cached
+                                        {formatTokenValue(entry.prompt_tokens)} input,{" "}
+                                        {formatTokenValue(entry.cached_prompt_tokens)} cached,{" "}
+                                        {formatTokenValue(entry.completion_tokens)} output,{" "}
+                                        {formatTokenValue(entry.total_tokens)} total
                                       </span>
                                     </div>
                                   ))}

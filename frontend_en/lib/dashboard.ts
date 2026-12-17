@@ -227,8 +227,27 @@ function mapMessageRow(row: Record<string, unknown>): SessionDetail["messages"][
 }
 
 function mapTurnRow(row: Record<string, unknown>): SessionDetail["turns"][number] {
-  const openaiTokenUsage = Array.isArray(row.openai_token_usage)
-    ? (row.openai_token_usage as OpenAITokenUsageEntry[])
+  const openaiTokenUsage: OpenAITokenUsageEntry[] = Array.isArray(row.openai_token_usage)
+    ? row.openai_token_usage.map((entry) => {
+        // Early Realtime turns stored the provider's usage object directly.
+        if (typeof entry.input_tokens !== "number") return entry;
+        const input = entry.input_tokens;
+        const cached = entry.input_token_details?.cached_tokens ?? 0;
+        const output = entry.output_tokens ?? 0;
+        return {
+          phase: "realtime_response",
+          model: "",
+          prompt_cache_key: "",
+          prompt_tokens: input,
+          cached_prompt_tokens: cached,
+          uncached_prompt_tokens: Math.max(0, input - cached),
+          completion_tokens: output,
+          total_tokens: entry.total_tokens ?? input + output,
+          reasoning_tokens: entry.output_token_details?.reasoning_tokens ?? 0,
+          accepted_prediction_tokens: 0,
+          rejected_prediction_tokens: 0,
+        };
+      })
     : [];
 
   return {

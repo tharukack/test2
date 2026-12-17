@@ -119,7 +119,7 @@ function BillingDateFilter({ filters }: { filters: DashboardFilters }) {
 }
 
 export function BillingView({ overview, filters }: BillingViewProps) {
-  const [pricingModelId, setPricingModelId] = useState<PricingModelId>("gpt-4.1-mini");
+  const [pricingModelId, setPricingModelId] = useState<PricingModelId>("gpt-realtime-2.1-mini");
   const kpis = overview.kpis;
   const estimate = calculateOpenAiCost(kpis, pricingModelId);
   const promptCacheRate = kpis.openAiPromptTokens
@@ -166,8 +166,8 @@ export function BillingView({ overview, filters }: BillingViewProps) {
               OpenAI Cost Estimate
             </CardTitle>
             <CardDescription>
-              USD estimate for the current time range. Long-term memory is system-wide and is not
-              narrowed by patient or session filters. This is not an OpenAI invoice.
+              Applies the selected USD rates to recorded usage in this date range.
+              Long-term memory usage is system-wide.
             </CardDescription>
           </div>
           <Select

@@ -1,6 +1,7 @@
 import type { DashboardOverview } from "@/lib/types";
 
 export const MODEL_PRICING_OPTIONS = [
+  { id: "gpt-realtime-2.1-mini", label: "GPT-Realtime-2.1 mini (text)", input: 0.6, cachedInput: 0.06, output: 2.4 },
   { id: "gpt-4.1-mini", label: "GPT-4.1 mini", input: 0.4, cachedInput: 0.1, output: 1.6 },
   { id: "gpt-4.1", label: "GPT-4.1", input: 2, cachedInput: 0.5, output: 8 },
   { id: "gpt-4.1-nano", label: "GPT-4.1 nano", input: 0.1, cachedInput: 0.025, output: 0.4 },

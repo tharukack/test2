@@ -22,6 +22,22 @@ function billingKpis(
 }
 
 describe("calculateOpenAiCost", () => {
+  it("prices Realtime Mini text input, cached input, and output separately", () => {
+    const estimate = calculateOpenAiCost(
+      billingKpis({
+        openAiPromptTokens: 1_000_000,
+        openAiCachedPromptTokens: 250_000,
+        openAiCompletionTokens: 100_000,
+      }),
+      "gpt-realtime-2.1-mini",
+    );
+
+    expect(estimate.uncachedInputCost).toBeCloseTo(0.45);
+    expect(estimate.cachedInputCost).toBeCloseTo(0.015);
+    expect(estimate.outputCost).toBeCloseTo(0.24);
+    expect(estimate.estimatedCost).toBeCloseTo(0.705);
+  });
+
   it("adds long-term-memory usage using the selected model pricing", () => {
     const estimate = calculateOpenAiCost(
       billingKpis({

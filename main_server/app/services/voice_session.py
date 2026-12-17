@@ -9,12 +9,16 @@ import struct
 from time import monotonic
 from uuid import uuid4
 
+from starlette.websockets import WebSocketDisconnect
+
 from app.core.config import Config
 from app.services.realtime_provider import RealtimeError
 from app.services.realtime_tools import HANDOFF, SERVER_TOOLS, mobile_result, lookup_faq, validate_tool
+from app.utils.keyword_corrector import KeywordCorrector
 
 
 log = logging.getLogger(__name__)
+keyword_corrector = KeywordCorrector()
 MIC_FRAME_BYTES = 640
 AUDIO_HEADER = struct.Struct("!QI")
 MAX_BUFFERED_SAMPLES = 5760  # 240 ms of 24 kHz playback
@@ -218,7 +222,7 @@ class VoiceSession:
                     return
                 if self.dashboard_test:
                     await self.send("user.text", turn=turn.number, text=turn.transcript)
-                await self.realtime.add_text("user", turn.transcript)
+                await self.realtime.add_text("user", keyword_corrector.correct(turn.transcript))
                 await self.generate(turn)
                 if turn.audio_started:
                     if self.dashboard_test:
@@ -259,7 +263,10 @@ class VoiceSession:
                     self.finished.set()
 
     async def reconcile_interruption(self, turn):
-        for item_id, kind in (await self.realtime.interrupt()).items():
+        items, response = await self.realtime.interrupt()
+        if response is not None:
+            await self.record_response_usage(turn, response)
+        for item_id, kind in items.items():
             if kind == "message":
                 turn.assistant_items.add(item_id)
             elif kind == "function_call":
@@ -271,8 +278,8 @@ class VoiceSession:
 
     async def generate(self, turn):
         for _ in range(MAX_TOOL_ROUNDS):
-            response = await self.realtime.respond(
-                allow_tools=True, guided=self.guided, on_delta=lambda delta: self.note_text(turn)
+            response = await self.respond(
+                turn, allow_tools=True, guided=self.guided, on_delta=lambda delta: self.note_text(turn)
             )
             text, messages, calls = self.read_response(turn, response)
             if not calls:
@@ -304,8 +311,8 @@ class VoiceSession:
                 break
 
         if turn.route == "patient_care_escalation":
-            response = await self.realtime.respond(
-                allow_tools=False, guided=False, on_delta=lambda delta: self.note_text(turn)
+            response = await self.respond(
+                turn, allow_tools=False, guided=False, on_delta=lambda delta: self.note_text(turn)
             )
             _, messages, _ = self.read_response(turn, response)
             for item_id in messages:
@@ -321,6 +328,55 @@ class VoiceSession:
         else:
             await self.stream_final_reply(turn)
 
+    async def respond(self, turn, *, allow_tools, guided, on_delta):
+        try:
+            response = await self.realtime.respond(
+                allow_tools=allow_tools, guided=guided, on_delta=on_delta,
+            )
+        except RealtimeError as error:
+            if error.response is not None:
+                await self.record_response_usage(turn, error.response)
+            raise
+        await self.record_response_usage(turn, response)
+        return response
+
+    async def record_response_usage(self, turn, response):
+        usage = response.get("usage")
+        if not usage:
+            return
+
+        input_tokens = usage.get("input_tokens") or 0
+        output_tokens = usage.get("output_tokens") or 0
+        cached = (usage.get("input_token_details") or {}).get("cached_tokens") or 0
+        reasoning = (usage.get("output_token_details") or {}).get("reasoning_tokens") or 0
+        has_tool_call = any(item["type"] == "function_call" for item in response.get("output", ()))
+        entry = {
+            "response_id": response["id"],
+            "phase": "realtime_tool_call" if has_tool_call else "realtime_reply",
+            "status": response["status"],
+            "model": Config.OPEN_AI_REALTIME_MODEL,
+            "prompt_cache_key": "",
+            "prompt_tokens": input_tokens,
+            "cached_prompt_tokens": cached,
+            "uncached_prompt_tokens": max(0, input_tokens - cached),
+            "completion_tokens": output_tokens,
+            "total_tokens": usage.get("total_tokens") or input_tokens + output_tokens,
+            "reasoning_tokens": reasoning,
+            "accepted_prediction_tokens": 0,
+            "rejected_prediction_tokens": 0,
+        }
+        turn.usage.append(entry)
+        log.info(
+            "Realtime usage response=%s turn=%d phase=%s status=%s input=%d cached=%d output=%d total=%d",
+            entry["response_id"], turn.number, entry["phase"], entry["status"], input_tokens,
+            cached, output_tokens, entry["total_tokens"],
+        )
+        if self.dashboard_test:
+            try:
+                await self.send("response.usage", turn=turn.number, **entry)
+            except (OSError, RuntimeError, WebSocketDisconnect):
+                pass
+
     async def note_text(self, turn):
         if not turn.first_text:
             turn.first_text = monotonic()
@@ -334,8 +390,6 @@ class VoiceSession:
                 messages.append(item["id"])
                 text.extend(part["text"] for part in item.get("content", ()) if part.get("type") == "output_text")
         turn.assistant_items.update(messages)
-        if usage := response.get("usage"):
-            turn.usage.append(usage)
         return " ".join(text).strip(), messages, calls
 
     async def execute_tool(self, turn, call):
@@ -410,7 +464,7 @@ class VoiceSession:
                 for phrase in ready:
                     await phrases.put(phrase)
 
-            response = await self.realtime.respond(allow_tools=False, guided=False, on_delta=on_delta)
+            response = await self.respond(turn, allow_tools=False, guided=False, on_delta=on_delta)
             text, _, calls = self.read_response(turn, response)
             if calls or not text:
                 raise RealtimeError("Invalid terminal tool reply")

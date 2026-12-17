@@ -99,8 +99,12 @@ def test_realtime_text_session_and_cancel_drain():
             await asyncio.gather(response, return_exceptions=True)
             cancel = asyncio.create_task(realtime.interrupt())
             await socket.request("response.cancel")
-            await socket.event("response.done", response={"id": "r1", "status": "cancelled", "output": []})
-            assert await cancel == {"a1": "message"}
+            cancelled = {
+                "id": "r1", "status": "cancelled", "output": [],
+                "usage": {"input_tokens": 75, "output_tokens": 2},
+            }
+            await socket.event("response.done", response=cancelled)
+            assert await cancel == ({"a1": "message"}, cancelled)
             assert realtime.active is None
         finally:
             realtime.reader.cancel()
@@ -122,6 +126,9 @@ class FakeRealtime:
     def __init__(self, replies):
         self.replies = iter(replies)
         self.events = []
+        self.usage = iter(())
+        self.response_count = 0
+        self.interrupted_response = None
 
     async def add_text(self, role, text):
         self.events.append((role, text))
@@ -137,7 +144,11 @@ class FakeRealtime:
         for item in output:
             for part in item.get("content", []):
                 await on_delta(part["text"])
-        return {"output": output}
+        self.response_count += 1
+        return {
+            "id": f"rsp_{self.response_count}", "status": "completed",
+            "output": output, "usage": next(self.usage, None),
+        }
 
     async def delete_item(self, item_id):
         self.events.append(("delete", item_id))
@@ -148,7 +159,7 @@ class FakeRealtime:
 
     async def interrupt(self):
         self.events.append(("interrupt",))
-        return {}
+        return {}, self.interrupted_response
 
 
 class FakePhone:
@@ -172,7 +183,7 @@ class FakePhone:
             )
 
 
-def voice_fixture(replies, synthesize=None):
+def voice_fixture(replies, synthesize=None, *, transcript="Recognized request"):
     registry = UtteranceRegistry()
     saved, spoken = [], []
     realtime = FakeRealtime(replies)
@@ -180,7 +191,7 @@ def voice_fixture(replies, synthesize=None):
 
     async def push(session, utterance, chunk, final, pcm):
         assert (chunk, final, pcm) == (0, True, b"test pcm")
-        await registry.update_chunk(session, utterance, chunk, "Recognized request")
+        await registry.update_chunk(session, utterance, chunk, transcript)
         await registry.mark_done_if_final(session, utterance, chunk, final)
 
     async def save(turn):
@@ -196,6 +207,22 @@ def voice_fixture(replies, synthesize=None):
     phone.voice = VoiceSession(phone, realtime, pocket, None, state, uuid4(), {}, save, None)
     phone.voice.turn = Turn(1, speech_ended=monotonic())
     return phone, realtime, saved, spoken
+
+
+@pytest.mark.parametrize("variant", ["hard bug", "heart bog", "heard bug"])
+def test_realtime_receives_keyword_corrected_asr_text(variant):
+    async def run():
+        raw = f"What is {variant}?"
+        phone, realtime, _, _ = voice_fixture([[message("a1", "Hello.")]], transcript=raw)
+        phone.voice.dashboard_test = True
+
+        await phone.voice.process(phone.voice.turn, b"test pcm")
+
+        assert realtime.events[0] == ("user", "What is HEARTBUG?")
+        assert phone.voice.turn.transcript == raw
+        assert {"type": "user.text", "turn": 1, "text": raw} in phone.events
+
+    asyncio.run(run())
 
 
 def test_mobile_tool_uses_actual_ack_and_suppresses_provisional_text():
@@ -364,3 +391,51 @@ def test_conversation_item_error_reaches_caller_without_provider_message():
             await asyncio.gather(add_text, realtime.reader, return_exceptions=True)
 
     asyncio.run(asyncio.wait_for(run(), 3))
+
+
+def test_dashboard_reports_usage_per_tool_call_and_reply():
+    async def run():
+        phone, realtime, _, _ = voice_fixture([
+            [call("t1", "manual_recording")],
+            [message("a2", "The recording screen is open.")],
+        ])
+        phone.voice.dashboard_test = True
+        realtime.usage = iter([
+            {"input_tokens": 100, "output_tokens": 15},
+            {
+                "input_tokens": 130, "output_tokens": 20, "total_tokens": 150,
+                "input_token_details": {"cached_tokens": 100},
+                "output_token_details": {"reasoning_tokens": 7},
+            },
+        ])
+        await phone.voice.process(phone.voice.turn, b"test pcm")
+
+        events = [event for event in phone.events if event["type"] == "response.usage"]
+        assert [(event["response_id"], event["phase"]) for event in events] == [
+            ("rsp_1", "realtime_tool_call"), ("rsp_2", "realtime_reply"),
+        ]
+        assert events[0]["cached_prompt_tokens"] == 0
+        assert events[1]["prompt_tokens"] == 130
+        assert events[1]["cached_prompt_tokens"] == 100
+        assert events[1]["uncached_prompt_tokens"] == 30
+        assert events[1]["completion_tokens"] == 20
+        assert events[1]["total_tokens"] == 150
+        assert events[1]["reasoning_tokens"] == 7
+        assert sum(entry["total_tokens"] for entry in phone.voice.turn.usage) == 265
+
+    asyncio.run(run())
+
+
+def test_usage_is_kept_for_interrupted_generation():
+    async def run():
+        phone, realtime, _, _ = voice_fixture([])
+        realtime.interrupted_response = {
+            "id": "interrupted", "status": "cancelled", "output": [],
+            "usage": {"input_tokens": 80, "output_tokens": 3},
+        }
+        await phone.voice.reconcile_interruption(phone.voice.turn)
+        assert [(entry["total_tokens"], entry["status"]) for entry in phone.voice.turn.usage] == [
+            (83, "cancelled"),
+        ]
+
+    asyncio.run(run())

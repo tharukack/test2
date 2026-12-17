@@ -13,8 +13,9 @@ from app.services.realtime_tools import INSTRUCTIONS, TOOL_SCHEMAS
 
 
 class RealtimeError(RuntimeError):
-    def __init__(self, message: str, *, code=None):
+    def __init__(self, message: str, *, code=None, response=None):
         super().__init__(message)
+        self.response = response
         self.code = code if isinstance(code, str) and code in {
             "invalid_api_key", "insufficient_quota", "rate_limit_exceeded",
             "model_not_found", "invalid_request_error", "session_expired", "string_above_max_length",
@@ -25,6 +26,7 @@ class RealtimeError(RuntimeError):
 class Response:
     events: asyncio.Queue = field(default_factory=lambda: asyncio.Queue(512))
     id: str | None = None
+    result: dict | None = None
     created: asyncio.Event = field(default_factory=asyncio.Event)
     items: dict[str, str] = field(default_factory=dict)
     done: asyncio.Event = field(default_factory=asyncio.Event)
@@ -109,7 +111,8 @@ class RealtimeSession:
                     response.id = event["response"]["id"]
                     response.created.set()
                 elif kind == "response.done" and event["response"]["id"] == response.id:
-                    for item in event["response"].get("output", ()):
+                    response.result = event["response"]
+                    for item in response.result.get("output", ()):
                         response.items[item["id"]] = item["type"]
                     response.events.put_nowait(event)
                     response.done.set()
@@ -189,16 +192,16 @@ class RealtimeSession:
                     await on_delta(event["delta"])
                     continue
                 result = event["response"]
-                if result["status"] != "completed":
-                    raise RealtimeError("Realtime response did not complete")
                 self.active = None
+                if result["status"] != "completed":
+                    raise RealtimeError("Realtime response did not complete", response=result)
                 return result
 
     async def interrupt(self):
         """Drain the cancelled response before allowing another response on this socket."""
         response = self.active
         if response is None:
-            return {}
+            return {}, None
         async with asyncio.timeout(4):
             await response.created.wait()
             if not response.done.is_set():
@@ -207,4 +210,4 @@ class RealtimeSession:
             if self.reader is not None and self.reader.done():
                 raise RealtimeError("Realtime disconnected during interruption")
         self.active = None
-        return response.items
+        return response.items, response.result
