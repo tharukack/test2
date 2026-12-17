@@ -34,8 +34,11 @@ class AuthService:
         refreshed = response.json()["data"]["payload"]["accessToken"]
         return refreshed if isinstance(refreshed, str) and refreshed.strip() else None
 
+    def is_test_bypass_token(self, access_token: str) -> bool:
+        return bool(self.bypass_token) and hmac.compare_digest(access_token.encode(), self.bypass_token)
+
     async def validate_access_token(self, access_token: str) -> bool:
-        if self.bypass_token and hmac.compare_digest(access_token.encode(), self.bypass_token):
+        if self.is_test_bypass_token(access_token):
             logger.warning("Auth bypass enabled for configured test token")
             return True
         try:

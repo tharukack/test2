@@ -50,7 +50,7 @@ def _client_ip(ws: WebSocket):
 
 
 async def sync_history(ws, patient):
-    rows = await logger_db.get_unsynced_messages(patient, limit=100)
+    rows = await logger_db.get_unsynced_messages(patient, limit=100) if patient is not None else []
     allowed_ids = {str(row["message_id"]) for row in rows}
     await ws.send_json({"type": "history.messages", "messages": [
         {"id": str(row["message_id"]), "role": _map_sync_role(row["role"]), "text": row["text"],
@@ -60,7 +60,8 @@ async def sync_history(ws, patient):
     receipt = control(await asyncio.wait_for(ws.receive_text(), 10))
     if receipt["type"] == "history.received" and isinstance(receipt.get("ids"), list):
         accepted = {item for item in receipt["ids"] if isinstance(item, str)} & allowed_ids
-        await logger_db.mark_messages_synced([UUID(item) for item in accepted])
+        if accepted:
+            await logger_db.mark_messages_synced([UUID(item) for item in accepted])
 
 
 async def request_patient_info(ws):
@@ -150,6 +151,7 @@ async def websocket_endpoint(ws: WebSocket):
         await ws.close(4401, "HeartBug sign-in required")
         return
 
+    test_session = auth.is_test_bypass_token(token)
     session_id = patient = None
     registered = False
     await ws.accept()
@@ -159,21 +161,24 @@ async def websocket_endpoint(ws: WebSocket):
             await ws.close(4400, "Update HeartBug to use the current voice protocol")
             return
         patient = start.get("patientId")
-        context = await auth.authorized_patient_context(token, patient)
+        context = {} if test_session else await auth.authorized_patient_context(token, patient)
         if context is None:
             await ws.close(4401, "Patient access could not be verified")
             return
         if start["mode"] == "sync":
-            await sync_history(ws, patient)
+            await sync_history(ws, None if test_session else patient)
             await ws.close()
             return
-        if patient in ACTIVE:
+        if not test_session and patient in ACTIVE:
             await ws.send_json({"type": "error", "code": "server_full", "message": "Bugsy is already active."})
             await ws.close(1013)
             return
 
         session_id = uuid4()
-        ACTIVE[patient] = session_id
+        if test_session:
+            log.info("Starting voice session with the configured debug bearer token")
+        else:
+            ACTIVE[patient] = session_id
         app_data = await request_patient_info(ws) if start.get("patientInfo") is True else {}
         patient_info = {key: app_data[key] for key in PATIENT_APP_FIELDS.values() if key in app_data}
         app_fields = {
@@ -191,18 +196,24 @@ async def websocket_endpoint(ws: WebSocket):
                 await realtime.add_text(
                     "user", "APP_PATIENT_CONTEXT\n" + json.dumps(patient_info, separators=(",", ":")),
                 )
-            await logger_db.start_session(session_id, patient)
-            registered = True
+            if not test_session:
+                await logger_db.start_session(session_id, patient)
+                registered = True
 
             async def save_turn(turn):
-                await logger_db.save_realtime_turn(session_id, patient, turn)
+                if not test_session:
+                    await logger_db.save_realtime_turn(session_id, patient, turn)
 
             async def save_local(text):
-                await logger_db.add_messages([{
-                    "session_id": session_id, "patient_id": patient, "role": "assistant", "text": text,
-                }])
+                if not test_session:
+                    await logger_db.add_messages([{
+                        "session_id": session_id, "patient_id": patient, "role": "assistant", "text": text,
+                    }])
 
-            await run_voice(ws, realtime, session_id, context, save_turn, save_local, lookup_patient=lookup_patient)
+            await run_voice(
+                ws, realtime, session_id, context, save_turn, save_local,
+                lookup_patient=None if test_session else lookup_patient,
+            )
     except WebSocketDisconnect:
         return
     except (ValueError, KeyError, TypeError):
@@ -212,7 +223,7 @@ async def websocket_endpoint(ws: WebSocket):
         await report_voice_error(ws, error)
         return
     finally:
-        if session_id is not None:
+        if session_id is not None and not test_session:
             ACTIVE.pop(patient, None)
             if registered:
                 await logger_db.finish_session(session_id)

@@ -10,6 +10,10 @@ Bugsy validates the token and verifies access through the HeartBug patient-detai
 
 After the server returns `session.ready`, send binary frames of exactly 640 bytes each, containing 20 ms of little-endian PCM16 at 16 kHz mono. Keep sending while reply audio renders. The server detects speech boundaries and emits `user.speech.started` and `user.speech.ended` with the turn number.
 
+## Debug bearer token
+
+A bearer token that matches the server's `AUTH_TEST_BYPASS_TOKEN` starts a voice test without refreshing the token or querying HeartBug for patient details. The session can use the permitted fields provided in `process_patient_info`. Debug sessions have no patient history or server-side patient lookup, and debug transcript sync returns an empty batch.
+
 ## Playback and tools
 
 - `audio.start` declares a reply ID `rid` as a decimal string. Each binary reply frame starts with an unsigned 64-bit reply ID and an unsigned 32-bit sample offset in network byte order, followed by little-endian PCM16 at 24 kHz mono. Report cumulative rendered samples with `{"type":"audio.played","rid":"1","samples":1920}`. The server sends `audio.done` once playback is acknowledged. On `audio.cancel`, flush the current reply.

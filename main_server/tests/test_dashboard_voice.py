@@ -168,3 +168,67 @@ def test_mobile_seeds_only_selected_patient_fields_before_voice_ready(monkeypatc
         "referringDoctorName": "Dr Example",
         "referringDoctorClinicMobile": "+61 2 5550 0100",
     }
+
+
+def test_debug_bearer_opens_voice_without_heartbug_auth_or_patient_history(monkeypatch):
+    app = FastAPI()
+    app.include_router(voice.router)
+    monkeypatch.setattr(voice.rate_limit, "enabled", False)
+    monkeypatch.setattr(voice.auth, "bypass_token", SECRET.encode())
+    authorize = AsyncMock(return_value=None)
+    monkeypatch.setattr(voice.auth, "authorized_patient_context", authorize)
+    database_calls = []
+    for name in (
+        "start_session", "finish_session", "save_realtime_turn", "add_messages",
+        "get_unsynced_messages", "mark_messages_synced",
+    ):
+        operation = AsyncMock(side_effect=AssertionError(f"Debug route called {name}"))
+        monkeypatch.setattr(voice.logger_db, name, operation)
+        database_calls.append(operation)
+
+    real_session = uuid4()
+    monkeypatch.setitem(voice.ACTIVE, "p1", real_session)
+    realtime = type("Realtime", (), {"add_text": AsyncMock()})()
+
+    @asynccontextmanager
+    async def open_realtime(*args):
+        yield realtime
+
+    async def run(ws, realtime, session_id, context, save_turn, save_local, *, lookup_patient):
+        assert context == {"preferred_name": "Test Patient"}
+        assert lookup_patient is None
+        await save_turn(object())
+        await save_local("Synthetic test reply.")
+        await ws.send_json({"type": "session.ready"})
+
+    monkeypatch.setattr(voice.RealtimeSession, "open", open_realtime)
+    monkeypatch.setattr(voice, "run_voice", run)
+    with TestClient(app) as client:
+        headers = {"Authorization": "Bearer " + SECRET}
+        with client.websocket_connect("/ws", headers=headers) as ws:
+            ws.send_json({"type": "session.start", "version": 2, "mode": "voice",
+                          "patientId": "p1", "patientInfo": True})
+            request = ws.receive_json()
+            assert request["type"] == "request_patient_info"
+            ws.send_json({"type": "process_patient_info", "requestId": request["requestId"],
+                          "data": {"preferredName": "Test Patient"}})
+            assert ws.receive_json() == {"type": "session.ready"}
+        assert voice.ACTIVE["p1"] == real_session
+        packet = realtime.add_text.await_args.args[1]
+        assert json.loads(packet.split("\n", 1)[1]) == {"preferredName": "Test Patient"}
+
+        with client.websocket_connect("/ws", headers=headers) as ws:
+            ws.send_json({"type": "session.start", "version": 2, "mode": "sync", "patientId": "p1"})
+            assert ws.receive_json() == {"type": "history.messages", "messages": []}
+            ws.send_json({"type": "history.received", "ids": [str(uuid4())]})
+
+        authorize.assert_not_awaited()
+        for operation in database_calls:
+            operation.assert_not_awaited()
+
+        with client.websocket_connect("/ws", headers={"Authorization": "Bearer " + SECRET + "x"}) as ws:
+            ws.send_json({"type": "session.start", "version": 2, "mode": "voice", "patientId": "p1"})
+            with pytest.raises(WebSocketDisconnect) as rejected:
+                ws.receive_json()
+            assert rejected.value.code == 4401
+        authorize.assert_awaited_once_with(SECRET + "x", "p1")
