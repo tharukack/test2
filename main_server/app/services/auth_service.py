@@ -15,6 +15,11 @@ logger = logging.getLogger(__name__)
 PATIENT_ID = re.compile(r"[A-Za-z0-9_-]{1,80}")
 
 
+def object_field(parent, key):
+    value = parent.get(key)
+    return value if isinstance(value, dict) else {}
+
+
 class AuthService:
     def __init__(self, refresh_token_url: str | None = None, timeout_s: float | None = None):
         config = Config()
@@ -55,13 +60,27 @@ class AuthService:
                 if body.get("success") is not True or profile["id"] != patient_id:
                     return None
                 preferred = profile.get("preferredName")
-                engagement = profile.get("latestEngagement")
-                end = engagement.get("endDate") if isinstance(engagement, dict) else None
+                engagement = object_field(profile, "latestEngagement")
+                end = engagement.get("endDate")
                 try:
                     end = date.fromisoformat(end[:10]).isoformat() if isinstance(end, str) else None
                 except ValueError:
                     end = None
+                doctor = object_field(object_field(engagement, "doctor"), "clinicUser")
+                clinic = object_field(doctor, "clinic")
+                doctor_name = " ".join(
+                    value.strip() for key in ("title", "firstName", "lastName")
+                    if isinstance(value := doctor.get(key), str) and value.strip()
+                )
+                extras = {
+                    "first_name": profile.get("firstName"),
+                    "last_name": profile.get("lastName"),
+                    "date_of_birth": profile.get("dateOfBirth"),
+                    "referring_doctor_name": doctor_name,
+                    "clinic_phone": object_field(clinic, "mainContact").get("phone"),
+                }
                 return {
+                    **{key: value for key, value in extras.items() if isinstance(value, str) and value.strip()},
                     "preferred_name": preferred.strip() if isinstance(preferred, str)
                     and re.fullmatch(r"[^\x00-\x1f<>]{1,80}", preferred.strip()) else None,
                     "monitoring_end_date": end,

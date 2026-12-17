@@ -439,3 +439,43 @@ def test_usage_is_kept_for_interrupted_generation():
         ]
 
     asyncio.run(run())
+
+
+def test_patient_context_tool_looks_up_missing_and_requested_fresh_fields():
+    async def run():
+        phone, _, _, _ = voice_fixture([])
+        session = phone.voice
+        session.context = {"preferred_name": "Alex"}
+        lookup_calls = []
+
+        async def lookup():
+            lookup_calls.append(True)
+            return {"preferred_name": "Alexander", "clinic_phone": "+61 2 5550 0100"}
+
+        session.lookup_patient = lookup
+        turn = session.turn
+        cached, _ = await session.execute_tool(
+            turn, call("1", "get_patient_context", field="preferred_name")
+        )
+        assert cached == {"status": "found", "preferred_name": "Alex"}
+        assert not lookup_calls
+
+        session.context["clinic_name"] = "Private clinic name"
+        excluded, _ = await session.execute_tool(
+            turn, call("excluded", "get_patient_context", field="clinic_name", refresh=True)
+        )
+        assert excluded == {"status": "invalid_arguments"}
+        assert not lookup_calls
+
+        missing, _ = await session.execute_tool(
+            turn, call("2", "get_patient_context", field="clinic_phone")
+        )
+        assert missing == {"status": "found", "clinic_phone": "+61 2 5550 0100"}
+
+        refreshed, _ = await session.execute_tool(
+            turn, call("3", "get_patient_context", field="preferred_name", refresh=True)
+        )
+        assert refreshed == {"status": "found", "preferred_name": "Alexander"}
+        assert len(lookup_calls) == 2
+
+    asyncio.run(run())

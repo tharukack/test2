@@ -106,3 +106,65 @@ def test_only_dashboard_receives_confirmed_interruption_caption():
         )
 
     asyncio.run(run())
+
+
+def test_mobile_seeds_only_selected_patient_fields_before_voice_ready(monkeypatch):
+    app = FastAPI()
+    app.include_router(voice.router)
+    monkeypatch.setattr(voice.rate_limit, "enabled", False)
+    authorized = AsyncMock(return_value={"preferred_name": "Verified"})
+    monkeypatch.setattr(voice.auth, "authorized_patient_context", authorized)
+    monkeypatch.setattr(voice.logger_db, "start_session", AsyncMock())
+    monkeypatch.setattr(voice.logger_db, "finish_session", AsyncMock())
+    realtime = type("Realtime", (), {"add_text": AsyncMock()})()
+
+    @asynccontextmanager
+    async def open_realtime(*args):
+        yield realtime
+
+    async def run(ws, realtime, session_id, context, save_turn, save_local, *, lookup_patient):
+        assert realtime.add_text.await_count == 1
+        assert context["preferred_name"] == "Alex"
+        assert context["clinic_phone"] == "+61 2 5550 0100"
+        assert context["monitoring_end_date"] == "2026-12-30"
+        assert await lookup_patient() == {"preferred_name": "Verified"}
+        await ws.send_json({"type": "session.ready"})
+
+    monkeypatch.setattr(voice.RealtimeSession, "open", open_realtime)
+    monkeypatch.setattr(voice, "run_voice", run)
+    with TestClient(app).websocket_connect("/ws", headers={"Authorization": "Bearer fixture"}) as ws:
+        ws.send_json({"type": "session.start", "version": 2, "mode": "voice",
+                      "patientId": "p1", "patientInfo": True})
+        request = ws.receive_json()
+        assert request["type"] == "request_patient_info"
+        authorized.assert_awaited_once_with("fixture", "p1")
+        assert not realtime.add_text.await_count
+
+        packet = {
+            "type": "process_patient_info", "requestId": request["requestId"],
+            "patientId": "p1", "deviceId": "device-test",
+            "data": {
+                "firstName": "Alex", "lastName": "Example", "preferredName": "Alex",
+                "dob": "1990-01-01", "enrollmentEndDate": "2026-12-30",
+                "referringDoctorName": "Dr Example", "referringDoctorClinicName": "Example clinic",
+                "referringDoctorClinicMobile": "+61 2 5550 0100",
+                "mobileOs": "iOS", "appVersion": "3.0", "mobileOsVersion": "18",
+                "additionalField": {"value": None},
+            },
+        }
+        ws.send_json(packet)
+        assert ws.receive_json() == {"type": "session.ready"}
+
+    role, content = realtime.add_text.await_args.args
+    assert role == "user"
+    prefix, payload = content.split("\n", 1)
+    assert prefix == "APP_PATIENT_CONTEXT"
+    assert json.loads(payload) == {
+        "firstName": "Alex",
+        "lastName": "Example",
+        "preferredName": "Alex",
+        "dob": "1990-01-01",
+        "enrollmentEndDate": "2026-12-30",
+        "referringDoctorName": "Dr Example",
+        "referringDoctorClinicMobile": "+61 2 5550 0100",
+    }

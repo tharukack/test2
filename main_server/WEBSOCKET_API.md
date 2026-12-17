@@ -3,10 +3,12 @@
 Connect to the existing WSS `/ws` with the mobile access token in the `Authorization: Bearer …` header. The first frame identifies the requested patient and mode.
 
 ```json
-{"type":"session.start","version":2,"patientId":"<patient-id>","mode":"voice"}
+{"type":"session.start","version":2,"patientId":"<patient-id>","mode":"voice","patientInfo":true}
 ```
 
-Bugsy validates the token and verifies access through the HeartBug patient-details endpoint. The patient remains bound to this connection. After the server returns `session.ready`, send binary frames of exactly 640 bytes each, containing 20 ms of little-endian PCM16 at 16 kHz mono. Keep sending while reply audio renders. The server detects speech boundaries and emits `user.speech.started` and `user.speech.ended` with the turn number.
+Bugsy validates the token and verifies access through the HeartBug patient-details endpoint. The patient remains bound to this connection. With `patientInfo: true`, the server sends `request_patient_info` before readiness. The app returns `process_patient_info` with the request's `requestId`, its `patientId` and `deviceId`, and the legacy patient, clinic and app fields in `data`. Before accepting microphone frames, Bugsy adds these fields from `data` to the Realtime conversation as reference data: `firstName`, `lastName`, `preferredName`, `dob`, `enrollmentEndDate`, `referringDoctorName`, and `referringDoctorClinicMobile`.
+
+After the server returns `session.ready`, send binary frames of exactly 640 bytes each, containing 20 ms of little-endian PCM16 at 16 kHz mono. Keep sending while reply audio renders. The server detects speech boundaries and emits `user.speech.started` and `user.speech.ended` with the turn number.
 
 ## Playback and tools
 

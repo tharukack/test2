@@ -71,7 +71,7 @@ class Turn:
 
 class VoiceSession:
     def __init__(self, mobile, realtime, pocket, endpoint, state, session_id, context, save_turn, save_local,
-                 *, dashboard_test=False):
+                 *, dashboard_test=False, lookup_patient=None):
         self.mobile = mobile
         self.realtime = realtime
         self.pocket = pocket
@@ -79,6 +79,7 @@ class VoiceSession:
         self.state = state
         self.session_id = session_id
         self.context = context
+        self.lookup_patient = lookup_patient
         self.save_turn = save_turn
         self.save_local = save_local
         self.dashboard_test = dashboard_test
@@ -407,7 +408,12 @@ class VoiceSession:
             turn.kb_ids.update(row["id"] for row in result.get("matches", ()))
         elif name == "get_patient_context":
             field = args["field"]
-            value = self.context.get(field)
+            value = None if args.get("refresh") else self.context.get(field)
+            if not value and self.lookup_patient is not None:
+                fresh = await self.lookup_patient()
+                value = fresh.get(field) if fresh else None
+                if value:
+                    self.context[field] = value
             result = {"status": "found", field: value} if value else {"status": "unavailable"}
         elif name == "request_patient_care":
             turn.route = "patient_care_escalation"

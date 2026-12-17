@@ -1,6 +1,7 @@
 """Authenticated HeartBug mobile voice and transcript sync over /ws."""
 
 import asyncio
+import json
 import logging
 from uuid import UUID, uuid4
 
@@ -15,6 +16,7 @@ from app.services.dashboard_voice_ticket import PROTOCOL, redeem_dashboard_voice
 from app.services.pocket_client import PocketClient
 from app.services.query_logger_service import QueryLoggerService
 from app.services.realtime_provider import RealtimeError, RealtimeSession
+from app.services.realtime_tools import PATIENT_APP_FIELDS
 from app.services.speech_vad import SileroStream, SpeechEndpoint
 from app.services.voice_session import VoiceSession, control
 from app.services.websocket_rate_limiter import WebSocketRateLimiter
@@ -61,12 +63,27 @@ async def sync_history(ws, patient):
         await logger_db.mark_messages_synced([UUID(item) for item in accepted])
 
 
-async def run_voice(ws, realtime, session_id, context, save_turn, save_local, *, dashboard_test=False):
+async def request_patient_info(ws):
+    request_id = uuid4().hex
+    await ws.send_json({"type": "request_patient_info", "requestId": request_id})
+    report = control(await asyncio.wait_for(ws.receive_text(), 4))
+    if (
+        report["type"] != "process_patient_info" or report.get("requestId") != request_id
+        or not isinstance(report.get("data"), dict)
+    ):
+        raise ValueError("Expected a patient info response")
+    return report["data"]
+
+
+async def run_voice(
+    ws, realtime, session_id, context, save_turn, save_local, *, dashboard_test=False, lookup_patient=None,
+):
     state = ws.app.state
     async with httpx.AsyncClient(base_url=config.POCKET_TTS_URL, timeout=8, trust_env=False) as http:
         await VoiceSession(
             ws, realtime, PocketClient(http), SpeechEndpoint(SileroStream(state.silero)),
-            state, session_id, context, save_turn, save_local, dashboard_test=dashboard_test,
+            state, session_id, context, save_turn, save_local,
+            dashboard_test=dashboard_test, lookup_patient=lookup_patient,
         ).run()
 
 
@@ -157,7 +174,23 @@ async def websocket_endpoint(ws: WebSocket):
 
         session_id = uuid4()
         ACTIVE[patient] = session_id
+        app_data = await request_patient_info(ws) if start.get("patientInfo") is True else {}
+        patient_info = {key: app_data[key] for key in PATIENT_APP_FIELDS.values() if key in app_data}
+        app_fields = {
+            field: patient_info[key] for field, key in PATIENT_APP_FIELDS.items()
+            if patient_info.get(key) not in (None, "")
+        }
+        context = {**context, **app_fields}
+
+        async def lookup_patient():
+            return await auth.authorized_patient_context(token, patient)
+
         async with RealtimeSession.open(config.OPEN_AI_KEY, config.OPEN_AI_REALTIME_MODEL) as realtime:
+            if patient_info:
+                # A user-role item keeps app-provided field values separate from system instructions.
+                await realtime.add_text(
+                    "user", "APP_PATIENT_CONTEXT\n" + json.dumps(patient_info, separators=(",", ":")),
+                )
             await logger_db.start_session(session_id, patient)
             registered = True
 
@@ -169,7 +202,7 @@ async def websocket_endpoint(ws: WebSocket):
                     "session_id": session_id, "patient_id": patient, "role": "assistant", "text": text,
                 }])
 
-            await run_voice(ws, realtime, session_id, context, save_turn, save_local)
+            await run_voice(ws, realtime, session_id, context, save_turn, save_local, lookup_patient=lookup_patient)
     except WebSocketDisconnect:
         return
     except (ValueError, KeyError, TypeError):
