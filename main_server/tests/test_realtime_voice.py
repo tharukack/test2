@@ -1,0 +1,340 @@
+import asyncio
+import json
+from time import monotonic
+from types import SimpleNamespace
+from uuid import uuid4
+
+import httpx
+import pytest
+
+from app.services.realtime_provider import RealtimeError, RealtimeSession
+from app.services.speech_vad import SpeechEndpoint, SileroStream, load_silero
+from app.services.transcription.asr_runtime import UtteranceRegistry
+from app.services.voice_session import AUDIO_HEADER, Turn, VoiceSession, split_phrases
+
+
+def test_silero_endpoint_uses_preroll_and_trims_silence():
+    probabilities = iter([0.1] * 8 + [0.9] * 5 + [0.1] * 15)
+    endpoint = SpeechEndpoint(SimpleNamespace(probability=lambda pcm: next(probabilities, 0.1)))
+    pcm = b"".join(index.to_bytes(2, "little") * 512 for index in range(28))
+    events = []
+    for offset in range(0, len(pcm), 640):
+        events.extend(endpoint.feed(pcm[offset:offset + 640]))
+    assert events == [("started", b""), ("ended", pcm[3 * 1024:15 * 1024])]
+
+
+def test_packaged_silero_runs_on_cpu():
+    silero = SileroStream(load_silero())
+    assert all(0 <= silero.probability(bytes(1024)) < 0.35 for _ in range(10))
+
+
+def test_phrase_stream_holds_unfinished_text():
+    ready, partial = split_phrases("Hi there! I can help with")
+    assert ready == ["Hi there!"]
+    assert partial == "I can help with"
+    assert split_phrases(partial + " HeartBug. One more thing") == (
+        ["I can help with HeartBug."], "One more thing",
+    )
+
+
+class ProviderSocket:
+    def __init__(self):
+        self.upstream, self.downstream = asyncio.Queue(), asyncio.Queue()
+
+    async def send(self, message):
+        await self.upstream.put(json.loads(message))
+
+    async def recv(self):
+        return json.dumps(await self.downstream.get())
+
+    def __aiter__(self):
+        return self
+
+    async def __anext__(self):
+        return await self.recv()
+
+    async def event(self, kind, **fields):
+        await self.downstream.put({"type": kind, **fields})
+
+    async def request(self, kind):
+        request = await asyncio.wait_for(self.upstream.get(), 1)
+        assert request["type"] == kind
+        return request
+
+
+def test_realtime_text_session_and_cancel_drain():
+    async def run():
+        socket = ProviderSocket()
+        realtime = RealtimeSession(socket)
+        setup = asyncio.create_task(realtime.configure("gpt-realtime-2.1-mini"))
+        await socket.event("session.created")
+        update = (await socket.request("session.update"))["session"]
+        assert update["output_modalities"] == ["text"]
+        assert update["tool_choice"] == "auto"
+        assert all(tool["type"] == "function" for tool in update["tools"])
+        await socket.event("session.updated")
+        await setup
+        realtime.reader = asyncio.create_task(realtime.read_events())
+        try:
+            user = asyncio.create_task(realtime.add_text("user", "Hello"))
+            item = (await socket.request("conversation.item.create"))["item"]
+            assert item["content"] == [{"type": "input_text", "text": "Hello"}]
+            await socket.event("conversation.item.added", item=item)
+            await user
+            delta_received = asyncio.Event()
+
+            async def on_delta(delta):
+                assert delta == "Hi"
+                delta_received.set()
+
+            response = asyncio.create_task(realtime.respond(allow_tools=True, guided=False, on_delta=on_delta))
+            await socket.request("response.create")
+            await socket.event("response.created", response={"id": "r1"})
+            await socket.event("response.output_item.added", response_id="r1",
+                               item={"id": "a1", "type": "message"})
+            await socket.event("response.output_text.delta", response_id="r1", delta="Hi")
+            await delta_received.wait()
+            response.cancel()
+            await asyncio.gather(response, return_exceptions=True)
+            cancel = asyncio.create_task(realtime.interrupt())
+            await socket.request("response.cancel")
+            await socket.event("response.done", response={"id": "r1", "status": "cancelled", "output": []})
+            assert await cancel == {"a1": "message"}
+            assert realtime.active is None
+        finally:
+            realtime.reader.cancel()
+            await asyncio.gather(realtime.reader, return_exceptions=True)
+
+    asyncio.run(asyncio.wait_for(run(), 3))
+
+
+def message(item_id, text):
+    return {"type": "message", "id": item_id, "content": [{"type": "output_text", "text": text}]}
+
+
+def call(item_id, name, **args):
+    return {"type": "function_call", "id": item_id, "call_id": "call_" + item_id,
+            "name": name, "arguments": json.dumps(args)}
+
+
+class FakeRealtime:
+    def __init__(self, replies):
+        self.replies = iter(replies)
+        self.events = []
+
+    async def add_text(self, role, text):
+        self.events.append((role, text))
+
+    async def add_item(self, **item):
+        self.events.append(("item", item))
+        return item["id"]
+
+    async def respond(self, *, allow_tools, guided, on_delta):
+        output = next(self.replies)
+        self.events.append(("response", allow_tools))
+        for item in output:
+            for part in item.get("content", []):
+                await on_delta(part["text"])
+        return {"output": output}
+
+    async def delete_item(self, item_id):
+        self.events.append(("delete", item_id))
+
+    async def add_tool_output(self, call_id, result, item_id):
+        self.events.append(("tool_output", call_id, result))
+
+    async def interrupt(self):
+        self.events.append(("interrupt",))
+        return {}
+
+
+class FakePhone:
+    def __init__(self):
+        self.events = []
+        self.auto_ack = True
+        self.voice = None
+
+    async def send_json(self, event):
+        self.events.append(event)
+        if event["type"] == "tool.call":
+            self.voice.receive_tool_result({"id": "stale", "status": "completed"})
+            self.voice.receive_tool_result({"id": event["id"], "status": "opened"})
+            self.voice.receive_tool_result({"id": event["id"], "status": "completed"})
+
+    async def send_bytes(self, packet):
+        rid, offset = AUDIO_HEADER.unpack_from(packet)
+        if self.auto_ack:
+            self.voice.receive_playback_receipt(
+                {"rid": str(rid), "samples": offset + (len(packet) - AUDIO_HEADER.size) // 2}
+            )
+
+
+def voice_fixture(replies, synthesize=None):
+    registry = UtteranceRegistry()
+    saved, spoken = [], []
+    realtime = FakeRealtime(replies)
+    phone = FakePhone()
+
+    async def push(session, utterance, chunk, final, pcm):
+        assert (chunk, final, pcm) == (0, True, b"test pcm")
+        await registry.update_chunk(session, utterance, chunk, "Recognized request")
+        await registry.mark_done_if_final(session, utterance, chunk, final)
+
+    async def save(turn):
+        saved.append((turn.status, turn.heard(), turn.route))
+
+    async def synthesize_phrase(text, play):
+        spoken.append(text)
+        await play(bytes(1920))
+
+    state = SimpleNamespace(asr_client=SimpleNamespace(push_chunk=push), asr_registry=registry,
+                            asr_timeout=2)
+    pocket = SimpleNamespace(synthesize=synthesize or synthesize_phrase)
+    phone.voice = VoiceSession(phone, realtime, pocket, None, state, uuid4(), {}, save, None)
+    phone.voice.turn = Turn(1, speech_ended=monotonic())
+    return phone, realtime, saved, spoken
+
+
+def test_mobile_tool_uses_actual_ack_and_suppresses_provisional_text():
+    async def run():
+        phone, realtime, saved, spoken = voice_fixture([
+            [message("a1", "I recorded it."), call("t1", "manual_recording")],
+            [message("a2", "The recording screen is open.")],
+        ])
+        await phone.voice.process(phone.voice.turn, b"test pcm")
+        assert ("delete", "a1") in realtime.events
+        assert ("tool_output", "call_t1", {"status": "opened"}) in realtime.events
+        assert [event["type"] for event in phone.events] == ["tool.call", "audio.start", "audio.done"]
+        assert spoken == ["The recording screen is open."]
+        assert saved == [("completed", "The recording screen is open.", "realtime_tool_manual_recording")]
+
+    asyncio.run(run())
+
+
+def test_patient_care_fixed_reply_with_separate_route():
+    async def run():
+        phone, _, saved, spoken = voice_fixture([
+            [call("t1", "request_patient_care")],
+            [message("a1", "Someone will call you.")],
+        ])
+        await phone.voice.process(phone.voice.turn, b"test pcm")
+        assert spoken == ["This is best handled by HeartBug Patient Care."]
+        assert [event["type"] for event in phone.events] == ["audio.start", "audio.done"]
+        assert saved[0][2] == "patient_care_escalation"
+
+    asyncio.run(run())
+
+
+def test_interrupt_flushes_audio_and_recreates_only_heard_phrase():
+    async def run():
+        second = asyncio.Event()
+
+        async def synthesize(text, play):
+            await play(bytes(1920))
+            if text == "Second phrase.":
+                second.set()
+                await asyncio.Event().wait()
+
+        phone, realtime, saved, _ = voice_fixture([
+            [message("a1", "First phrase. Second phrase.")],
+        ], synthesize)
+        turn = phone.voice.turn
+        turn.task = asyncio.create_task(phone.voice.process(turn, b"test pcm"))
+        await second.wait()
+        await phone.voice.interrupt(turn)
+        await asyncio.gather(turn.task, return_exceptions=True)
+        assert [event["type"] for event in phone.events] == ["audio.start", "audio.cancel"]
+        assert ("delete", "a1") in realtime.events
+        assert ("assistant", "First phrase.") in realtime.events
+        assert saved == [("interrupted", "First phrase.", "realtime_reply")]
+
+    asyncio.run(asyncio.wait_for(run(), 3))
+
+
+def test_auth_refresh_binds_verified_patient(monkeypatch):
+    from app.services import auth_service
+
+    real_client = httpx.AsyncClient
+    calls = []
+
+    def handler(request):
+        calls.append((request.url.path, request.headers["Authorization"]))
+        if request.url.path.endswith("/refresh-token"):
+            return httpx.Response(200, json={"data": {"payload": {"accessToken": "refreshed"}}})
+        return httpx.Response(200, json={"success": True, "data": {"payload": {
+            "id": "p1", "preferredName": "Demo", "latestEngagement": {"endDate": "2026-12-25T00:00:00"},
+        }}})
+
+    def mock_client(**options):
+        return real_client(transport=httpx.MockTransport(handler), **options)
+
+    monkeypatch.setattr(auth_service.httpx, "AsyncClient", mock_client)
+
+    async def run():
+        auth = auth_service.AuthService("https://example.test/api/v1/auth/refresh-token")
+        auth.patient_details_url = "https://example.test/api/v1/patients/details"
+        assert await auth.authorized_patient_context("app-token", "p2") is None
+        assert await auth.authorized_patient_context("app-token", "p1") == {
+            "preferred_name": "Demo", "monitoring_end_date": "2026-12-25",
+        }
+        assert calls[-2:] == [("/api/v1/auth/refresh-token", "Bearer app-token"),
+                              ("/api/v1/patients/details/p1", "Bearer refreshed")]
+
+    asyncio.run(run())
+
+
+def test_kb_lookup_returns_approved_distinct_snippets_only():
+    async def run():
+        phone, realtime, saved, spoken = voice_fixture([
+            [call("t1", "lookup_heartbug_kb", query="What is HeartBug?")],
+            [message("a1", "HeartBug is a wearable ECG monitor.")],
+        ])
+        queries = []
+
+        def search(query, k):
+            queries.append(query)
+            approved = {"id": "faq1", "question": "What is HeartBug?",
+                        "short_answer": "HeartBug is a wearable ECG monitor."}
+            irrelevant = {"id": "faq2", "question": "Something else", "short_answer": "Other text."}
+            return [(approved, 0.74), (approved, 0.72), (irrelevant, 0.35)]
+
+        phone.voice.state.voice_kb = SimpleNamespace(search=search)
+        await phone.voice.process(phone.voice.turn, b"test pcm")
+        assert queries == ["What is HeartBug?"]
+        result = next(event[2] for event in realtime.events if event[0] == "tool_output")
+        assert [match["id"] for match in result["matches"]] == ["faq1"]
+        assert spoken == ["HeartBug is a wearable ECG monitor."]
+        assert not any(event["type"] == "tool.call" for event in phone.events)
+
+    asyncio.run(run())
+
+
+def test_tts_failure_after_dispatch_does_not_replay_mobile_action():
+    async def run():
+        async def broken_pocket(text, play):
+            raise httpx.ReadTimeout("broken Pocket worker")
+
+        phone, realtime, saved, _ = voice_fixture([
+            [call("t1", "emergency")],
+            [message("a1", "The emergency dialer is open.")],
+        ], broken_pocket)
+        await phone.voice.process(phone.voice.turn, b"test pcm")
+        assert [event["name"] for event in phone.events if event["type"] == "tool.call"] == ["emergency"]
+        assert ("tool_output", "call_t1", {"status": "opened"}) in realtime.events
+        assert phone.voice.failed
+        assert saved == [("failed", "", "realtime_tool_emergency")]
+
+    asyncio.run(run())
+
+
+def test_realtime_setup_error_preserves_code_only():
+    async def run():
+        socket = ProviderSocket()
+        realtime = RealtimeSession(socket)
+        await socket.event("error", error={"code": "invalid_api_key", "message": "sensitive fixture"})
+        with pytest.raises(RealtimeError) as error:
+            await realtime.configure("gpt-realtime-2.1-mini")
+        assert error.value.code == "invalid_api_key"
+        assert "sensitive fixture" not in str(error.value)
+
+    asyncio.run(run())

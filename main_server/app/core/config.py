@@ -24,6 +24,8 @@ class Config:
     EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "BAAI/bge-large-en-v1.5")
 
     OPEN_AI_KEY = os.getenv("OPEN_AI_KEY", "")
+    OPEN_AI_REALTIME_MODEL = os.getenv("OPEN_AI_REALTIME_MODEL", "gpt-realtime-2.1-mini")
+    POCKET_TTS_URL = os.getenv("POCKET_TTS_URL", "http://pocket_tts:8090")
     OPEN_AI_MODEL = os.getenv("OPEN_AI_MODEL", "")
     OPEN_AI_MAX_CONCURRENT = int(os.getenv("OPEN_AI_MAX_CONCURRENT", "50"))
     OPEN_AI_CLEAN_MAX_CONCURRENT = int(
@@ -105,6 +107,9 @@ class Config:
     AUTH_REFRESH_TOKEN_URL = os.getenv(
         "AUTH_REFRESH_TOKEN_URL",
         "https://api-qa.heartbug.com.au/api/v1/auth/refresh-token",
+    )
+    AUTH_PATIENT_DETAILS_URL = os.getenv(
+        "AUTH_PATIENT_DETAILS_URL", AUTH_REFRESH_TOKEN_URL.rsplit("/auth/", 1)[0] + "/patients/details",
     )
     AUTH_TIMEOUT_S = float(os.getenv("AUTH_TIMEOUT_S", "10.0"))
     AUTH_TEST_BYPASS_TOKEN = os.getenv("AUTH_TEST_BYPASS_TOKEN","")

@@ -9,8 +9,8 @@ services:
       POSTGRES_DB: ${DB_NAME:-heartbug}
       POSTGRES_USER: ${DB_USER:-heartbug_user}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
-      HINDSIGHT_DB_USER: ${HINDSIGHT_DB_USER:?HINDSIGHT_DB_USER is required}
-      HINDSIGHT_DB_PASSWORD: ${HINDSIGHT_DB_PASSWORD:?HINDSIGHT_DB_PASSWORD is required}
+      HINDSIGHT_DB_USER: ${HINDSIGHT_DB_USER:-hindsight_user}
+      HINDSIGHT_DB_PASSWORD: ${HINDSIGHT_DB_PASSWORD:-}
     ports:
       - "127.0.0.1:${DB_PORT_LOCAL:-5433}:5432"
     volumes:
@@ -55,6 +55,8 @@ services:
         condition: service_started
       app_state_redis:
         condition: service_started
+      pocket_tts:
+        condition: service_healthy
     env_file:
       - .env
     environment:
@@ -62,6 +64,9 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-WARNING}
       DB_HOST: db
       DB_PORT: 5432
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      ASR_REDIS_HOST: ${ASR_REDIS_HOST:-asr_redis}
       APP_REDIS_HOST: bugsy_app_state_redis
       APP_REDIS_PORT: 6379
       DB_WRITE_REDIS_HOST: bugsy_app_redis
@@ -78,6 +83,24 @@ services:
       timeout: 10s
       retries: 5
       start_period: 60s
+
+  pocket_tts:
+    build: ./pocket_tts
+    image: bugsy-pocket-tts
+    networks: [bugsy_net]
+    restart: unless-stopped
+    environment:
+      HF_HUB_OFFLINE: "1"
+      TTS_VOICE: ${TTS_VOICE:-alba}
+      TTS_CPU_THREADS: ${TTS_CPU_THREADS:-2}
+    volumes:
+      - pocket_cache:/cache/huggingface
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 8
 
   db_writer:
     image: ${DOCKER_IMAGE:?DOCKER_IMAGE is required}:${IMAGE_TAG:?IMAGE_TAG is required}
@@ -105,6 +128,7 @@ services:
     command: ["python", "-m", "app.workers.db_write_worker"]
 
   hindsight:
+    profiles: [memory]
     image: ghcr.io/vectorize-io/hindsight-api:0.9.0@sha256:cff188aaf35d1ccee1ff22aab02a07dcfedbecefea28ca37cecb9d8a212095a1
     container_name: bugsy_hindsight
     restart: unless-stopped
@@ -113,9 +137,9 @@ services:
       db:
         condition: service_healthy
     environment:
-      HINDSIGHT_API_DATABASE_URL: postgresql://${HINDSIGHT_DB_USER}:${HINDSIGHT_DB_PASSWORD}@db:5432/hindsight
+      HINDSIGHT_API_DATABASE_URL: postgresql://${HINDSIGHT_DB_USER:-hindsight_user}:${HINDSIGHT_DB_PASSWORD:-}@db:5432/hindsight
       HINDSIGHT_API_LLM_PROVIDER: openai
-      HINDSIGHT_API_LLM_API_KEY: ${HINDSIGHT_OPENAI_API_KEY:?HINDSIGHT_OPENAI_API_KEY is required}
+      HINDSIGHT_API_LLM_API_KEY: ${HINDSIGHT_OPENAI_API_KEY:-}
       HINDSIGHT_API_LLM_MODEL: gpt-4.1-mini
       HINDSIGHT_API_LLM_MAX_CONCURRENT: 5
       HINDSIGHT_API_RETAIN_LLM_MAX_CONCURRENT: 3
@@ -128,7 +152,7 @@ services:
       HINDSIGHT_API_WORKER_ENABLED: "true"
       HINDSIGHT_API_WORKER_ID: bugsy-hindsight-worker-1
       HINDSIGHT_API_TENANT_EXTENSION: hindsight_api.extensions.builtin.tenant:ApiKeyTenantExtension
-      HINDSIGHT_API_TENANT_API_KEY: ${MEMORY_HINDSIGHT_API_KEY:?MEMORY_HINDSIGHT_API_KEY is required}
+      HINDSIGHT_API_TENANT_API_KEY: ${MEMORY_HINDSIGHT_API_KEY:-}
       HINDSIGHT_API_STORE_DOCUMENT_TEXT: "false"
       HINDSIGHT_API_ENABLE_OBSERVATIONS: "false"
       HINDSIGHT_API_ENABLE_AUTO_CONSOLIDATION: "false"
@@ -157,6 +181,7 @@ services:
       start_period: 60s
 
   memory_dispatcher:
+    profiles: [memory]
     image: ${DOCKER_IMAGE:?DOCKER_IMAGE is required}:${IMAGE_TAG:?IMAGE_TAG is required}
     container_name: bugsy_memory_dispatcher
     restart: unless-stopped
@@ -197,6 +222,7 @@ services:
 volumes:
   pgdata:
   hf_cache:
+  pocket_cache:
   redis_data:
   hindsight_hf_cache:
   pgadmin_data:

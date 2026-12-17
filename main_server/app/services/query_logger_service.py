@@ -544,7 +544,35 @@ class QueryLoggerService:
                     enrollment_end_date=enrollment_end_date,
                 )
 
-    async def get_unsynced_messages(self, patient_id: str) -> List[Dict[str, Any]]:
+    async def save_realtime_turn(self, session_id, patient_id, turn):
+        # Commit precisely the audio that was acknowledged, without enqueuing durable memory.
+        turn_id = uuid.uuid4()
+        response = turn.heard()
+        input_tokens = sum(item.get("input_tokens", 0) for item in turn.usage)
+        output_tokens = sum(item.get("output_tokens", 0) for item in turn.usage)
+        cached_tokens = sum((item.get("input_token_details") or {}).get("cached_tokens", 0)
+                            for item in turn.usage)
+        async with self._db_conn(None, "realtime_turn") as conn:
+            async with conn.transaction():
+                await conn.execute("""
+                    INSERT INTO conversation_turns
+                        (turn_id, session_id, request_id, patient_id, raw_query)
+                    VALUES ($1,$2,$3,$4,$5)
+                """, turn_id, session_id, str(turn.number), patient_id, turn.transcript)
+                await self._finish_turn_conn(
+                    conn, turn_id, response, kb_item_ids=sorted(turn.kb_ids), status=turn.status,
+                    response_source=turn.route, openai_prompt_tokens=input_tokens,
+                    openai_completion_tokens=output_tokens, openai_total_tokens=input_tokens + output_tokens,
+                    openai_cached_prompt_tokens=cached_tokens,
+                    openai_uncached_prompt_tokens=max(0, input_tokens - cached_tokens),
+                    openai_token_usage=turn.usage,
+                )
+                await self._add_messages_conn(conn, [
+                    {"session_id": session_id, "turn_id": turn_id, "patient_id": patient_id, "role": role, "text": text}
+                    for role, text in (("user", turn.transcript), ("assistant", response)) if text
+                ])
+
+    async def get_unsynced_messages(self, patient_id: str, limit: int | None = None) -> List[Dict[str, Any]]:
         pool = await get_pool()
         async with pool.acquire() as conn:
             rows = await conn.fetch("""
@@ -553,7 +581,8 @@ class QueryLoggerService:
                 WHERE patient_id = $1
                   AND synced_with_hb = FALSE
                 ORDER BY created_at ASC, message_id ASC
-            """, patient_id)
+                LIMIT $2
+            """, patient_id, limit)
 
         return [dict(row) for row in rows]
 

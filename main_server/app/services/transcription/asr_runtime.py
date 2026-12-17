@@ -71,6 +71,12 @@ class UtteranceRegistry:
         st = await self.get_or_create(session_id, utterance_id)
         return await asyncio.wait_for(st.done, timeout=timeout_s)
 
+    async def discard(self, session_id: str, utterance_id: str) -> None:
+        async with self._lock:
+            state = self._items.pop((session_id, utterance_id), None)
+            if state is not None and not state.done.done():
+                state.done.cancel()
+
     async def cleanup_loop(self):
         """Optional: run in background to cleanup stale utterances."""
         while True:

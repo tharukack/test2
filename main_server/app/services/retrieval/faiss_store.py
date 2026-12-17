@@ -25,12 +25,14 @@ class FaissStore:
     def __init__(
         self,
         *,
+        local_files_only: bool = False,
         embedding_cache_max_entries: int = EMBEDDING_CACHE_MAX_ENTRIES,
         embedding_cache_ttl_s: int = EMBEDDING_CACHE_TTL_S,
     ):
         self.index = faiss.read_index(str(Path(config.INDEX_DIR) / "faiss.index"))
         self.meta = json.loads((Path(config.INDEX_DIR) / "faiss_meta.json").read_text("utf-8"))
-        self.model = SentenceTransformer(config.EMBEDDING_MODEL)
+        model_options = {"local_files_only": True, "device": "cpu"} if local_files_only else {}
+        self.model = SentenceTransformer(config.EMBEDDING_MODEL, **model_options)
         self._embedding_cache_max_entries = max(1, int(embedding_cache_max_entries))
         self._embedding_cache_ttl_s = max(0, int(embedding_cache_ttl_s))
         self._embedding_cache: OrderedDict[str, _EmbeddingCacheEntry] = OrderedDict()

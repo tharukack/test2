@@ -65,3 +65,9 @@ postgresql://heartbug_user:1234@bugsy_postgres:5432/heartbug
 - It does not import or modify `main_server`.
 - It does not use Redis.
 - Conversation detail views include turn response source and semantic/small-talk cache metadata when those columns are available.
+
+## Voice test
+
+Open **Voice test** in the signed-in dashboard. Set the dashboard server's `AUTH_TEST_BYPASS_TOKEN` to the existing value in `main_server/.env`. The test ticket signer requires a random value of at least 32 characters. Set `BUGSY_VOICE_TEST_WS_URL` to the browser-accessible Bugsy `/ws` endpoint, for example `wss://bugsy.example.com/ws` or `ws://localhost:8091/ws`. Open the dashboard over HTTPS or localhost for microphone access.
+
+The dashboard uses the same Silero, Parakeet, OpenAI Realtime, local KB, and Pocket TTS pipeline as the mobile app. A short-lived, single-use dashboard ticket opens a synthetic session. Mobile tool calls use simulated app outcomes, and the dashboard keeps test transcripts in the page.

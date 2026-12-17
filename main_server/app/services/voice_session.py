@@ -1,0 +1,490 @@
+"""One authenticated mobile voice session and its interruptible turn pipeline."""
+
+import asyncio
+from dataclasses import dataclass, field
+import json
+import logging
+import re
+import struct
+from time import monotonic
+from uuid import uuid4
+
+from app.core.config import Config
+from app.services.realtime_provider import RealtimeError
+from app.services.realtime_tools import HANDOFF, SERVER_TOOLS, mobile_result, lookup_faq, validate_tool
+
+
+log = logging.getLogger(__name__)
+MIC_FRAME_BYTES = 640
+AUDIO_HEADER = struct.Struct("!QI")
+MAX_BUFFERED_SAMPLES = 5760  # 240 ms of 24 kHz playback
+MAX_TOOL_ROUNDS = 3
+MOBILE_TOOL_TIMEOUT = 15
+PHRASE_LIMIT = 240
+PHRASE_BREAK = re.compile(r"[.!?](?:[\"”']?)(?=\s)|\n")
+
+
+def control(raw):
+    if not isinstance(raw, str) or len(raw) > 4096:
+        raise ValueError("Invalid voice control frame")
+    event = json.loads(raw)
+    if not isinstance(event, dict) or not isinstance(event.get("type"), str):
+        raise ValueError("Invalid voice control frame")
+    return event
+
+
+@dataclass
+class Turn:
+    number: int
+    transcript: str = ""
+    route: str = "realtime_reply"
+    status: str = "completed"
+    kb_ids: set[str] = field(default_factory=set)
+    assistant_items: set[str] = field(default_factory=set)
+    tool_items: list[str] = field(default_factory=list)
+    calls: set[str] = field(default_factory=set)
+    mobile_called: bool = False
+    task: asyncio.Task | None = None
+    interrupted: bool = False
+    settled: bool = False
+    pending: tuple[str, str, asyncio.Future] | None = None
+    sent: int = 0
+    played: int = 0
+    phrases: list[tuple[int, str]] = field(default_factory=list)
+    receipt: asyncio.Event = field(default_factory=asyncio.Event)
+    audio_started: bool = False
+    speech_ended: float = 0
+    first_text: float = 0
+    first_audio: float = 0
+    first_played: float = 0
+    asr_finished: float = 0
+    cancelled_at: float = 0
+    usage: list[dict] = field(default_factory=list)
+
+    def heard(self):
+        return " ".join(text for end, text in self.phrases if end <= self.played)
+
+
+class VoiceSession:
+    def __init__(self, mobile, realtime, pocket, endpoint, state, session_id, context, save_turn, save_local,
+                 *, dashboard_test=False):
+        self.mobile = mobile
+        self.realtime = realtime
+        self.pocket = pocket
+        self.endpoint = endpoint
+        self.state = state
+        self.session_id = session_id
+        self.context = context
+        self.save_turn = save_turn
+        self.save_local = save_local
+        self.dashboard_test = dashboard_test
+        self.turn = Turn(0)
+        self.guided = False
+        self.pipeline = asyncio.Lock()
+        self.send_lock = asyncio.Lock()
+        self.jobs = set()
+        self.finished = asyncio.Event()
+        self.failed = False
+        self.credit, self.credit_at = 25, monotonic()
+
+    async def send(self, kind, **fields):
+        async with self.send_lock:
+            await self.mobile.send_json({"type": kind, **fields})
+
+    async def run(self):
+        labels = {"thinker": Config.OPEN_AI_REALTIME_MODEL, "tts": "Pocket TTS"} if self.dashboard_test else {}
+        await self.send("session.ready", version=2, input_sample_rate=16_000, output_sample_rate=24_000, **labels)
+        capture = asyncio.create_task(self.receive())
+        finished = asyncio.create_task(self.finished.wait())
+        try:
+            await asyncio.wait({capture, finished, self.realtime.reader}, return_when=asyncio.FIRST_COMPLETED)
+            if capture.done():
+                await capture
+            elif self.realtime.reader.done():
+                self.realtime.reader.result()
+                raise RealtimeError("Realtime disconnected")
+            elif self.failed:
+                raise RealtimeError("Voice pipeline disconnected")
+        finally:
+            capture.cancel()
+            finished.cancel()
+            await asyncio.gather(capture, finished, return_exceptions=True)
+            await self.interrupt(self.turn, notify=False)
+            await asyncio.gather(*self.jobs, return_exceptions=True)
+
+    async def receive(self):
+        while True:
+            packet = await self.mobile.receive()
+            if packet["type"] == "websocket.disconnect":
+                return
+            pcm = packet.get("bytes")
+            if pcm is not None:
+                await self.receive_audio(pcm)
+                continue
+
+            event = control(packet.get("text"))
+            kind = event["type"]
+            if kind == "session.end":
+                await self.interrupt(self.turn)
+                await self.send("session.ended")
+                return
+            if kind == "audio.played":
+                self.receive_playback_receipt(event)
+            elif kind == "tool.result":
+                self.receive_tool_result(event)
+            elif kind == "guidance" and type(event.get("enabled")) is bool:
+                self.guided = event["enabled"]
+            elif kind == "history.local":
+                text = event.get("text")
+                if not isinstance(text, str) or not 0 < len(text.strip()) <= 1000:
+                    raise ValueError("Invalid local history entry")
+                await self.save_local(text.strip())
+            else:
+                raise ValueError("Unsupported voice event")
+
+    async def receive_audio(self, pcm):
+        now = monotonic()
+        self.credit = min(25, self.credit + (now - self.credit_at) * 53)
+        self.credit_at = now
+        if len(pcm) != MIC_FRAME_BYTES or self.credit < 1:
+            raise ValueError("Invalid microphone stream")
+        self.credit -= 1
+        for kind, audio in await asyncio.to_thread(self.endpoint.feed, pcm):
+            if kind == "started":
+                await self.interrupt(self.turn)
+                self.turn = Turn(self.turn.number + 1)
+                await self.send("user.speech.started", turn=self.turn.number)
+            else:
+                turn = self.turn
+                turn.speech_ended = monotonic()
+                await self.send("user.speech.ended", turn=turn.number)
+                if audio:
+                    turn.task = asyncio.create_task(self.process(turn, audio))
+                    self.jobs.add(turn.task)
+                    turn.task.add_done_callback(self.jobs.discard)
+
+    async def interrupt(self, turn, *, notify=True):
+        if turn.task is None or turn.task.done() or turn.interrupted or turn.settled:
+            return
+        turn.interrupted = True
+        turn.cancelled_at = monotonic()
+        turn.task.cancel()
+        if turn.audio_started and notify:
+            await self.cancel_audio(turn)
+            log.info("Realtime playback cancel sent turn=%d cancel_ms=%.1f",
+                     turn.number, (monotonic() - turn.cancelled_at) * 1000)
+
+    async def cancel_audio(self, turn):
+        caption = {"text": turn.heard()} if self.dashboard_test else {}
+        await self.send("audio.cancel", rid=str(turn.number), turn=turn.number, **caption)
+
+    def receive_playback_receipt(self, event):
+        turn = self.turn
+        samples = event.get("samples")
+        if (not turn.interrupted and turn.audio_started and event.get("rid") == str(turn.number)
+                and type(samples) is int and turn.played < samples <= turn.sent):
+            if not turn.first_played:
+                turn.first_played = monotonic()
+            turn.played = samples
+            turn.receipt.set()
+
+    def receive_tool_result(self, event):
+        turn = self.turn
+        if turn.interrupted or turn.pending is None:
+            return
+        call_id, name, future = turn.pending
+        if event.get("id") == call_id and not future.done():
+            future.set_result(mobile_result(name, event.get("status"), event.get("data", {})))
+
+    async def transcribe(self, turn, pcm):
+        state = self.state
+        session_key = str(self.session_id)
+        utterance = str(turn.number)
+        try:
+            async with asyncio.timeout(state.asr_timeout):
+                await state.asr_client.push_chunk(session_key, utterance, 0, True, pcm)
+                return (await state.asr_registry.await_final(
+                    session_key, utterance, timeout_s=state.asr_timeout
+                )).strip()[:6000]
+        finally:
+            await state.asr_registry.discard(session_key, utterance)
+
+    async def process(self, turn, pcm):
+        async with self.pipeline:
+            try:
+                turn.transcript = await self.transcribe(turn, pcm)
+                turn.asr_finished = monotonic()
+                if not turn.transcript:
+                    return
+                if self.dashboard_test:
+                    await self.send("user.text", turn=turn.number, text=turn.transcript)
+                await self.realtime.add_text("user", turn.transcript)
+                await self.generate(turn)
+                if turn.audio_started:
+                    if self.dashboard_test:
+                        # The browser worklet needs an end marker to drain a short final buffer.
+                        await self.send("audio.end", rid=str(turn.number))
+                    await self.wait_for_playback(turn, turn.sent)
+                    await self.send("audio.done", rid=str(turn.number), turn=turn.number)
+                if turn.route == "stop":
+                    await self.send("session.ended")
+            except asyncio.CancelledError:
+                turn.status = "interrupted"
+                # New turns wait for the cancelled generation and its context edits to settle.
+                try:
+                    await self.reconcile_interruption(turn)
+                except Exception as exc:
+                    log.warning("Realtime interruption cleanup failed kind=%s", type(exc).__name__)
+                    self.failed = True
+                raise
+            except Exception as exc:
+                turn.status = "failed"
+                log.warning("Realtime voice turn failed turn=%d kind=%s", turn.number, type(exc).__name__)
+                if turn.audio_started and not turn.interrupted:
+                    try:
+                        await self.cancel_audio(turn)
+                    except (OSError, RuntimeError):
+                        pass
+                self.failed = True
+            finally:
+                turn.settled = True
+                try:
+                    if turn.transcript:
+                        async with asyncio.timeout(3):
+                            await self.save_turn(turn)
+                except Exception as exc:
+                    log.error("Voice transcript write failed kind=%s", type(exc).__name__)
+                self.log_timing(turn)
+                if self.failed or turn.route == "stop" and turn.status == "completed":
+                    self.finished.set()
+
+    async def reconcile_interruption(self, turn):
+        for item_id, kind in (await self.realtime.interrupt()).items():
+            if kind == "message":
+                turn.assistant_items.add(item_id)
+            elif kind == "function_call":
+                turn.tool_items.append(item_id)
+        for item_id in dict.fromkeys([*reversed(turn.tool_items), *sorted(turn.assistant_items)]):
+            await self.realtime.delete_item(item_id)
+        if heard := turn.heard():
+            await self.realtime.add_text("assistant", heard)
+
+    async def generate(self, turn):
+        for _ in range(MAX_TOOL_ROUNDS):
+            response = await self.realtime.respond(
+                allow_tools=True, guided=self.guided, on_delta=lambda delta: self.note_text(turn)
+            )
+            text, messages, calls = self.read_response(turn, response)
+            if not calls:
+                if not text:
+                    raise RealtimeError("Model returned an empty reply")
+                await self.speak_text(turn, text)
+                return
+
+            for item_id in messages:
+                turn.assistant_items.discard(item_id)
+                await self.realtime.delete_item(item_id)
+            terminal = False
+            for call in calls:
+                turn.tool_items.append(call["id"])
+                call_id = call["call_id"]
+                if call_id in turn.calls:
+                    continue
+                turn.calls.add(call_id)
+                if terminal:
+                    result = {"status": "unavailable"}
+                else:
+                    result, terminal = await self.execute_tool(turn, call)
+                output_id = "item_" + uuid4().hex
+                turn.tool_items.append(output_id)
+                await self.realtime.add_tool_output(call_id, result, output_id)
+            if turn.route == "stop":
+                return
+            if terminal:
+                break
+
+        if turn.route == "patient_care_escalation":
+            response = await self.realtime.respond(
+                allow_tools=False, guided=False, on_delta=lambda delta: self.note_text(turn)
+            )
+            _, messages, _ = self.read_response(turn, response)
+            for item_id in messages:
+                turn.assistant_items.discard(item_id)
+                await self.realtime.delete_item(item_id)
+            item_id = "item_" + uuid4().hex
+            turn.assistant_items.add(item_id)
+            await self.realtime.add_item(
+                id=item_id, type="message", role="assistant",
+                content=[{"type": "output_text", "text": HANDOFF}],
+            )
+            await self.speak_text(turn, HANDOFF)
+        else:
+            await self.stream_final_reply(turn)
+
+    async def note_text(self, turn):
+        if not turn.first_text:
+            turn.first_text = monotonic()
+
+    def read_response(self, turn, response):
+        messages, calls, text = [], [], []
+        for item in response.get("output", ()):
+            if item["type"] == "function_call":
+                calls.append(item)
+            elif item["type"] == "message":
+                messages.append(item["id"])
+                text.extend(part["text"] for part in item.get("content", ()) if part.get("type") == "output_text")
+        turn.assistant_items.update(messages)
+        if usage := response.get("usage"):
+            turn.usage.append(usage)
+        return " ".join(text).strip(), messages, calls
+
+    async def execute_tool(self, turn, call):
+        started = monotonic()
+        name = call.get("name")
+        try:
+            args = validate_tool(name, json.loads(call.get("arguments") or "{}"))
+        except (TypeError, ValueError):
+            args = None
+        terminal = False
+        if args is None:
+            result = {"status": "invalid_arguments"}
+        elif name == "lookup_heartbug_kb":
+            result = await asyncio.to_thread(lookup_faq, self.state.voice_kb, args["query"])
+            turn.kb_ids.update(row["id"] for row in result.get("matches", ()))
+        elif name == "get_patient_context":
+            field = args["field"]
+            value = self.context.get(field)
+            result = {"status": "found", field: value} if value else {"status": "unavailable"}
+        elif name == "request_patient_care":
+            turn.route = "patient_care_escalation"
+            # TODO: deliver the escalation to the approved Patient Care queue.
+            result, terminal = {"status": "completed", "message": HANDOFF}, True
+        elif turn.mobile_called or name == "guided_answer" and not self.guided:
+            result = {"status": "unavailable"}
+        else:
+            result = await self.call_mobile(turn, name, args)
+            if name == "stop" and result["status"] == "completed":
+                turn.route = "stop"
+            else:
+                turn.route = "realtime_tool_" + name
+            terminal = name != "device_status"
+        safe_name = name if args is not None else "invalid_tool"
+        log.info("Realtime tool name=%s status=%s", safe_name, result["status"])
+        if self.dashboard_test and safe_name in SERVER_TOOLS:
+            await self.send(
+                "tool.executed", id=call["call_id"], name=safe_name,
+                status=result["status"], elapsed=round((monotonic() - started) * 1000),
+            )
+        return result, terminal
+
+    async def call_mobile(self, turn, name, args):
+        turn.mobile_called = True
+        call_id = uuid4().hex
+        future = asyncio.get_running_loop().create_future()
+        turn.pending = (call_id, name, future)
+        try:
+            await self.send("tool.call", id=call_id, turn=turn.number, name=name, arguments=args)
+            return await asyncio.wait_for(future, MOBILE_TOOL_TIMEOUT)
+        except TimeoutError:
+            return {"status": "failed", "reason": "timeout"}
+        finally:
+            turn.pending = None
+
+    async def stream_final_reply(self, turn):
+        phrases = asyncio.Queue(24)
+
+        async def consume():
+            while (phrase := await phrases.get()) is not None:
+                await self.speak_phrase(turn, phrase)
+
+        async def produce():
+            pending = ""
+            received_delta = False
+
+            async def on_delta(delta):
+                nonlocal pending, received_delta
+                received_delta = True
+                await self.note_text(turn)
+                pending += delta
+                ready, pending = split_phrases(pending)
+                for phrase in ready:
+                    await phrases.put(phrase)
+
+            response = await self.realtime.respond(allow_tools=False, guided=False, on_delta=on_delta)
+            text, _, calls = self.read_response(turn, response)
+            if calls or not text:
+                raise RealtimeError("Invalid terminal tool reply")
+            if pending.strip():
+                await phrases.put(pending.strip())
+            elif not received_delta:
+                ready, tail = split_phrases(text)
+                for phrase in [*ready, tail.strip()]:
+                    if phrase:
+                        await phrases.put(phrase)
+            await phrases.put(None)
+
+        async with asyncio.TaskGroup() as tasks:
+            tasks.create_task(consume())
+            tasks.create_task(produce())
+
+    async def speak_text(self, turn, text):
+        phrases, pending = split_phrases(text)
+        for phrase in [*phrases, pending.strip()]:
+            if phrase:
+                await self.speak_phrase(turn, phrase)
+
+    async def speak_phrase(self, turn, phrase):
+        async def play(pcm):
+            samples = len(pcm) // 2
+            await self.wait_for_playback(turn, max(0, turn.sent + samples - MAX_BUFFERED_SAMPLES))
+            async with self.send_lock:
+                if turn.interrupted:
+                    raise asyncio.CancelledError
+                if not turn.audio_started:
+                    await self.mobile.send_json({"type": "audio.start", "rid": str(turn.number), "turn": turn.number})
+                    turn.audio_started = True
+                    turn.first_audio = monotonic()
+                offset = turn.sent
+                turn.sent += samples
+                await self.mobile.send_bytes(AUDIO_HEADER.pack(turn.number, offset) + pcm)
+
+        await self.pocket.synthesize(phrase, play)
+        turn.phrases.append((turn.sent, phrase))
+        if self.dashboard_test:
+            await self.send("reply.text", rid=str(turn.number), text=" ".join(text for _, text in turn.phrases))
+
+    async def wait_for_playback(self, turn, minimum):
+        async with asyncio.timeout(6):
+            while turn.played < minimum:
+                turn.receipt.clear()
+                await turn.receipt.wait()
+
+    def log_timing(self, turn):
+        if not turn.speech_ended:
+            return
+
+        def elapsed(at):
+            return round((at - turn.speech_ended) * 1000) if at else None
+        log.info(
+            "Realtime turn=%d route=%s status=%s asr_ms=%s first_text_ms=%s first_pcm_ms=%s first_played_ms=%s",
+            turn.number, turn.route, turn.status, elapsed(turn.asr_finished), elapsed(turn.first_text),
+            elapsed(turn.first_audio), elapsed(turn.first_played),
+        )
+
+
+def split_phrases(text):
+    phrases = []
+    while text:
+        boundary = PHRASE_BREAK.search(text, 0, PHRASE_LIMIT + 1)
+        if boundary:
+            end = boundary.end()
+        elif len(text) > PHRASE_LIMIT:
+            end = text.rfind(" ", 0, PHRASE_LIMIT)
+            if end <= 0:
+                end = PHRASE_LIMIT
+        else:
+            break
+        if phrase := text[:end].strip():
+            phrases.append(phrase)
+        text = text[end:].lstrip()
+    return phrases, text

@@ -1,77 +1,34 @@
-# FastAPI WebSocket Server (MVP)
+# Bugsy voice server
 
-## Install Dependencies
+The current HeartBug mobile app connects to the existing authenticated WSS `/ws` endpoint. Bugsy uses server-side Silero, the existing Parakeet transcription worker, OpenAI Realtime with text input and output, and server-side Pocket TTS. [Mobile WebSocket protocol](WEBSOCKET_API.md)
 
-- fastapi
-- uvicorn
-- httpx
-- pydantic
-- python-dotenv
-- colorlog
-- asyncpg
-- psycopg2-binary
-- numpy
-- sentence-transformers
-- faiss-cpu
-- onnxruntime
-- torch
-- transformers
-- joblib
-- tqdm
-- openai
-- requests
+## Run on staging
 
-Quick one-liner (minimal commands):
+Use synthetic HeartBug accounts with access to the corresponding test patients. Set `OPEN_AI_KEY` in `main_server/.env`. The Realtime model defaults to `gpt-realtime-2.1-mini`. Configure `AUTH_REFRESH_TOKEN_URL` for the same HeartBug environment as the mobile app. Bugsy derives `AUTH_PATIENT_DETAILS_URL` from it unless you set an explicit URL.
+
+From the repo root, create the shared Docker network if it does not already exist. Start the current Parakeet deployment using its own `.env`. Use the GPU Compose file in place of the CPU file for an existing GPU deployment.
 
 ```bash
-pip install fastapi uvicorn httpx pydantic python-dotenv colorlog asyncpg psycopg2-binary numpy sentence-transformers faiss-cpu onnxruntime torch transformers joblib tqdm openai requests
+docker network inspect bugsy_net >/dev/null 2>&1 || docker network create bugsy_net
+docker compose -f trans_worker/docker-compose-cpu.yml --env-file trans_worker/.env up -d --build
+cd main_server
+docker compose build app pocket_tts
 ```
 
-System prerequisite: PostgreSQL (server + client tools) for the DB features.
-
-## Run the Server (local)
+On the first deploy, or after clearing the model caches, preload the embedding model and Pocket voice. The voice service reads the packaged KB and cached weights at runtime.
 
 ```bash
-uvicorn app.main:app --reload --port 8091
+docker compose run --rm --no-deps app python -c 'from app.core.config import Config; from sentence_transformers import SentenceTransformer; SentenceTransformer(Config.EMBEDDING_MODEL, device="cpu")'
+docker compose run --rm --no-deps -e HF_HUB_OFFLINE=0 pocket_tts python -m bugsy.synth preload
+docker compose up -d
+docker compose logs -f app pocket_tts
 ```
 
-## WebSocket Endpoint
-Connect your client to:
-```
-ws://localhost:8091/ws
-```
+For the production Compose file, use the published API image with `docker-compose.prod.yml`. Apply the same preloads to its named caches. Keep Hindsight off for the voice deployment. The optional `memory` profile is available for existing Hindsight data and operations.
 
-Send JSON messages like:
-```json
-{ "device_id": "abc123", "text": "start recording" }
-```
+Open the same WSS URL in the current mobile build. Verify greetings, an approved KB answer, Patient Care, mobile action outcomes, and interrupting a long reply. Voice logs include route and tool outcomes, KB IDs and stage timings. The dashboard and transcript sync read the existing PostgreSQL data.
 
-# Docker Compose (Latest Intergration)
-
-Build and run all services:
-
-```bash
-docker-compose up --build
-```
-
-- App URL: http://localhost:8091
-- API docs: http://localhost:8091/docs
-- WebSocket: ws://localhost:8091/ws
-- pgAdmin: http://localhost:5051
-
-
-## PG admin settings
-- PG admin host: db
-
-
-
-## comands
-wscat -c wss://bugsy.staging.heartbug.com.au/ws
-
-docker compose -f docker-compose-gpu.yml up
-
-
-
+## Existing operations reference
 
 ## Stats
 

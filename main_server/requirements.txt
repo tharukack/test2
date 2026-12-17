@@ -1,6 +1,6 @@
 fastapi
 uvicorn
-websockets
+websockets>=15,<18
 httpx
 pydantic
 python-dotenv
@@ -26,3 +26,4 @@ metaphone
 rapidfuzz
 hindsight-client==0.9.0
 prometheus-client
+silero-vad==6.2.1
