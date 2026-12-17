@@ -70,11 +70,12 @@ class Turn:
 
 
 class VoiceSession:
-    def __init__(self, mobile, realtime, pocket, endpoint, state, session_id, context, save_turn, save_local,
-                 *, dashboard_test=False, lookup_patient=None):
+    def __init__(self, mobile, realtime, tts, endpoint, state, session_id, context, save_turn, save_local,
+                 *, dashboard_test=False, lookup_patient=None, tts_label="Pocket TTS"):
         self.mobile = mobile
         self.realtime = realtime
-        self.pocket = pocket
+        self.tts = tts
+        self.tts_label = tts_label
         self.endpoint = endpoint
         self.state = state
         self.session_id = session_id
@@ -97,7 +98,7 @@ class VoiceSession:
             await self.mobile.send_json({"type": kind, **fields})
 
     async def run(self):
-        labels = {"thinker": Config.OPEN_AI_REALTIME_MODEL, "tts": "Pocket TTS"} if self.dashboard_test else {}
+        labels = {"thinker": Config.OPEN_AI_REALTIME_MODEL, "tts": self.tts_label} if self.dashboard_test else {}
         await self.send("session.ready", version=2, input_sample_rate=16_000, output_sample_rate=24_000, **labels)
         capture = asyncio.create_task(self.receive())
         finished = asyncio.create_task(self.finished.wait())
@@ -508,7 +509,7 @@ class VoiceSession:
                 turn.sent += samples
                 await self.mobile.send_bytes(AUDIO_HEADER.pack(turn.number, offset) + pcm)
 
-        await self.pocket.synthesize(phrase, play)
+        await self.tts.synthesize(phrase, play)
         turn.phrases.append((turn.sent, phrase))
         if self.dashboard_test:
             await self.send("reply.text", rid=str(turn.number), text=" ".join(text for _, text in turn.phrases))

@@ -25,6 +25,8 @@ class Config:
 
     OPEN_AI_KEY = os.getenv("OPEN_AI_KEY", "")
     OPEN_AI_REALTIME_MODEL = os.getenv("OPEN_AI_REALTIME_MODEL", "gpt-realtime-2.1-mini")
+    TTS_BACKEND = os.getenv("TTS_BACKEND", "pocket").strip().lower()
+    GOOGLE_TTS_API_KEY = os.getenv("GOOGLE_TTS_API_KEY", "").strip()
     POCKET_TTS_URL = os.getenv("POCKET_TTS_URL", "http://pocket_tts:8090")
     OPEN_AI_MODEL = os.getenv("OPEN_AI_MODEL", "")
     OPEN_AI_MAX_CONCURRENT = int(os.getenv("OPEN_AI_MAX_CONCURRENT", "50"))

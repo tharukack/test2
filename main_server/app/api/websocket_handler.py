@@ -13,6 +13,7 @@ from websockets.exceptions import WebSocketException
 from app.core.config import Config
 from app.services.auth_service import AuthService
 from app.services.dashboard_voice_ticket import PROTOCOL, redeem_dashboard_voice_ticket
+from app.services.google_tts_client import GOOGLE_TTS_URL, GOOGLE_TTS_VOICE, GoogleTTSClient
 from app.services.pocket_client import PocketClient
 from app.services.query_logger_service import QueryLoggerService
 from app.services.realtime_provider import RealtimeError, RealtimeSession
@@ -80,11 +81,20 @@ async def run_voice(
     ws, realtime, session_id, context, save_turn, save_local, *, dashboard_test=False, lookup_patient=None,
 ):
     state = ws.app.state
-    async with httpx.AsyncClient(base_url=config.POCKET_TTS_URL, timeout=8, trust_env=False) as http:
+    use_google = config.TTS_BACKEND == "google"
+    base_url = GOOGLE_TTS_URL if use_google else config.POCKET_TTS_URL
+    async with httpx.AsyncClient(base_url=base_url, timeout=8, trust_env=False) as http:
+        if use_google:
+            tts = GoogleTTSClient(http, config.GOOGLE_TTS_API_KEY)
+            tts_label = f"Google TTS · {GOOGLE_TTS_VOICE}"
+        else:
+            tts = PocketClient(http)
+            tts_label = "Pocket TTS"
+
         await VoiceSession(
-            ws, realtime, PocketClient(http), SpeechEndpoint(SileroStream(state.silero)),
+            ws, realtime, tts, SpeechEndpoint(SileroStream(state.silero)),
             state, session_id, context, save_turn, save_local,
-            dashboard_test=dashboard_test, lookup_patient=lookup_patient,
+            dashboard_test=dashboard_test, lookup_patient=lookup_patient, tts_label=tts_label,
         ).run()
 
 

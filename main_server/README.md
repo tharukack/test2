@@ -1,6 +1,6 @@
 # Bugsy voice server
 
-The current HeartBug mobile app connects to the existing authenticated WSS `/ws` endpoint. Bugsy uses server-side Silero, the existing Parakeet transcription worker, OpenAI Realtime with text input and output, and server-side Pocket TTS. [Mobile WebSocket protocol](WEBSOCKET_API.md)
+The current HeartBug mobile app connects to the existing authenticated WSS `/ws` endpoint. Bugsy uses server-side Silero, the existing Parakeet transcription worker, OpenAI Realtime with text input and output, and server-side speech synthesis with Pocket TTS or Google Cloud Text-to-Speech. [Mobile WebSocket protocol](WEBSOCKET_API.md)
 
 ## Run on staging
 
@@ -27,6 +27,19 @@ docker compose logs -f app pocket_tts
 For the production Compose file, use the published API image with `docker-compose.prod.yml`. Apply the same preloads to its named caches. Keep Hindsight off for the voice deployment. The optional `memory` profile is available for existing Hindsight data and operations.
 
 Open the same WSS URL in the current mobile build. Verify greetings, an approved KB answer, Patient Care, mobile action outcomes, and interrupting a long reply. Voice logs include route and tool outcomes, KB IDs and stage timings. The dashboard and transcript sync read the existing PostgreSQL data.
+
+## Test the app’s Google voice
+
+In `main_server/.env`, set:
+
+```dotenv
+TTS_BACKEND=google
+GOOGLE_TTS_API_KEY=your-server-key
+```
+
+Google mode uses the app’s Australian English `en-AU-Chirp3-HD-Gacrux` voice and handset audio profile. The server sends each reply phrase to Google for synthesis and plays the resulting PCM through the same mobile and dashboard audio path.
+
+On an already running staging stack, rebuild and recreate the app from `main_server` with `docker compose up -d --build --no-deps app`. Test on the dashboard or reconnect the mobile client. To switch back, set `TTS_BACKEND=pocket` and run the same command. Pocket TTS is the default and remains available in Compose.
 
 ## Existing operations reference
 
