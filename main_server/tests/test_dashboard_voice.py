@@ -46,10 +46,11 @@ def test_dashboard_test_ticket_is_single_use_and_isolated(monkeypatch):
     monkeypatch.setattr(voice.config, "AUTH_TEST_BYPASS_TOKEN", SECRET)
     monkeypatch.setattr(voice.rate_limit, "enabled", False)
     patient_auth = AsyncMock(side_effect=AssertionError("Dashboard reached patient auth"))
-    start_session = AsyncMock(side_effect=AssertionError("Dashboard reached patient history"))
     monkeypatch.setattr(voice.auth, "authorized_patient_context", patient_auth)
-    monkeypatch.setattr(voice.logger_db, "start_session", start_session)
+    recorder = AsyncMock(spec=voice.logger_db)
+    monkeypatch.setattr(voice, "logger_db", recorder)
     opened = []
+    turn = Turn(1, transcript="Hello", usage=[{"total_tokens": 12}])
 
     @asynccontextmanager
     async def open_realtime(*args, log_test_content):
@@ -60,7 +61,9 @@ def test_dashboard_test_ticket_is_single_use_and_isolated(monkeypatch):
     async def run(ws, realtime, session_id, context, save_turn, save_local, *, dashboard_test):
         assert dashboard_test is True
         assert context == {"preferred_name": "Alex"}
-        await save_turn(object())
+        assert session_id in voice.LIVE_RECORDED_SESSIONS
+        recorder.start_session.assert_awaited_once_with(session_id, "test:dashboard")
+        await save_turn(turn)
         await save_local("Synthetic local transcript.")
         await ws.send_json({"type": "session.ready"})
 
@@ -89,7 +92,16 @@ def test_dashboard_test_ticket_is_single_use_and_isolated(monkeypatch):
         assert rejected.value.code == 4403
     assert len(opened) == 1
     patient_auth.assert_not_awaited()
-    start_session.assert_not_awaited()
+    session_id, patient_id = recorder.start_session.await_args.args
+    assert patient_id == "test:dashboard"
+    recorder.start_session.assert_awaited_once()
+    recorder.save_realtime_turn.assert_awaited_once_with(session_id, patient_id, turn)
+    recorder.add_messages.assert_awaited_once_with([{
+        "session_id": session_id, "patient_id": patient_id, "role": "assistant", "text": "Synthetic local transcript.",
+    }])
+    recorder.finish_session.assert_awaited_once_with(session_id)
+    assert session_id not in voice.LIVE_RECORDED_SESSIONS
+    recorder.get_unsynced_messages.assert_not_awaited()
 
 
 def test_only_dashboard_receives_confirmed_interruption_caption():
@@ -178,14 +190,9 @@ def test_debug_bearer_opens_voice_without_heartbug_auth_or_patient_history(monke
     monkeypatch.setattr(voice.auth, "bypass_token", SECRET.encode())
     authorize = AsyncMock(return_value=None)
     monkeypatch.setattr(voice.auth, "authorized_patient_context", authorize)
-    database_calls = []
-    for name in (
-        "start_session", "finish_session", "save_realtime_turn", "add_messages",
-        "get_unsynced_messages", "mark_messages_synced",
-    ):
-        operation = AsyncMock(side_effect=AssertionError(f"Debug route called {name}"))
-        monkeypatch.setattr(voice.logger_db, name, operation)
-        database_calls.append(operation)
+    recorder = AsyncMock(spec=voice.logger_db)
+    monkeypatch.setattr(voice, "logger_db", recorder)
+    turn = Turn(1, transcript="Hello", usage=[{"total_tokens": 12}])
 
     real_session = uuid4()
     monkeypatch.setitem(voice.ACTIVE, "p1", real_session)
@@ -198,7 +205,9 @@ def test_debug_bearer_opens_voice_without_heartbug_auth_or_patient_history(monke
     async def run(ws, realtime, session_id, context, save_turn, save_local, *, lookup_patient):
         assert context == {"preferred_name": "Test Patient"}
         assert lookup_patient is None
-        await save_turn(object())
+        assert session_id in voice.LIVE_RECORDED_SESSIONS
+        recorder.start_session.assert_awaited_once_with(session_id, "test:debug-bearer")
+        await save_turn(turn)
         await save_local("Synthetic test reply.")
         await ws.send_json({"type": "session.ready"})
 
@@ -224,8 +233,18 @@ def test_debug_bearer_opens_voice_without_heartbug_auth_or_patient_history(monke
             ws.send_json({"type": "history.received", "ids": [str(uuid4())]})
 
         authorize.assert_not_awaited()
-        for operation in database_calls:
-            operation.assert_not_awaited()
+        recorder.get_unsynced_messages.assert_not_awaited()
+        recorder.mark_messages_synced.assert_not_awaited()
+        session_id, patient_id = recorder.start_session.await_args.args
+        assert patient_id == "test:debug-bearer"
+        assert session_id != real_session
+        recorder.start_session.assert_awaited_once()
+        recorder.save_realtime_turn.assert_awaited_once_with(session_id, patient_id, turn)
+        recorder.add_messages.assert_awaited_once_with([{
+            "session_id": session_id, "patient_id": patient_id, "role": "assistant", "text": "Synthetic test reply.",
+        }])
+        recorder.finish_session.assert_awaited_once_with(session_id)
+        assert session_id not in voice.LIVE_RECORDED_SESSIONS
 
         with client.websocket_connect("/ws", headers={"Authorization": "Bearer " + SECRET + "x"}) as ws:
             ws.send_json({"type": "session.start", "version": 2, "mode": "voice", "patientId": "p1"})

@@ -7,7 +7,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 import uvicorn
 
 from app.api.memory_admin import router as memory_admin_router
-from app.api.websocket_handler import ACTIVE, logger_db, router as ws_router
+from app.api.websocket_handler import LIVE_RECORDED_SESSIONS, logger_db, router as ws_router
 from app.core.config import Config
 from app.core.logging_config import setup_logging, uvicorn_log_level
 from app.db.create_db import create_database_if_missing
@@ -33,7 +33,7 @@ async def _stale_db_session_cleanup_loop():
         try:
             ended_count = await logger_db.finish_stale_sessions(
                 max_idle_seconds=SESSION_TIMEOUT_SECONDS,
-                active_session_ids={str(session_id) for session_id in ACTIVE.values()},
+                active_session_ids={str(session_id) for session_id in LIVE_RECORDED_SESSIONS},
             )
             if ended_count:
                 logger.info("Ended stale inactive DB sessions count=%s", ended_count)

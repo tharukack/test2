@@ -1,6 +1,7 @@
 """Authenticated HeartBug mobile voice and transcript sync over /ws."""
 
 import asyncio
+from contextlib import asynccontextmanager
 import json
 import logging
 from uuid import UUID, uuid4
@@ -34,6 +35,10 @@ rate_limit = WebSocketRateLimiter(
     max_per_minute=config.WS_PRE_AUTH_RATE_LIMIT_PER_MINUTE,
 )
 ACTIVE: dict[str, UUID] = {}
+LIVE_RECORDED_SESSIONS: set[UUID] = set()
+# The colon keeps these identifiers outside the namespace of authenticated HeartBug patients.
+DASHBOARD_TEST_PATIENT = "test:dashboard"
+DEBUG_TEST_PATIENT = "test:debug-bearer"
 
 
 def _extract_bearer_token(header: str | None) -> str | None:
@@ -98,6 +103,27 @@ async def run_voice(
         ).run()
 
 
+@asynccontextmanager
+async def record_voice_session(session_id, patient_id):
+    async def save_turn(turn):
+        await logger_db.save_realtime_turn(session_id, patient_id, turn)
+
+    async def save_local(text):
+        await logger_db.add_messages([{
+            "session_id": session_id, "patient_id": patient_id, "role": "assistant", "text": text,
+        }])
+
+    await logger_db.start_session(session_id, patient_id)
+    LIVE_RECORDED_SESSIONS.add(session_id)
+    try:
+        yield save_turn, save_local
+    finally:
+        try:
+            await logger_db.finish_session(session_id)
+        finally:
+            LIVE_RECORDED_SESSIONS.discard(session_id)
+
+
 async def report_voice_error(ws, error, *, dashboard_test=False):
     code = error.code if isinstance(error, RealtimeError) else None
     log.warning("Realtime voice session ended kind=%s provider_code=%s", type(error).__name__, code)
@@ -129,16 +155,15 @@ async def dashboard_voice(ws, redis):
             await ws.close(4403)
             return
 
-        async def discard(_):
-            pass
-
+        session_id = uuid4()
         async with RealtimeSession.open(
             config.OPEN_AI_KEY, config.OPEN_AI_REALTIME_MODEL, log_test_content=True,
         ) as realtime:
-            await run_voice(
-                ws, realtime, uuid4(), {"preferred_name": "Alex"}, discard, discard,
-                dashboard_test=True,
-            )
+            async with record_voice_session(session_id, DASHBOARD_TEST_PATIENT) as (save_turn, save_local):
+                await run_voice(
+                    ws, realtime, session_id, {"preferred_name": "Alex"}, save_turn, save_local,
+                    dashboard_test=True,
+                )
         await ws.close()
     except WebSocketDisconnect:
         return
@@ -165,7 +190,6 @@ async def websocket_endpoint(ws: WebSocket):
 
     test_session = auth.is_test_bypass_token(token)
     session_id = patient = None
-    registered = False
     await ws.accept()
     try:
         start = control(await asyncio.wait_for(ws.receive_text(), 6))
@@ -209,24 +233,12 @@ async def websocket_endpoint(ws: WebSocket):
                     "user", "APP_PATIENT_CONTEXT\n" + json.dumps(patient_info, separators=(",", ":")),
                 )
                 log.info("Realtime patient context sent fields=%s", sorted(patient_info))
-            if not test_session:
-                await logger_db.start_session(session_id, patient)
-                registered = True
-
-            async def save_turn(turn):
-                if not test_session:
-                    await logger_db.save_realtime_turn(session_id, patient, turn)
-
-            async def save_local(text):
-                if not test_session:
-                    await logger_db.add_messages([{
-                        "session_id": session_id, "patient_id": patient, "role": "assistant", "text": text,
-                    }])
-
-            await run_voice(
-                ws, realtime, session_id, context, save_turn, save_local,
-                lookup_patient=None if test_session else lookup_patient,
-            )
+            recorded_patient = DEBUG_TEST_PATIENT if test_session else patient
+            async with record_voice_session(session_id, recorded_patient) as (save_turn, save_local):
+                await run_voice(
+                    ws, realtime, session_id, context, save_turn, save_local,
+                    lookup_patient=None if test_session else lookup_patient,
+                )
     except WebSocketDisconnect:
         return
     except (ValueError, KeyError, TypeError):
@@ -238,6 +250,4 @@ async def websocket_endpoint(ws: WebSocket):
     finally:
         if session_id is not None and not test_session:
             ACTIVE.pop(patient, None)
-            if registered:
-                await logger_db.finish_session(session_id)
     await ws.close()
