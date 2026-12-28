@@ -495,9 +495,19 @@ class VoiceSession:
                 await self.speak_phrase(turn, phrase)
 
     async def speak_phrase(self, turn, phrase):
+        first_pcm_at = None
+        playback_wait = 0.0
+
         async def play(pcm):
+            nonlocal first_pcm_at, playback_wait
             samples = len(pcm) // 2
-            await self.wait_for_playback(turn, max(0, turn.sent + samples - MAX_BUFFERED_SAMPLES))
+            wait_started = monotonic()
+            if first_pcm_at is None:
+                first_pcm_at = wait_started
+            try:
+                await self.wait_for_playback(turn, max(0, turn.sent + samples - MAX_BUFFERED_SAMPLES))
+            finally:
+                playback_wait += monotonic() - wait_started
             async with self.send_lock:
                 if turn.interrupted:
                     raise asyncio.CancelledError
@@ -509,7 +519,24 @@ class VoiceSession:
                 turn.sent += samples
                 await self.mobile.send_bytes(AUDIO_HEADER.pack(turn.number, offset) + pcm)
 
-        await self.tts.synthesize(phrase, play)
+        status = "failed"
+        requested_at = monotonic()
+        try:
+            await self.tts.synthesize(phrase, play)
+            status = "completed"
+        except asyncio.CancelledError:
+            status = "cancelled"
+            raise
+        finally:
+            request_ms = (monotonic() - requested_at) * 1000
+            first_pcm_ms = None if first_pcm_at is None else round((first_pcm_at - requested_at) * 1000, 1)
+            log.info(
+                "TTS request session=%s turn=%d phrase=%d provider=%r status=%s chars=%d "
+                "request_ms=%.1f first_pcm_ms=%s playback_wait_ms=%.1f",
+                self.session_id, turn.number, len(turn.phrases) + 1, self.tts_label, status, len(phrase),
+                request_ms, first_pcm_ms, playback_wait * 1000,
+            )
+
         turn.phrases.append((turn.sent, phrase))
         if self.dashboard_test:
             await self.send("reply.text", rid=str(turn.number), text=" ".join(text for _, text in turn.phrases))

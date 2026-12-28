@@ -365,7 +365,9 @@ def test_patient_care_fixed_reply_with_separate_route():
     asyncio.run(run())
 
 
-def test_interrupt_flushes_audio_and_recreates_only_heard_phrase():
+def test_interrupt_flushes_audio_and_recreates_only_heard_phrase(caplog):
+    caplog.set_level(logging.INFO, logger=VoiceSession.__module__)
+
     async def run():
         second = asyncio.Event()
 
@@ -389,6 +391,14 @@ def test_interrupt_flushes_audio_and_recreates_only_heard_phrase():
         assert saved == [("interrupted", "First phrase.", "realtime_reply")]
 
     asyncio.run(asyncio.wait_for(run(), 3))
+    tts_logs = [message for message in caplog.messages if message.startswith("TTS request ")]
+    assert len(tts_logs) == 2
+    for index, status in enumerate(("completed", "cancelled"), start=1):
+        entry = tts_logs[index - 1]
+        assert f"phrase={index} provider='Pocket TTS' status={status}" in entry
+        assert "playback_wait_ms=" in entry
+        assert "first_pcm_ms=None" not in entry
+    assert all("First phrase." not in entry and "Second phrase." not in entry for entry in tts_logs)
 
 
 def test_auth_refresh_binds_verified_patient(monkeypatch):
@@ -449,7 +459,9 @@ def test_kb_lookup_returns_approved_distinct_snippets_only():
     asyncio.run(run())
 
 
-def test_tts_failure_after_dispatch_does_not_replay_mobile_action():
+def test_tts_failure_after_dispatch_does_not_replay_mobile_action(caplog):
+    caplog.set_level(logging.INFO, logger=VoiceSession.__module__)
+
     async def run():
         async def broken_pocket(text, play):
             raise httpx.ReadTimeout("broken Pocket worker")
@@ -465,6 +477,10 @@ def test_tts_failure_after_dispatch_does_not_replay_mobile_action():
         assert saved == [("failed", "", "realtime_tool_emergency")]
 
     asyncio.run(run())
+    tts_logs = [message for message in caplog.messages if message.startswith("TTS request ")]
+    assert len(tts_logs) == 1
+    assert "status=failed" in tts_logs[0]
+    assert "first_pcm_ms=None" in tts_logs[0]
 
 
 def test_realtime_setup_error_preserves_code_only():
