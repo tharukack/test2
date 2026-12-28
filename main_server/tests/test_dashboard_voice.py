@@ -1,8 +1,10 @@
+import asyncio
 import base64
 from contextlib import asynccontextmanager
 import hmac
 import json
 from time import time
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -252,3 +254,39 @@ def test_debug_bearer_opens_voice_without_heartbug_auth_or_patient_history(monke
                 ws.receive_json()
             assert rejected.value.code == 4401
         authorize.assert_awaited_once_with(SECRET + "x", "p1")
+
+
+
+def test_mobile_peer_disconnect_during_final_close(monkeypatch):
+    monkeypatch.setattr(voice.rate_limit, "enabled", False)
+    monkeypatch.setattr(voice.auth, "is_test_bypass_token", lambda _: False)
+    monkeypatch.setattr(voice.auth, "authorized_patient_context", AsyncMock(return_value={}))
+    recorder = AsyncMock(spec=voice.logger_db)
+    monkeypatch.setattr(voice, "logger_db", recorder)
+
+    @asynccontextmanager
+    async def open_realtime(*args):
+        yield object()
+
+    monkeypatch.setattr(voice.RealtimeSession, "open", open_realtime)
+    monkeypatch.setattr(voice, "run_voice", AsyncMock())
+    ws = SimpleNamespace(
+        app=SimpleNamespace(state=SimpleNamespace()),
+        headers={"authorization": "Bearer fixture"},
+        client=None,
+        scope={},
+        accept=AsyncMock(),
+        receive_text=AsyncMock(return_value=json.dumps({
+            "type": "session.start", "version": 2, "mode": "voice", "patientId": "p1",
+        })),
+        close=AsyncMock(side_effect=WebSocketDisconnect(code=1006)),
+    )
+
+    asyncio.run(voice.websocket_endpoint(ws))
+
+    ws.close.assert_awaited_once_with()
+    session_id, patient_id = recorder.start_session.await_args.args
+    assert patient_id == "p1"
+    recorder.finish_session.assert_awaited_once_with(session_id)
+    assert patient_id not in voice.ACTIVE
+    assert session_id not in voice.LIVE_RECORDED_SESSIONS

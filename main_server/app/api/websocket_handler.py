@@ -239,6 +239,7 @@ async def websocket_endpoint(ws: WebSocket):
                     ws, realtime, session_id, context, save_turn, save_local,
                     lookup_patient=None if test_session else lookup_patient,
                 )
+        await ws.close()
     except WebSocketDisconnect:
         return
     except (ValueError, KeyError, TypeError):
@@ -250,4 +251,3 @@ async def websocket_endpoint(ws: WebSocket):
     finally:
         if session_id is not None and not test_session:
             ACTIVE.pop(patient, None)
-    await ws.close()
