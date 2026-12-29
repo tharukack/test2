@@ -61,6 +61,56 @@ docker compose up -d --build --no-deps app
 
 Reconnect the mobile app or dashboard to use the new voice. Run `docker compose run --rm --no-deps pocket_tts python -m bugsy.synth benchmark` on a test machine to measure time to first audio. To switch back to Pocket, set `TTS_BACKEND=pocket` and start the worker and app again. Use the preload command after selecting a voice that is missing from the cache.
 
+## Pocket TTS voice cloning
+
+On the Bugsy server, place a clean WAV recording of one consenting speaker at `main_server/voices/reference.wav`. Pocket uses up to the first 30 seconds. Sign in to Hugging Face and accept the [Pocket TTS model terms](https://huggingface.co/kyutai/pocket-tts).
+
+Run these commands from `main_server`. If the stack uses `docker-compose.prod.yml`, add `-f docker-compose.prod.yml` after `docker compose` in every command and edit that Compose file for the mount below.
+
+### Export the voice
+
+```bash
+docker compose build pocket_tts
+docker compose run --rm --no-deps \
+  -e HF_HUB_OFFLINE=0 \
+  -e HF_TOKEN_PATH=/tmp/bugsy-hf/token \
+  -v "$PWD/voices:/voices" \
+  pocket_tts sh -c '
+    hf auth login &&
+    pocket-tts export-voice --language english \
+      /voices/reference.wav /voices/bugsy.safetensors
+  '
+```
+
+Sign in when prompted. The export creates `voices/bugsy.safetensors` and downloads the model weights into the worker’s existing cache. The login token is stored in the temporary container. [Pocket TTS voice export guide](https://kyutai-labs.github.io/pocket-tts/CLI%20Commands/export_voice/)
+
+### Load the voice in Bugsy
+
+Add the voice file to the existing `pocket_tts.volumes` list.
+
+```yaml
+    volumes:
+      - pocket_cache:/cache/huggingface
+      - ./voices/bugsy.safetensors:/voices/bugsy.safetensors:ro
+```
+
+Set these values in `main_server/.env`.
+
+```dotenv
+TTS_BACKEND=pocket
+TTS_VOICE=/voices/bugsy.safetensors
+```
+
+```bash
+docker compose up -d --wait pocket_tts
+docker compose up -d --no-deps app
+docker compose logs -f pocket_tts app
+```
+
+Look for `Pocket TTS · /voices/bugsy.safetensors ready at 24 kHz`. Reconnect the dashboard or mobile app and try a greeting.
+
+To use the 18.2M model, export with `--language english_18m_refl_2026-10` and set `TTS_MODEL: english_18m_refl_2026-10` under `pocket_tts.environment`. The export and worker must use the same model.
+
 ## Existing operations reference
 
 ## Stats
