@@ -96,6 +96,7 @@ class VoiceSession:
         self.pipeline = asyncio.Lock()
         self.send_lock = asyncio.Lock()
         self.jobs = set()
+        self.pending_transcripts: dict[int, asyncio.Task[str]] = {}
         self.finished = asyncio.Event()
         self.failed = False
         self.credit, self.credit_at = 25, monotonic()
@@ -125,7 +126,11 @@ class VoiceSession:
             async with self.turn_lock:
                 self.cancel_tentative()
                 await self.interrupt(self.turn, notify=False)
-            await asyncio.gather(*self.jobs, return_exceptions=True)
+            transcripts = tuple(self.pending_transcripts.values())
+            for task in transcripts:
+                task.cancel()
+            await asyncio.gather(*self.jobs, *transcripts, return_exceptions=True)
+            self.pending_transcripts.clear()
 
     async def receive(self):
         while True:
@@ -178,8 +183,10 @@ class VoiceSession:
                     turn.speech_ended = monotonic()
                     await self.send("user.speech.ended", turn=turn.number)
                     if audio:
+                        self.queue_transcription(turn, audio)
+                    if self.pending_transcripts:
                         run_turn = self.check_barge_in if self.tentative is turn else self.process
-                        turn.task = asyncio.create_task(run_turn(turn, audio))
+                        turn.task = asyncio.create_task(run_turn(turn))
                         self.jobs.add(turn.task)
                         turn.task.add_done_callback(self.jobs.discard)
                     elif self.tentative is turn:
@@ -191,7 +198,7 @@ class VoiceSession:
         candidate = Turn(self.turn_number)
         reply = self.turn
         if self.tentative is not None:
-            # A newer utterance supersedes an unconfirmed interruption.
+            # Recheck the interruption after the next utterance ends, keeping earlier ASR jobs.
             self.cancel_tentative()
             self.tentative = candidate
         elif self.pause_barge_in and reply.sent > reply.played and not reply.settled and not reply.interrupted:
@@ -216,20 +223,17 @@ class VoiceSession:
         reply.playback_paused = False
         reply.receipt.set()
 
-    async def check_barge_in(self, turn, pcm):
-        # Transcribe before taking the reply lock so the paused reply retains its state.
-        try:
-            turn.transcript = await self.transcribe(turn, pcm)
-            turn.asr_finished = monotonic()
-        except Exception as error:
-            log.warning("Barge-in transcription failed turn=%d kind=%s", turn.number, type(error).__name__)
-
+    async def check_barge_in(self, turn):
+        # Keep the reply paused until all captured parts of the interruption are checked.
+        captured = await self.collect_transcripts(turn, tentative=True)
+        numbers, fragments = captured
         try:
             async with self.turn_lock:
                 if self.tentative is not turn:
                     return
                 self.tentative = None
-                if not turn.transcript:
+                if not fragments:
+                    self.clear_transcripts(numbers)
                     await self.resume_reply()
                     return
                 await self.interrupt(self.turn)
@@ -237,7 +241,7 @@ class VoiceSession:
         except (OSError, WebSocketDisconnect):
             self.finished.set()
             return
-        await self.process(turn, pcm)
+        await self.process(turn, captured=captured)
 
     async def interrupt(self, turn, *, notify=True):
         if turn.task is None or turn.task.done() or turn.interrupted or turn.settled:
@@ -285,17 +289,59 @@ class VoiceSession:
         finally:
             await state.asr_registry.discard(session_key, utterance)
 
-    async def process(self, turn, pcm):
+    def queue_transcription(self, turn, pcm):
+        self.pending_transcripts[turn.number] = asyncio.create_task(self.transcribe(turn, pcm))
+
+    async def collect_transcripts(self, turn, *, tentative=False):
+        numbers, fragments = [], []
+        for number, task in tuple(self.pending_transcripts.items()):
+            if number > turn.number:
+                break
+            try:
+                # Cancelling a reply may stop the waiter while the audio still needs a transcript.
+                text = await asyncio.shield(task)
+            except Exception as error:
+                if number == turn.number and not tentative:
+                    raise
+                log.warning("Voice transcription failed turn=%d kind=%s", number, type(error).__name__)
+                text = ""
+            numbers.append(number)
+            if text:
+                fragments.append(text)
+        turn.asr_finished = monotonic()
+        return numbers, fragments
+
+    def clear_transcripts(self, numbers):
+        for number in numbers:
+            self.pending_transcripts.pop(number, None)
+
+    async def submit_transcripts(self, turn, numbers, fragments):
+        async def submit():
+            turn.transcript = "\n".join(fragments)
+            if self.dashboard_test:
+                await self.send("user.text", turn=turn.number, text=turn.transcript)
+            corrected = "\n".join(keyword_corrector.correct(text) for text in fragments)
+            await self.realtime.add_text("user", corrected)
+            self.clear_transcripts(numbers)
+
+        # Keep the Realtime item and the pending queue in sync if speech begins during the write.
+        task = asyncio.create_task(submit())
+        try:
+            await asyncio.shield(task)
+        except asyncio.CancelledError:
+            await task
+            raise
+
+    async def process(self, turn, *, captured=None):
         async with self.pipeline:
             try:
-                if not turn.asr_finished:
-                    turn.transcript = await self.transcribe(turn, pcm)
-                    turn.asr_finished = monotonic()
-                if not turn.transcript:
+                if captured is None:
+                    captured = await self.collect_transcripts(turn)
+                numbers, fragments = captured
+                if not fragments:
+                    self.clear_transcripts(numbers)
                     return
-                if self.dashboard_test:
-                    await self.send("user.text", turn=turn.number, text=turn.transcript)
-                await self.realtime.add_text("user", keyword_corrector.correct(turn.transcript))
+                await self.submit_transcripts(turn, numbers, fragments)
                 await self.generate(turn)
                 if turn.audio_started:
                     if self.dashboard_test:

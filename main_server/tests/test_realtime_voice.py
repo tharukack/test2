@@ -352,6 +352,11 @@ def voice_fixture(replies, synthesize=None, *, transcript="Recognized request"):
     return phone, realtime, saved, spoken
 
 
+def process_test_turn(voice, turn):
+    voice.queue_transcription(turn, b"test pcm")
+    return voice.process(turn)
+
+
 def test_barge_in_sensitivity_returns_to_normal_after_playback_receipt():
     async def run():
         phone, _, _, _ = voice_fixture([])
@@ -415,7 +420,7 @@ def test_pause_barge_in_resumes_only_when_no_speech_is_confirmed(outcome):
             played.set()
 
         phone.send_bytes = observe_audio
-        reply.task = asyncio.create_task(voice.process(reply, b"test pcm"))
+        reply.task = asyncio.create_task(process_test_turn(voice, reply))
         await played.wait()
         await voice.receive_audio(bytes(640))
         candidate = voice.tentative
@@ -466,6 +471,130 @@ def test_pause_barge_in_resumes_only_when_no_speech_is_confirmed(outcome):
     asyncio.run(asyncio.wait_for(run(), 3))
 
 
+@pytest.mark.parametrize(("playback_pending", "followup_audio"), [
+    (False, b"second question"),
+    (True, b"second question"),
+    (True, b""),
+])
+def test_new_speech_keeps_earlier_transcription(playback_pending, followup_audio):
+    async def run():
+        phone, realtime, saved, _ = voice_fixture([[message("a1", "I heard you.")]])
+        voice = phone.voice
+        voice.pause_barge_in = True
+        voice.dashboard_test = True
+        reply = voice.turn
+        if playback_pending:
+            reply.audio_started = True
+            reply.sent = 960
+            reply.task = asyncio.create_task(asyncio.Event().wait())
+
+        events = iter([
+            [("started", b"")], [("ended", b"first question")],
+            [("started", b"")], [("ended", followup_audio)],
+        ])
+        voice.endpoint = SimpleNamespace(feed=lambda frame, **kwargs: next(events))
+        queued = asyncio.Queue()
+
+        async def push(session, utterance, chunk, final, pcm):
+            await queued.put((session, utterance, chunk, final, pcm))
+
+        async def finish_asr(job, text):
+            session, utterance, chunk, final, _ = job
+            registry = voice.state.asr_registry
+            await registry.update_chunk(session, utterance, chunk, text)
+            await registry.mark_done_if_final(session, utterance, chunk, final)
+
+        voice.state.asr_client.push_chunk = push
+        frame = bytes(640)
+        await voice.receive_audio(frame)
+        first = voice.tentative or voice.turn
+        await voice.receive_audio(frame)
+        first_job = await queued.get()
+        assert first_job[-1] == b"first question"
+
+        await voice.receive_audio(frame)
+        second = voice.tentative or voice.turn
+        await voice.receive_audio(frame)
+        await asyncio.gather(first.task, return_exceptions=True)
+        assert first.task.cancelled()
+        first_text = "Can I wear hard bug while exercising?"
+        second_text = "Can I shower with it?"
+        expected_raw = first_text
+        expected_model = "Can I wear HEARTBUG while exercising?"
+        if followup_audio:
+            second_job = await queued.get()
+            assert second_job[-1] == followup_audio
+            await finish_asr(second_job, second_text)
+            expected_raw += "\n" + second_text
+            expected_model += "\n" + second_text
+
+        await asyncio.sleep(0)
+        assert not realtime.events or realtime.events == [("interrupt",)]
+        await finish_asr(first_job, first_text)
+        await second.task
+        if playback_pending:
+            await asyncio.gather(reply.task, return_exceptions=True)
+            assert any(event["type"] == "audio.cancel" for event in phone.events)
+
+        assert [event for event in realtime.events if event[0] == "user"] == [("user", expected_model)]
+        assert {"type": "user.text", "turn": second.number, "text": expected_raw} in phone.events
+        assert second.transcript == expected_raw
+        assert not voice.pending_transcripts
+        assert saved == [("completed", "I heard you.", "realtime_reply")]
+
+    asyncio.run(asyncio.wait_for(run(), 3))
+
+
+def test_interruption_during_transcript_ack_keeps_context_once():
+    async def run():
+        phone, realtime, _, _ = voice_fixture([[message("a1", "I heard you.")]])
+        voice = phone.voice
+        events = iter([
+            [("started", b"")], [("ended", b"test pcm")],
+            [("started", b"")], [("ended", b"test pcm")],
+        ])
+        voice.endpoint = SimpleNamespace(feed=lambda frame, **kwargs: next(events))
+        submitted = asyncio.Event()
+        acknowledge = asyncio.Event()
+        add_text = realtime.add_text
+
+        async def push(session, utterance, chunk, final, pcm):
+            registry = voice.state.asr_registry
+            text = f"Question {utterance}"
+            await registry.update_chunk(session, utterance, chunk, text)
+            await registry.mark_done_if_final(session, utterance, chunk, final)
+
+        async def wait_for_ack(role, text):
+            if role == "user" and text == "Question 2":
+                submitted.set()
+                await acknowledge.wait()
+            await add_text(role, text)
+
+        voice.state.asr_client.push_chunk = push
+        realtime.add_text = wait_for_ack
+        frame = bytes(640)
+        await voice.receive_audio(frame)
+        first = voice.turn
+        await voice.receive_audio(frame)
+        await submitted.wait()
+
+        await voice.receive_audio(frame)
+        second = voice.turn
+        await voice.receive_audio(frame)
+        acknowledge.set()
+        await asyncio.gather(first.task, return_exceptions=True)
+        await second.task
+
+        assert first.task.cancelled()
+        assert [event for event in realtime.events if event[0] == "user"] == [
+            ("user", "Question 2"), ("user", "Question 3"),
+        ]
+        assert realtime.response_count == 1
+        assert not voice.pending_transcripts
+
+    asyncio.run(asyncio.wait_for(run(), 3))
+
+
 @pytest.mark.parametrize("variant", ["hard bug", "heart bog", "heard bug"])
 def test_realtime_receives_keyword_corrected_asr_text(variant):
     async def run():
@@ -473,7 +602,7 @@ def test_realtime_receives_keyword_corrected_asr_text(variant):
         phone, realtime, _, _ = voice_fixture([[message("a1", "Hello.")]], transcript=raw)
         phone.voice.dashboard_test = True
 
-        await phone.voice.process(phone.voice.turn, b"test pcm")
+        await process_test_turn(phone.voice, phone.voice.turn)
 
         assert realtime.events[0] == ("user", "What is HEARTBUG?")
         assert phone.voice.turn.transcript == raw
@@ -488,7 +617,7 @@ def test_mobile_tool_uses_actual_ack_and_suppresses_provisional_text():
             [message("a1", "I recorded it."), call("t1", "manual_recording")],
             [message("a2", "The recording screen is open.")],
         ])
-        await phone.voice.process(phone.voice.turn, b"test pcm")
+        await process_test_turn(phone.voice, phone.voice.turn)
         assert ("delete", "a1") in realtime.events
         assert ("tool_output", "call_t1", {"status": "opened"}) in realtime.events
         assert [event["type"] for event in phone.events] == ["tool.call", "audio.start", "audio.done"]
@@ -504,7 +633,7 @@ def test_patient_care_fixed_reply_with_separate_route():
             [call("t1", "request_patient_care")],
             [message("a1", "Someone will call you.")],
         ])
-        await phone.voice.process(phone.voice.turn, b"test pcm")
+        await process_test_turn(phone.voice, phone.voice.turn)
         assert spoken == ["This is best handled by HeartBug Patient Care."]
         assert [event["type"] for event in phone.events] == ["audio.start", "audio.done"]
         assert saved[0][2] == "patient_care_escalation"
@@ -528,7 +657,7 @@ def test_interrupt_flushes_audio_and_recreates_only_heard_phrase(caplog):
             [message("a1", "First phrase. Second phrase.")],
         ], synthesize)
         turn = phone.voice.turn
-        turn.task = asyncio.create_task(phone.voice.process(turn, b"test pcm"))
+        turn.task = asyncio.create_task(process_test_turn(phone.voice, turn))
         await second.wait()
         await phone.voice.interrupt(turn)
         await asyncio.gather(turn.task, return_exceptions=True)
@@ -596,7 +725,7 @@ def test_kb_lookup_returns_approved_distinct_snippets_only():
             return [(approved, 0.74), (approved, 0.72), (irrelevant, 0.35)]
 
         phone.voice.state.voice_kb = SimpleNamespace(search=search)
-        await phone.voice.process(phone.voice.turn, b"test pcm")
+        await process_test_turn(phone.voice, phone.voice.turn)
         assert queries == ["What is HeartBug?"]
         result = next(event[2] for event in realtime.events if event[0] == "tool_output")
         assert [match["id"] for match in result["matches"]] == ["faq1"]
@@ -617,7 +746,7 @@ def test_tts_failure_after_dispatch_does_not_replay_mobile_action(caplog):
             [call("t1", "emergency")],
             [message("a1", "The emergency dialer is open.")],
         ], broken_pocket)
-        await phone.voice.process(phone.voice.turn, b"test pcm")
+        await process_test_turn(phone.voice, phone.voice.turn)
         assert [event["name"] for event in phone.events if event["type"] == "tool.call"] == ["emergency"]
         assert ("tool_output", "call_t1", {"status": "opened"}) in realtime.events
         assert phone.voice.failed
@@ -681,7 +810,7 @@ def test_dashboard_reports_usage_per_tool_call_and_reply():
                 "output_token_details": {"reasoning_tokens": 7},
             },
         ])
-        await phone.voice.process(phone.voice.turn, b"test pcm")
+        await process_test_turn(phone.voice, phone.voice.turn)
 
         events = [event for event in phone.events if event["type"] == "response.usage"]
         assert [(event["response_id"], event["phase"]) for event in events] == [
