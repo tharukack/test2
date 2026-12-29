@@ -102,7 +102,7 @@ services:
       TTS_CPU_THREADS: ${TTS_CPU_THREADS:-2}
     volumes:
       - pocket_cache:/cache/huggingface
-      - ./voices/bugsy.safetensors:/voices/bugsy.safetensors:ro
+      - ./voices:/voices:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=3).close()"]
       interval: 10s
@@ -178,7 +178,7 @@ services:
       HINDSIGHT_API_MCP_ENABLED_TOOLS: ""
     volumes:
       - hindsight_hf_cache:/home/hindsight/.cache/huggingface
-      - ./docker/hindsight-extensions:/opt/bugsy_extensions:ro
+      # - ./docker/hindsight-extensions:/opt/bugsy_extensions:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8888/health', timeout=5).read()"]
       interval: 15s

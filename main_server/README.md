@@ -74,13 +74,15 @@ docker compose build pocket_tts
 docker compose run --rm --no-deps \
   -e HF_HUB_OFFLINE=0 \
   -e HF_TOKEN_PATH=/tmp/bugsy-hf/token \
-  -v "$PWD/voices:/voices" \
+  -v "$PWD/voices:/voice-export" \
   pocket_tts sh -c '
     hf auth login &&
     pocket-tts export-voice --language english \
-      /voices/reference.wav /voices/bugsy.safetensors
+      /voice-export/reference.wav /voice-export/bugsy.safetensors
   '
 ```
+
+If a previous file mount created an empty directory named `voices/bugsy.safetensors`, run `rmdir voices/bugsy.safetensors` before exporting. The export container writes to `/voice-export` and the running worker reads the saved voice from `/voices`.
 
 Sign in when prompted. The export creates `voices/bugsy.safetensors` and downloads the model weights into the worker’s existing cache. The login token is stored in the temporary container. [Pocket TTS voice export guide](https://kyutai-labs.github.io/pocket-tts/CLI%20Commands/export_voice/)
 
@@ -96,12 +98,12 @@ hf download kyutai/pocket-tts languages/english/model.safetensors \
 
 ### Load the voice in Bugsy
 
-Add the voice file to the existing `pocket_tts.volumes` list.
+The standard Compose file mounts the voices directory read-only. For production, add the directory to the existing `pocket_tts.volumes` list.
 
 ```yaml
     volumes:
       - pocket_cache:/cache/huggingface
-      - ./voices/bugsy.safetensors:/voices/bugsy.safetensors:ro
+      - ./voices:/voices:ro
 ```
 
 Set these values in `main_server/.env`.
