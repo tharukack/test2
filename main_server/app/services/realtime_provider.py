@@ -18,6 +18,7 @@ from app.services.realtime_tools import INSTRUCTIONS, TOOL_SCHEMAS
 
 log = logging.getLogger(__name__)
 LOG_PREVIEW_LIMIT = 800
+SYDNEY_TIMEZONE = ZoneInfo("Australia/Sydney")
 TOOL_NAMES = {tool["name"] for tool in TOOL_SCHEMAS}
 
 
@@ -67,7 +68,7 @@ def _outbound_preview(payload, include_text):
             ("model", "output_modalities", "tool_choice", "max_output_tokens") if key in settings
         }
         if instructions := settings.get("instructions"):
-            # The opening and closing lines include the voice role and server date.
+            # The opening and closing lines include the voice role and local time context.
             preview["instructions"] = (
                 instructions if len(instructions) <= 240 else instructions[:100] + " … " + instructions[-137:]
             )
@@ -106,8 +107,10 @@ class RealtimeSession:
         self.socket = socket
         # Require an explicit dev environment before logging conversation values.
         self.log_content = log_test_content or os.getenv("ENV", "").strip().lower() == "dev"
-        today = datetime.now(ZoneInfo("Australia/Sydney")).date()
-        self.instructions = f"{INSTRUCTIONS}\nToday's date in Australia/Sydney is {today.isoformat()}."
+        self.instructions = (
+            f"{INSTRUCTIONS}\nUse Sydney, NSW, Australia as the default reference location. "
+            f"The reference time zone is {SYDNEY_TIMEZONE.key}."
+        )
         self.active: Response | None = None
         self.item_events: dict[str, asyncio.Future] = {}
         self.reader: asyncio.Task | None = None
@@ -259,9 +262,15 @@ class RealtimeSession:
         if self.active is not None:
             raise RealtimeError("Overlapping Realtime responses")
         response = self.active = Response()
-        settings = {"output_modalities": ["text"], "tool_choice": "auto" if allow_tools else "none"}
+        instructions = self.instructions
         if guided:
-            settings["instructions"] = self.instructions + "\nThe app has an active guided yes/no confirmation."
+            instructions += "\nThe app has an active guided yes/no confirmation."
+        current_time = datetime.now(SYDNEY_TIMEZONE).isoformat(sep=" ", timespec="seconds")
+        settings = {
+            "output_modalities": ["text"],
+            "tool_choice": "auto" if allow_tools else "none",
+            "instructions": f"{instructions}\nCurrent date and time in {SYDNEY_TIMEZONE.key}: {current_time}.",
+        }
         async with asyncio.timeout(20):
             await self.send("response.create", response=settings)
             while True:

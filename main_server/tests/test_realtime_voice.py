@@ -80,8 +80,13 @@ class ProviderSocket:
 def test_realtime_text_session_and_cancel_drain(monkeypatch, caplog):
     monkeypatch.delenv("ENV", raising=False)
     caplog.set_level(logging.INFO, logger=realtime_provider.__name__)
-    server_time = datetime(2026, 12, 17, 13, 30, tzinfo=timezone.utc)
-    monkeypatch.setattr(realtime_provider, "datetime", SimpleNamespace(now=server_time.astimezone))
+    times = iter((
+        datetime(2026, 12, 17, 12, 59, 59, tzinfo=timezone.utc),
+        datetime(2026, 12, 17, 13, 0, 0, tzinfo=timezone.utc),
+    ))
+    monkeypatch.setattr(
+        realtime_provider, "datetime", SimpleNamespace(now=lambda zone: next(times).astimezone(zone))
+    )
 
     async def run():
         socket = ProviderSocket()
@@ -91,7 +96,8 @@ def test_realtime_text_session_and_cancel_drain(monkeypatch, caplog):
         update = (await socket.request("session.update"))["session"]
         assert update["output_modalities"] == ["text"]
         assert update["tool_choice"] == "auto"
-        assert update["instructions"].endswith("Today's date in Australia/Sydney is 2026-12-18.")
+        assert "Sydney, NSW, Australia" in update["instructions"]
+        assert update["instructions"].endswith("The reference time zone is Australia/Sydney.")
         assert all(tool["type"] == "function" for tool in update["tools"])
         await socket.event("session.updated")
         await setup
@@ -112,7 +118,9 @@ def test_realtime_text_session_and_cancel_drain(monkeypatch, caplog):
             response = asyncio.create_task(realtime.respond(allow_tools=True, guided=True, on_delta=on_delta))
             request = (await socket.request("response.create"))["response"]
             assert request["instructions"] == (
-                update["instructions"] + "\nThe app has an active guided yes/no confirmation."
+                update["instructions"]
+                + "\nThe app has an active guided yes/no confirmation."
+                + "\nCurrent date and time in Australia/Sydney: 2026-12-17 23:59:59+11:00."
             )
             await socket.event("response.created", response={"id": "r1"})
             await socket.event("response.output_item.added", response_id="r1",
@@ -130,13 +138,25 @@ def test_realtime_text_session_and_cancel_drain(monkeypatch, caplog):
             await socket.event("response.done", response=cancelled)
             assert await cancel == ({"a1": "message"}, cancelled)
             assert realtime.active is None
+
+            response = asyncio.create_task(realtime.respond(allow_tools=False, guided=False, on_delta=on_delta))
+            request = (await socket.request("response.create"))["response"]
+            assert request["tool_choice"] == "none"
+            assert request["instructions"] == (
+                update["instructions"]
+                + "\nCurrent date and time in Australia/Sydney: 2026-12-18 00:00:00+11:00."
+            )
+            await socket.event("response.created", response={"id": "r2"})
+            completed = {"id": "r2", "status": "completed", "output": []}
+            await socket.event("response.done", response=completed)
+            assert await response == completed
         finally:
             realtime.reader.cancel()
             await asyncio.gather(realtime.reader, return_exceptions=True)
 
     asyncio.run(asyncio.wait_for(run(), 3))
     assert "Realtime sent event=session.update" in caplog.text
-    assert "Today's date in Australia/Sydney is 2026-12-18." in caplog.text
+    assert "Current date and time in Australia/Sydney: 2026-12-18 00:00:00+11:00." in caplog.text
     assert "Realtime sent event=conversation.item.create" in caplog.text
     assert '"redacted_chars":5' in caplog.text
     assert "Hello" not in caplog.text
