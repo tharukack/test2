@@ -1,4 +1,20 @@
-FROM nvidia/cuda:12.1.1-runtime-ubuntu22.04
+FROM python:3.12.13-slim-bookworm AS cohere
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 libsndfile1 tini \
+    && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir torch==2.10.0 torchaudio==2.10.0 \
+        --index-url https://download.pytorch.org/whl/cu128 \
+    && pip install --no-cache-dir "transformers[audio]==5.27.0" redis scipy soundfile \
+    && pip check
+
+COPY app ./app
+ENV PYTHONUNBUFFERED=1 HF_HOME=/cache/huggingface
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["python3", "app/asr_worker.py"]
+
+FROM nvidia/cuda:12.1.1-runtime-ubuntu22.04 AS nemo
 
 WORKDIR /app
 

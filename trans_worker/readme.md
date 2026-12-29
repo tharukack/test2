@@ -81,6 +81,36 @@ docker compose -f docker-compose-gpu.yml logs -f asr_worker
 docker compose -f docker-compose-cpu.yml logs -f asr_worker
 ```
 
+## Cohere Transcribe 2 Nano on CUDA
+
+In `trans_worker/.env`, select Nano in the existing GPU worker.
+
+```dotenv
+ASR_BACKEND=cohere
+ASR_MODEL=CohereLabs/cohere-transcribe-2.0-nano
+ASR_DEVICE=cuda
+CUDA_VISIBLE_DEVICES=0
+ASR_MAX_BATCH=4
+LOG_LEVEL=INFO
+```
+
+Run these commands from `trans_worker` on the GPU server.
+
+```bash
+nvidia-smi
+docker compose -f docker-compose-gpu.yml build asr_worker
+docker compose -f docker-compose-gpu.yml run --rm --no-deps asr_worker \
+  python3 -c 'import os; from app.cohere_asr import CohereASR; CohereASR(os.environ["ASR_MODEL"], "cuda")'
+docker compose -f docker-compose-gpu.yml up -d --no-deps asr_worker
+docker compose -f docker-compose-gpu.yml logs -f asr_worker
+```
+
+The preload checks GPU access and downloads the open weights to the `asr_model_cache` volume. The Cohere image uses PyTorch CUDA 12.8. Nano uses English clean transcription to omit fillers and repetitions. Look for `ASR ready model=CohereLabs/cohere-transcribe-2.0-nano backend=cohere device=cuda`, then check `asr_ms` in the Bugsy app logs.
+
+Use the existing ASR Compose project so the command replaces its worker. On a first deployment, start Redis with `docker compose -f docker-compose-gpu.yml up -d redis` before starting the worker.
+
+To return to Parakeet, set `ASR_BACKEND=nemo` and restore your previous `ASR_MODEL`, device, and batch settings. Use the Compose file that matches your device.
+
 ## Ports and Services
 
 - Redis: `localhost:6380` (host) → `6379` (container)
@@ -92,6 +122,7 @@ Edit `.env` to adjust behavior:
 
 - ASR_DEVICE: `cpu` or `cuda` (default `cuda` in sample)
 - CUDA_VISIBLE_DEVICES: GPU index list when using CUDA (e.g., `0`)
+- ASR_BACKEND: model runtime (`nemo` by default, or `cohere` with the GPU Compose file)
 - ASR_MODEL: model name (e.g., `nvidia/parakeet-tdt-0.6b-v2`)
 - ASR_MAX_BATCH / ASR_MAX_WAIT_MS / ASR_MAX_AUDIO_SEC: batching controls
 - REDIS_HOST / REDIS_PORT: defaults to `redis:6379` in code, but Docker Compose overrides this to `asr_redis:6379` to avoid shared-network hostname collisions.

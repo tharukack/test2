@@ -9,6 +9,7 @@ ENV = env("ENV", "dev")
 ASR_DEVICE = env("ASR_DEVICE", "cpu")
 CUDA_VISIBLE_DEVICES = env("CUDA_VISIBLE_DEVICES", "")
 
+ASR_BACKEND = env("ASR_BACKEND", "nemo").strip().lower()
 ASR_MODEL = env("ASR_MODEL")
 
 MAX_BATCH = env("ASR_MAX_BATCH", 32, int)

@@ -13,15 +13,22 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.gpu
+      target: ${ASR_BACKEND:-nemo}
     networks: [bugsy_net]
     env_file: .env
     environment:
+      ASR_BACKEND: ${ASR_BACKEND:-nemo}
       REDIS_HOST: asr_redis
       REDIS_PORT: 6379
     depends_on:
       - redis
     gpus: all
+    volumes:
+      - asr_model_cache:/cache/huggingface
     restart: unless-stopped
+
+volumes:
+  asr_model_cache:
 
 networks:
   bugsy_net:

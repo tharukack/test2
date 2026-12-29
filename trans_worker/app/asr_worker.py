@@ -4,7 +4,6 @@ import time
 import json
 import redis
 import torch
-import nemo.collections.asr as nemo_asr
 import soundfile as sf
 import io
 from collections import defaultdict
@@ -53,12 +52,21 @@ if ASR_DEVICE == "cuda":
 else:
     device = "cpu"
 
-logger.info("⏳ Loading ASR model on %s", device)
+logger.info("Loading ASR model=%s backend=%s device=%s", ASR_MODEL, ASR_BACKEND, device)
 
-asr_model = nemo_asr.models.ASRModel.from_pretrained(ASR_MODEL)
-asr_model.to(device).eval()
+if ASR_BACKEND == "cohere":
+    from cohere_asr import CohereASR
 
-logger.info("✅ ASR model loaded on %s", device)
+    asr_model = CohereASR(ASR_MODEL, device)
+elif ASR_BACKEND == "nemo":
+    import nemo.collections.asr as nemo_asr
+
+    asr_model = nemo_asr.models.ASRModel.from_pretrained(ASR_MODEL)
+    asr_model.to(device).eval()
+else:
+    raise ValueError("ASR_BACKEND must be nemo or cohere")
+
+logger.info("ASR ready model=%s backend=%s device=%s", ASR_MODEL, ASR_BACKEND, device)
 
 # =========================
 # Helpers
@@ -118,7 +126,7 @@ while True:
             GROUP,
             CONSUMER,
             {ASR_INPUT_STREAM_KEY: ">"},
-            count=MAX_BATCH,
+            count=MAX_BATCH - len(batch),
             block=5
         )
 
@@ -133,6 +141,8 @@ while True:
                     continue
                 try:
                     audio, sr = decode_audio(data)
+                    if ASR_BACKEND == "cohere":
+                        audio = asr_model.prepare_audio(audio, sr)
                     batch.append(audio)
                     meta.append((msg_id, data))
                 except Exception as e:
@@ -149,8 +159,11 @@ while True:
     # =========================
     # Run ASR
     # =========================
-    raw_texts = asr_model.transcribe(batch, batch_size=len(batch))
-    texts = [nemo_to_text(t) for t in raw_texts]
+    if ASR_BACKEND == "cohere":
+        texts = asr_model.transcribe(batch)
+    else:
+        raw_texts = asr_model.transcribe(batch, batch_size=len(batch))
+        texts = [nemo_to_text(t) for t in raw_texts]
 
     # -------- Publish results --------
     for text, (msg_id, data) in zip(texts, meta):
