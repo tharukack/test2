@@ -37,7 +37,7 @@ class CohereASR:
     @torch.inference_mode()
     def transcribe(self, batch):
         inputs = self.processor.apply_transcription_request(
-            batch, language="en", transcript_mode="clean",
+            batch, language="en", transcript_mode="verbatim",
         ).to(self.model.device, dtype=self.model.dtype)
         tokens = self.model.generate(**inputs)
         texts = self.processor.decode(

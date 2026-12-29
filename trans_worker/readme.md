@@ -105,7 +105,7 @@ docker compose -f docker-compose-gpu.yml up -d --no-deps asr_worker
 docker compose -f docker-compose-gpu.yml logs -f asr_worker
 ```
 
-The preload checks GPU access and downloads the open weights to the `asr_model_cache` volume. The Cohere image uses PyTorch CUDA 12.8. Nano uses English clean transcription to omit fillers and repetitions. Look for `ASR ready model=CohereLabs/cohere-transcribe-2.0-nano backend=cohere device=cuda`, then check `asr_ms` in the Bugsy app logs.
+The preload checks GPU access and downloads the open weights to the `asr_model_cache` volume. The Cohere image uses PyTorch CUDA 12.8. Nano uses English verbatim transcription, which keeps fillers and repetitions. Look for `ASR ready model=CohereLabs/cohere-transcribe-2.0-nano backend=cohere device=cuda`, then check `asr_ms` in the Bugsy app logs.
 
 Use the existing ASR Compose project so the command replaces its worker. On a first deployment, start Redis with `docker compose -f docker-compose-gpu.yml up -d redis` before starting the worker.
 
