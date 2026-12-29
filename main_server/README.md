@@ -84,6 +84,16 @@ docker compose run --rm --no-deps \
 
 Sign in when prompted. The export creates `voices/bugsy.safetensors` and downloads the model weights into the worker’s existing cache. The login token is stored in the temporary container. [Pocket TTS voice export guide](https://kyutai-labs.github.io/pocket-tts/CLI%20Commands/export_voice/)
 
+If login succeeds but Pocket reports that voice cloning is unavailable, check access to the [model repository](https://huggingface.co/kyutai/pocket-tts) with the account that issued the token. A fine-grained token needs read access to public gated repositories the account can access. [Hugging Face gated model access](https://huggingface.co/docs/hub/models-gated)
+
+To see the original download error, add these commands after `hf auth login &&` inside the export command above. This revision matches the default English model in the current worker image.
+
+```sh
+hf auth whoami &&
+hf download kyutai/pocket-tts languages/english/model.safetensors \
+  --revision db04f0e653473e5c7333c69686ac92b7460b0c1d &&
+```
+
 ### Load the voice in Bugsy
 
 Add the voice file to the existing `pocket_tts.volumes` list.

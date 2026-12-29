@@ -102,6 +102,7 @@ services:
       TTS_CPU_THREADS: ${TTS_CPU_THREADS:-2}
     volumes:
       - pocket_cache:/cache/huggingface
+      - ./voices/bugsy.safetensors:/voices/bugsy.safetensors:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=3).close()"]
       interval: 10s
