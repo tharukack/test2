@@ -32,7 +32,7 @@ type VoiceEvent =
   | { type: "user.speech.started" | "user.speech.ended" | "session.ended" }
   | { type: "user.text"; text: string }
   | { type: "reply.text"; rid: string; text: string }
-  | { type: "audio.end" | "audio.done"; rid: string }
+  | { type: "audio.end" | "audio.done" | "audio.pause" | "audio.resume"; rid: string }
   | { type: "audio.cancel"; rid: string; text?: string }
   | { type: "tool.call"; id: string; name: string; arguments: Record<string, unknown> }
   | { type: "tool.executed"; id: string; name: string; status: string; elapsed: number }
@@ -165,6 +165,12 @@ export function VoiceTest({ enabled }: { enabled: boolean }) {
             : [...current, { id, speaker: "Bugsy", text: event.text }];
         });
         break;
+      case "audio.pause":
+      case "audio.resume":
+        session.playback?.port.postMessage({
+          type: event.type === "audio.pause" ? "pause" : "resume", rid: event.rid,
+        });
+        break;
       case "audio.end":
         session.playback?.port.postMessage({ type: "end", rid: event.rid });
         break;
@@ -266,7 +272,7 @@ export function VoiceTest({ enabled }: { enabled: boolean }) {
       session.ws = ws;
       ws.binaryType = "arraybuffer";
       session.timeout = window.setTimeout(() => finish(session, "Bugsy did not connect in time."), 15000);
-      ws.onopen = () => send(session, { type: "session.start", version: 2, ticket: config.ticket });
+      ws.onopen = () => send(session, { type: "session.start", version: 2, ticket: config.ticket, pauseBargeIn: true });
       ws.onmessage = ({ data }) => {
         if (active.current !== session) return;
         try {

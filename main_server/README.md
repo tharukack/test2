@@ -15,7 +15,7 @@ cd main_server
 docker compose build app pocket_tts
 ```
 
-On the first deploy, or after clearing the model caches, preload the embedding model and Pocket voice. The voice service reads the packaged KB and cached weights at runtime.
+On the first deploy, or after clearing the model caches, preload the embedding model and the configured local voice. The voice service reads the packaged KB and cached weights at runtime.
 
 ```bash
 docker compose run --rm --no-deps app python -c 'from app.core.config import Config; from sentence_transformers import SentenceTransformer; SentenceTransformer(Config.EMBEDDING_MODEL, device="cpu")'
@@ -39,7 +39,27 @@ GOOGLE_TTS_API_KEY=your-server-key
 
 Google mode uses the app’s Australian English `en-AU-Chirp3-HD-Gacrux` voice and handset audio profile. The server sends each reply phrase to Google for synthesis and plays the resulting PCM through the same mobile and dashboard audio path.
 
-On an already running staging stack, rebuild and recreate the app from `main_server` with `docker compose up -d --build --no-deps app`. Test on the dashboard or reconnect the mobile client. To switch back, set `TTS_BACKEND=pocket` and run the same command. Pocket TTS is the default and remains available in Compose.
+On an already running staging stack, rebuild and recreate the app from `main_server` with `docker compose up -d --build --no-deps app`. Test on the dashboard or reconnect the mobile client.
+
+### Local Kokoro TTS
+
+Set these values in `main_server/.env`.
+
+```dotenv
+TTS_BACKEND=kokoro
+KOKORO_TTS_VOICE=af_heart
+```
+
+Kokoro runs on the CPU and sends 24 kHz PCM to the same mobile and dashboard players. The existing `pocket_tts` Compose service runs the selected local voice and stores its weights in the existing cache. Build the worker and preload the voice before starting it with offline mode enabled.
+
+```bash
+docker compose build pocket_tts
+docker compose run --rm --no-deps -e HF_HUB_OFFLINE=0 pocket_tts python -m bugsy.synth preload
+docker compose up -d --wait pocket_tts
+docker compose up -d --build --no-deps app
+```
+
+Reconnect the mobile app or dashboard to use the new voice. Run `docker compose run --rm --no-deps pocket_tts python -m bugsy.synth benchmark` on a test machine to measure time to first audio. To switch back to Pocket, set `TTS_BACKEND=pocket` and start the worker and app again. Use the preload command after selecting a voice that is missing from the cache.
 
 ## Existing operations reference
 

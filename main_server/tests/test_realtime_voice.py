@@ -26,6 +26,18 @@ def test_silero_endpoint_uses_preroll_and_trims_silence():
     assert events == [("started", b""), ("ended", pcm[3 * 1024:15 * 1024])]
 
 
+def test_silero_requires_consecutive_high_confidence_windows_during_playback():
+    probabilities = iter([0.64, 0.85, 0.61, 0.65, 0.65, 0.52] + [0.1] * 15)
+    endpoint = SpeechEndpoint(SimpleNamespace(probability=lambda pcm: next(probabilities)))
+    windows = [index.to_bytes(2, "little") * 512 for index in range(21)]
+    for window in windows[:4]:
+        assert endpoint.feed(window, playback_active=True) == []
+    assert endpoint.feed(windows[4], playback_active=True) == [("started", b"")]
+    assert endpoint.feed(b"".join(windows[5:]), playback_active=True) == [
+        ("ended", b"".join(windows[:8])),
+    ]
+
+
 def test_packaged_silero_runs_on_cpu():
     silero = SileroStream(load_silero())
     assert all(0 <= silero.probability(bytes(1024)) < 0.35 for _ in range(10))
@@ -316,7 +328,122 @@ def voice_fixture(replies, synthesize=None, *, transcript="Recognized request"):
     pocket = SimpleNamespace(synthesize=synthesize or synthesize_phrase)
     phone.voice = VoiceSession(phone, realtime, pocket, None, state, uuid4(), {}, save, None)
     phone.voice.turn = Turn(1, speech_ended=monotonic())
+    phone.voice.turn_number = 1
     return phone, realtime, saved, spoken
+
+
+def test_barge_in_sensitivity_returns_to_normal_after_playback_receipt():
+    async def run():
+        phone, _, _, _ = voice_fixture([])
+        voice = phone.voice
+        voice.endpoint = SpeechEndpoint(SimpleNamespace(probability=lambda pcm: 0.50))
+        voice.turn.audio_started = True
+        voice.turn.sent = 960
+        frame = bytes(640)
+
+        await voice.receive_audio(frame)
+        await voice.receive_audio(frame)
+        assert phone.events == []
+        voice.receive_playback_receipt({"rid": str(voice.turn.number), "samples": 960})
+        await voice.receive_audio(frame)
+        await voice.receive_audio(frame)
+        assert phone.events == [{"type": "user.speech.started", "turn": 2}]
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("outcome", ["too_short", "empty", "asr_timeout", "speech"])
+def test_pause_barge_in_resumes_only_when_no_speech_is_confirmed(outcome):
+    async def run():
+        synthesize_more = asyncio.Event()
+        provider_finished = asyncio.Event()
+
+        async def synthesize(text, play):
+            await play(bytes(1920))
+            if text == "Original reply.":
+                await synthesize_more.wait()
+                await play(bytes(1920))
+                provider_finished.set()
+
+        phone, realtime, saved, _ = voice_fixture([
+            [message("a1", "Original reply.")],
+            [message("a2", "New reply.")],
+        ], synthesize)
+        voice = phone.voice
+        voice.pause_barge_in = True
+        reply = voice.turn
+        audio = b"" if outcome == "too_short" else b"test pcm"
+        events = iter([[("started", b"")], [("ended", audio)]])
+        voice.endpoint = SimpleNamespace(feed=lambda pcm, **kwargs: next(events))
+        end_of_probe = asyncio.Event()
+
+        async def transcribe(turn, pcm):
+            if turn is reply:
+                return "First question"
+            await end_of_probe.wait()
+            if outcome == "asr_timeout":
+                raise TimeoutError
+            return "Real interruption" if outcome == "speech" else ""
+
+        voice.transcribe = transcribe
+        phone.auto_ack = False
+        played = asyncio.Event()
+        send_bytes = phone.send_bytes
+
+        async def observe_audio(packet):
+            await send_bytes(packet)
+            played.set()
+
+        phone.send_bytes = observe_audio
+        reply.task = asyncio.create_task(voice.process(reply, b"test pcm"))
+        await played.wait()
+        await voice.receive_audio(bytes(640))
+        candidate = voice.tentative
+        assert candidate.number == 2
+        assert voice.turn is reply
+        assert reply.playback_paused
+        assert phone.events[-2]["type"] == "audio.pause"
+        synthesize_more.set()
+        await provider_finished.wait()
+        assert reply.sent == 960
+        phone.auto_ack = True
+        await voice.receive_audio(bytes(640))
+
+        if outcome == "speech":
+            end_of_probe.set()
+            await candidate.task
+            await asyncio.gather(reply.task, return_exceptions=True)
+            kinds = [event["type"] for event in phone.events]
+            assert [kind for kind in kinds if kind.startswith("audio.")] == [
+                "audio.start", "audio.pause", "audio.cancel", "audio.start", "audio.done",
+            ]
+            assert voice.turn is candidate
+            assert reply.sent == 960
+            assert saved == [
+                ("interrupted", "", "realtime_reply"), ("completed", "New reply.", "realtime_reply"),
+            ]
+        else:
+            if candidate.task:
+                voice.receive_playback_receipt({"rid": "1", "samples": reply.sent})
+                await asyncio.sleep(0)
+                assert not reply.task.done()
+                end_of_probe.set()
+                await candidate.task
+            voice.receive_playback_receipt({"rid": "1", "samples": reply.sent})
+            await reply.task
+            audio_events = [event for event in phone.events if event["type"].startswith("audio.")]
+            assert [event["type"] for event in audio_events] == [
+                "audio.start", "audio.pause", "audio.resume", "audio.done",
+            ]
+            assert {event["rid"] for event in audio_events} == {"1"}
+            assert voice.turn is reply
+            assert reply.sent == 1920
+            assert saved == [("completed", "Original reply.", "realtime_reply")]
+            assert ("user", "Real interruption") not in realtime.events
+
+        assert voice.tentative is None
+
+    asyncio.run(asyncio.wait_for(run(), 3))
 
 
 @pytest.mark.parametrize("variant", ["hard bug", "heart bog", "heard bug"])

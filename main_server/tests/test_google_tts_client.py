@@ -74,10 +74,12 @@ def test_google_does_not_play_invalid_or_failed_responses(synthesize):
 
 @pytest.mark.parametrize(("backend", "provider", "base_url", "label"), [
     ("pocket", PocketClient, "http://pocket.test:8090", "Pocket TTS"),
+    ("kokoro", PocketClient, "http://pocket.test:8090", "Kokoro · af_heart"),
     ("google", GoogleTTSClient, GOOGLE_TTS_URL, "Google TTS · en-AU-Chirp3-HD-Gacrux"),
 ])
 def test_voice_session_uses_configured_tts(monkeypatch, backend, provider, base_url, label):
     monkeypatch.setattr(websocket_handler.config, "TTS_BACKEND", backend)
+    monkeypatch.setattr(websocket_handler.config, "KOKORO_TTS_VOICE", "af_heart")
     monkeypatch.setattr(websocket_handler.config, "POCKET_TTS_URL", "http://pocket.test:8090")
     monkeypatch.setattr(websocket_handler.config, "GOOGLE_TTS_API_KEY", "test-key")
     run = AsyncMock()

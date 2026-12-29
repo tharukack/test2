@@ -83,7 +83,8 @@ async def request_patient_info(ws):
 
 
 async def run_voice(
-    ws, realtime, session_id, context, save_turn, save_local, *, dashboard_test=False, lookup_patient=None,
+    ws, realtime, session_id, context, save_turn, save_local, *,
+    dashboard_test=False, lookup_patient=None, pause_barge_in=False,
 ):
     state = ws.app.state
     use_google = config.TTS_BACKEND == "google"
@@ -95,11 +96,14 @@ async def run_voice(
         else:
             tts = PocketClient(http)
             tts_label = "Pocket TTS"
+            if config.TTS_BACKEND == "kokoro":
+                tts_label = f"Kokoro · {config.KOKORO_TTS_VOICE}"
 
         await VoiceSession(
             ws, realtime, tts, SpeechEndpoint(SileroStream(state.silero)),
             state, session_id, context, save_turn, save_local,
             dashboard_test=dashboard_test, lookup_patient=lookup_patient, tts_label=tts_label,
+            pause_barge_in=pause_barge_in,
         ).run()
 
 
@@ -162,7 +166,7 @@ async def dashboard_voice(ws, redis):
             async with record_voice_session(session_id, DASHBOARD_TEST_PATIENT) as (save_turn, save_local):
                 await run_voice(
                     ws, realtime, session_id, {"preferred_name": "Alex"}, save_turn, save_local,
-                    dashboard_test=True,
+                    dashboard_test=True, pause_barge_in=start.get("pauseBargeIn") is True,
                 )
         await ws.close()
     except WebSocketDisconnect:
@@ -238,6 +242,7 @@ async def websocket_endpoint(ws: WebSocket):
                 await run_voice(
                     ws, realtime, session_id, context, save_turn, save_local,
                     lookup_patient=None if test_session else lookup_patient,
+                    pause_barge_in=start.get("pauseBargeIn") is True,
                 )
         await ws.close()
     except WebSocketDisconnect:

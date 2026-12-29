@@ -3,7 +3,7 @@
 Connect to the existing WSS `/ws` with the mobile access token in the `Authorization: Bearer …` header. The first frame identifies the requested patient and mode.
 
 ```json
-{"type":"session.start","version":2,"patientId":"<patient-id>","mode":"voice","patientInfo":true}
+{"type":"session.start","version":2,"patientId":"<patient-id>","mode":"voice","patientInfo":true,"pauseBargeIn":true}
 ```
 
 Bugsy validates the token and verifies access through the HeartBug patient-details endpoint. The patient remains bound to this connection. With `patientInfo: true`, the server sends `request_patient_info` before readiness. The app returns `process_patient_info` with the request's `requestId`, its `patientId` and `deviceId`, and the legacy patient, clinic and app fields in `data`. Before accepting microphone frames, Bugsy adds these fields from `data` to the Realtime conversation as reference data: `firstName`, `lastName`, `preferredName`, `dob`, `enrollmentEndDate`, `referringDoctorName`, and `referringDoctorClinicMobile`.
@@ -17,6 +17,7 @@ A bearer token that matches the server's `AUTH_TEST_BYPASS_TOKEN` starts a voice
 ## Playback and tools
 
 - `audio.start` declares a reply ID `rid` as a decimal string. Each binary reply frame starts with an unsigned 64-bit reply ID and an unsigned 32-bit sample offset in network byte order, followed by little-endian PCM16 at 24 kHz mono. Report cumulative rendered samples with `{"type":"audio.played","rid":"1","samples":1920}`. The server sends `audio.done` once playback is acknowledged. On `audio.cancel`, flush the current reply.
+- Clients that send `pauseBargeIn: true` support `audio.pause` and `audio.resume`. Both events carry the existing `rid`. Pause rendering and retain the queue, sample offset, and resampler state while the microphone keeps running. Resume the same reply if the candidate has no usable transcript. A confirmed interruption still sends `audio.cancel` before the new reply. Clients can omit the flag to use immediate cancellation.
 - On `tool.call`, use the supplied `id`, `turn`, `name`, and `arguments` to invoke the current app handler. Reply with `{"type":"tool.result","id":"<id>","status":"opened","data":{}}`. Supported statuses are `opened`, `completed`, `declined`, `unavailable`, and `failed`. The server ignores stale or duplicate results.
 - Send `{"type":"guidance","enabled":true}` for an active guided yes/no flow and clear it when the flow exits. Send local spoken messages with `history.local` and a `text` field. Send `session.end` to finish the current session. On reconnect, start a fresh session.
 

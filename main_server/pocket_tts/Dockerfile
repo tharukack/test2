@@ -1,6 +1,6 @@
 FROM python:3.12.13-slim-bookworm
 ENV PYTHONUNBUFFERED=1 PYTHONPATH=/app HF_HOME=/cache/huggingface CUDA_VISIBLE_DEVICES=""
-RUN apt-get update && apt-get install -y --no-install-recommends git libsndfile1 libgomp1 \
+RUN apt-get update && apt-get install -y --no-install-recommends git libsndfile1 libgomp1 espeak-ng \
     && rm -rf /var/lib/apt/lists/*
 ARG POCKET_REV=e6d97d446bb145d0f188088e8f589753354ffe09
 COPY requirements.txt /tmp/requirements.txt

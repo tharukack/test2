@@ -1,4 +1,4 @@
-"""Pocket TTS CPU model, its private HTTP streaming service, and benchmark."""
+"""CPU voices, their private HTTP streaming service, and benchmark."""
 
 import argparse
 from collections import OrderedDict
@@ -18,6 +18,13 @@ LOG = logging.getLogger(__name__)
 REQUEST_ID = re.compile(r"[0-9a-f]{32}")
 
 
+def pcm16(samples):
+    return (
+        samples.detach().float().clamp(-1, 1).mul(32767).round()
+        .short().numpy().astype("<i2", copy=False).tobytes()
+    )
+
+
 class PocketVoice:
     def __init__(self, config):
         import torch
@@ -32,15 +39,40 @@ class PocketVoice:
                 "Reference WAV requires the gated Pocket TTS checkpoint. Accept its terms and provide HF_TOKEN"
             )
         self.state = self.model.get_state_for_audio_prompt(config.conditioning, truncate=True)
+        self.label = f"Pocket TTS · {config.conditioning}"
 
     def generate(self, phrase, stop):
         # Keep consuming an interrupted stream so Pocket joins both of its inference threads.
         for samples in self.model.generate_audio_stream(self.state, phrase, stop=stop):
             if not stop.is_set():
-                yield (
-                    samples.detach().float().clamp(-1, 1).mul(32767).round()
-                    .short().numpy().astype("<i2", copy=False).tobytes()
-                )
+                yield pcm16(samples)
+
+
+class KokoroVoice:
+    def __init__(self, config):
+        if not re.fullmatch(r"[ab][fm]_[a-z0-9]+", config.kokoro_voice):
+            raise ValueError("KOKORO_TTS_VOICE must be an American or British English Kokoro preset")
+
+        import torch
+        from kokoro import KPipeline
+
+        torch.set_num_threads(config.threads)
+        self.voice = config.kokoro_voice
+        self.pipeline = KPipeline(lang_code=self.voice[0], repo_id="hexgrad/Kokoro-82M", device="cpu")
+        self.pipeline.load_voice(self.voice)
+        self.label = f"Kokoro · {self.voice}"
+
+    def generate(self, phrase, stop):
+        if stop.is_set():
+            return
+        for _, _, samples in self.pipeline(phrase, voice=self.voice):
+            # Kokoro runs inference one segment at a time.
+            if stop.is_set():
+                break
+            if samples is not None and samples.numel():
+                yield pcm16(samples)
+            if stop.is_set():
+                break
 
 
 class SynthServer(ThreadingHTTPServer):
@@ -154,20 +186,22 @@ class SynthHandler(BaseHTTPRequestHandler):
                 samples += len(pcm) // 2
                 try:
                     for offset in range(0, len(pcm), 3840):
+                        if stop.is_set():
+                            break
                         self.wfile.write(record(b"A", pcm[offset:offset + 3840]))
                     self.wfile.flush()
                 except OSError:
                     stop.set()  # drain the Pocket generator before another request is admitted
         except Exception:
-            LOG.exception("Pocket TTS generation failed")
-            self.wfile.write(json_record(b"E", {"message": "Pocket TTS generation failed"}))
+            LOG.exception("%s generation failed", self.server.voice.label)
+            self.wfile.write(json_record(b"E", {"message": "Local TTS generation failed"}))
             return
         elapsed = (monotonic() - start) * 1000
         duration = samples * 1000 / PCM_RATE
         data = {"compute_first_ms": first, "generation_ms": elapsed, "audio_ms": duration,
                 "rtf": elapsed / duration if duration else None, "cancelled": stop.is_set()}
         self.wfile.write(json_record(b"D", data))
-        LOG.info("Pocket synthesis %s", data)
+        LOG.info("%s synthesis %s", self.server.voice.label, data)
 
 
 def benchmark(voice, repeat):
@@ -186,7 +220,7 @@ def benchmark(voice, repeat):
                 first = (monotonic() - start) * 1000
             samples += len(pcm) // 2
         if first is None or not samples:
-            raise RuntimeError("Pocket TTS returned no audio")
+            raise RuntimeError(f"{voice.label} returned no audio")
         rtf = (monotonic() - start) / (samples / PCM_RATE)
         if index:
             firsts.append(first)
@@ -204,7 +238,8 @@ def main():
     parser.add_argument("action", nargs="?", choices=("serve", "preload", "benchmark"), default="serve")
     parser.add_argument("--repeat", type=int, default=9, choices=range(1, 101), metavar="1..100")
     args = parser.parse_args()
-    voice = PocketVoice(VoiceConfig.read())
+    config = VoiceConfig.read()
+    voice = KokoroVoice(config) if config.backend == "kokoro" else PocketVoice(config)
     if args.action == "preload":
         return
     if args.action == "benchmark":
@@ -219,7 +254,7 @@ def main():
             server.stop_active()
             Thread(target=server.shutdown, daemon=True).start()
         signal.signal(signal.SIGTERM, stop)
-        LOG.info("Pocket TTS ready at 24 kHz")
+        LOG.info("%s ready at 24 kHz", voice.label)
         server.serve_forever()
         server.idle.wait(5)
 

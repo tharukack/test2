@@ -44,8 +44,8 @@ async def _stale_db_session_cleanup_loop():
 
 @asynccontextmanager
 async def lifespan(app):
-    if config.TTS_BACKEND not in {"pocket", "google"}:
-        raise RuntimeError("TTS_BACKEND must be pocket or google")
+    if config.TTS_BACKEND not in {"pocket", "kokoro", "google"}:
+        raise RuntimeError("TTS_BACKEND must be pocket, kokoro, or google")
     if config.TTS_BACKEND == "google" and not config.GOOGLE_TTS_API_KEY:
         raise RuntimeError("GOOGLE_TTS_API_KEY is required when TTS_BACKEND=google")
     logger.info("Voice TTS backend=%s", config.TTS_BACKEND)

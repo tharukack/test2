@@ -64,6 +64,8 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-WARNING}
       DB_HOST: db
       DB_PORT: 5432
+      TTS_BACKEND: ${TTS_BACKEND:-pocket}
+      KOKORO_TTS_VOICE: ${KOKORO_TTS_VOICE:-af_heart}
       OMP_NUM_THREADS: "1"
       MKL_NUM_THREADS: "1"
       ASR_REDIS_HOST: ${ASR_REDIS_HOST:-asr_redis}
@@ -91,6 +93,8 @@ services:
     restart: unless-stopped
     environment:
       HF_HUB_OFFLINE: "1"
+      TTS_BACKEND: ${TTS_BACKEND:-pocket}
+      KOKORO_TTS_VOICE: ${KOKORO_TTS_VOICE:-af_heart}
       TTS_VOICE: ${TTS_VOICE:-alba}
       TTS_CPU_THREADS: ${TTS_CPU_THREADS:-2}
     volumes:

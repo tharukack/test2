@@ -1,6 +1,7 @@
 """One authenticated mobile voice session and its interruptible turn pipeline."""
 
 import asyncio
+from collections import deque
 from dataclasses import dataclass, field
 import json
 import logging
@@ -22,6 +23,7 @@ keyword_corrector = KeywordCorrector()
 MIC_FRAME_BYTES = 640
 AUDIO_HEADER = struct.Struct("!QI")
 MAX_BUFFERED_SAMPLES = 5760  # 240 ms of 24 kHz playback
+MAX_PAUSED_PCM_CHUNKS = 512  # At most 2 MiB of one pending phrase.
 MAX_TOOL_ROUNDS = 3
 MOBILE_TOOL_TIMEOUT = 15
 PHRASE_LIMIT = 240
@@ -57,6 +59,7 @@ class Turn:
     phrases: list[tuple[int, str]] = field(default_factory=list)
     receipt: asyncio.Event = field(default_factory=asyncio.Event)
     audio_started: bool = False
+    playback_paused: bool = False
     speech_ended: float = 0
     first_text: float = 0
     first_audio: float = 0
@@ -71,7 +74,7 @@ class Turn:
 
 class VoiceSession:
     def __init__(self, mobile, realtime, tts, endpoint, state, session_id, context, save_turn, save_local,
-                 *, dashboard_test=False, lookup_patient=None, tts_label="Pocket TTS"):
+                 *, dashboard_test=False, lookup_patient=None, tts_label="Pocket TTS", pause_barge_in=False):
         self.mobile = mobile
         self.realtime = realtime
         self.tts = tts
@@ -85,6 +88,10 @@ class VoiceSession:
         self.save_local = save_local
         self.dashboard_test = dashboard_test
         self.turn = Turn(0)
+        self.turn_number = 0
+        self.pause_barge_in = pause_barge_in
+        self.tentative: Turn | None = None
+        self.turn_lock = asyncio.Lock()
         self.guided = False
         self.pipeline = asyncio.Lock()
         self.send_lock = asyncio.Lock()
@@ -115,7 +122,9 @@ class VoiceSession:
             capture.cancel()
             finished.cancel()
             await asyncio.gather(capture, finished, return_exceptions=True)
-            await self.interrupt(self.turn, notify=False)
+            async with self.turn_lock:
+                self.cancel_tentative()
+                await self.interrupt(self.turn, notify=False)
             await asyncio.gather(*self.jobs, return_exceptions=True)
 
     async def receive(self):
@@ -131,8 +140,10 @@ class VoiceSession:
             event = control(packet.get("text"))
             kind = event["type"]
             if kind == "session.end":
-                await self.interrupt(self.turn)
-                await self.send("session.ended")
+                async with self.turn_lock:
+                    self.cancel_tentative()
+                    await self.interrupt(self.turn)
+                    await self.send("session.ended")
                 return
             if kind == "audio.played":
                 self.receive_playback_receipt(event)
@@ -155,19 +166,78 @@ class VoiceSession:
         if len(pcm) != MIC_FRAME_BYTES or self.credit < 1:
             raise ValueError("Invalid microphone stream")
         self.credit -= 1
-        for kind, audio in await asyncio.to_thread(self.endpoint.feed, pcm):
-            if kind == "started":
+        turn = self.turn
+        playback_active = not turn.interrupted and not turn.playback_paused and turn.sent > turn.played
+        events = await asyncio.to_thread(self.endpoint.feed, pcm, playback_active=playback_active)
+        for kind, audio in events:
+            async with self.turn_lock:
+                if kind == "started":
+                    await self.start_utterance()
+                else:
+                    turn = self.tentative or self.turn
+                    turn.speech_ended = monotonic()
+                    await self.send("user.speech.ended", turn=turn.number)
+                    if audio:
+                        run_turn = self.check_barge_in if self.tentative is turn else self.process
+                        turn.task = asyncio.create_task(run_turn(turn, audio))
+                        self.jobs.add(turn.task)
+                        turn.task.add_done_callback(self.jobs.discard)
+                    elif self.tentative is turn:
+                        self.tentative = None
+                        await self.resume_reply()
+
+    async def start_utterance(self):
+        self.turn_number += 1
+        candidate = Turn(self.turn_number)
+        reply = self.turn
+        if self.tentative is not None:
+            # A newer utterance supersedes an unconfirmed interruption.
+            self.cancel_tentative()
+            self.tentative = candidate
+        elif self.pause_barge_in and reply.sent > reply.played and not reply.settled and not reply.interrupted:
+            self.tentative = candidate
+            reply.playback_paused = True
+            reply.receipt.set()
+            await self.send("audio.pause", rid=str(reply.number), turn=reply.number)
+        else:
+            await self.interrupt(reply)
+            self.turn = candidate
+        await self.send("user.speech.started", turn=candidate.number)
+
+    def cancel_tentative(self):
+        turn = self.tentative
+        self.tentative = None
+        if turn is not None and turn.task is not None:
+            turn.task.cancel()
+
+    async def resume_reply(self):
+        reply = self.turn
+        await self.send("audio.resume", rid=str(reply.number), turn=reply.number)
+        reply.playback_paused = False
+        reply.receipt.set()
+
+    async def check_barge_in(self, turn, pcm):
+        # Transcribe before taking the reply lock so the paused reply retains its state.
+        try:
+            turn.transcript = await self.transcribe(turn, pcm)
+            turn.asr_finished = monotonic()
+        except Exception as error:
+            log.warning("Barge-in transcription failed turn=%d kind=%s", turn.number, type(error).__name__)
+
+        try:
+            async with self.turn_lock:
+                if self.tentative is not turn:
+                    return
+                self.tentative = None
+                if not turn.transcript:
+                    await self.resume_reply()
+                    return
                 await self.interrupt(self.turn)
-                self.turn = Turn(self.turn.number + 1)
-                await self.send("user.speech.started", turn=self.turn.number)
-            else:
-                turn = self.turn
-                turn.speech_ended = monotonic()
-                await self.send("user.speech.ended", turn=turn.number)
-                if audio:
-                    turn.task = asyncio.create_task(self.process(turn, audio))
-                    self.jobs.add(turn.task)
-                    turn.task.add_done_callback(self.jobs.discard)
+                self.turn = turn
+        except (OSError, WebSocketDisconnect):
+            self.finished.set()
+            return
+        await self.process(turn, pcm)
 
     async def interrupt(self, turn, *, notify=True):
         if turn.task is None or turn.task.done() or turn.interrupted or turn.settled:
@@ -218,8 +288,9 @@ class VoiceSession:
     async def process(self, turn, pcm):
         async with self.pipeline:
             try:
-                turn.transcript = await self.transcribe(turn, pcm)
-                turn.asr_finished = monotonic()
+                if not turn.asr_finished:
+                    turn.transcript = await self.transcribe(turn, pcm)
+                    turn.asr_finished = monotonic()
                 if not turn.transcript:
                     return
                 if self.dashboard_test:
@@ -497,20 +568,26 @@ class VoiceSession:
     async def speak_phrase(self, turn, phrase):
         first_pcm_at = None
         playback_wait = 0.0
+        deferred_pcm: deque[bytes] = deque()
 
-        async def play(pcm):
-            nonlocal first_pcm_at, playback_wait
+        async def send_pcm(pcm, *, defer_if_paused=False):
+            nonlocal playback_wait
             samples = len(pcm) // 2
             wait_started = monotonic()
-            if first_pcm_at is None:
-                first_pcm_at = wait_started
             try:
-                await self.wait_for_playback(turn, max(0, turn.sent + samples - MAX_BUFFERED_SAMPLES))
+                ready = await self.wait_for_playback(
+                    turn, max(0, turn.sent + samples - MAX_BUFFERED_SAMPLES),
+                    defer_if_paused=defer_if_paused,
+                )
             finally:
                 playback_wait += monotonic() - wait_started
+            if not ready:
+                return False
             async with self.send_lock:
                 if turn.interrupted:
                     raise asyncio.CancelledError
+                if defer_if_paused and turn.playback_paused:
+                    return False
                 if not turn.audio_started:
                     await self.mobile.send_json({"type": "audio.start", "rid": str(turn.number), "turn": turn.number})
                     turn.audio_started = True
@@ -518,11 +595,28 @@ class VoiceSession:
                 offset = turn.sent
                 turn.sent += samples
                 await self.mobile.send_bytes(AUDIO_HEADER.pack(turn.number, offset) + pcm)
+            return True
+
+        async def play(pcm):
+            nonlocal first_pcm_at
+            if first_pcm_at is None:
+                first_pcm_at = monotonic()
+            while deferred_pcm and await send_pcm(deferred_pcm[0], defer_if_paused=True):
+                deferred_pcm.popleft()
+            if not deferred_pcm and await send_pcm(pcm, defer_if_paused=True):
+                return
+            # Keep reading the current TTS response during a pause so the provider
+            # can finish the phrase and release its worker without waiting on the app.
+            if len(deferred_pcm) >= MAX_PAUSED_PCM_CHUNKS:
+                await send_pcm(deferred_pcm.popleft())
+            deferred_pcm.append(pcm)
 
         status = "failed"
         requested_at = monotonic()
         try:
             await self.tts.synthesize(phrase, play)
+            while deferred_pcm:
+                await send_pcm(deferred_pcm.popleft())
             status = "completed"
         except asyncio.CancelledError:
             status = "cancelled"
@@ -541,11 +635,19 @@ class VoiceSession:
         if self.dashboard_test:
             await self.send("reply.text", rid=str(turn.number), text=" ".join(text for _, text in turn.phrases))
 
-    async def wait_for_playback(self, turn, minimum):
-        async with asyncio.timeout(6):
-            while turn.played < minimum:
+    async def wait_for_playback(self, turn, minimum, *, defer_if_paused=False):
+        loop = asyncio.get_running_loop()
+        paused = False
+        async with asyncio.timeout(6) as timeout:
+            while turn.playback_paused or turn.played < minimum:
+                if defer_if_paused and turn.playback_paused:
+                    return False
+                if paused != turn.playback_paused:
+                    paused = turn.playback_paused
+                    timeout.reschedule(None if paused else loop.time() + 6)
                 turn.receipt.clear()
                 await turn.receipt.wait()
+        return True
 
     def log_timing(self, turn):
         if not turn.speech_ended:

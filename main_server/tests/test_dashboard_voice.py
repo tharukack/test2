@@ -60,8 +60,9 @@ def test_dashboard_test_ticket_is_single_use_and_isolated(monkeypatch):
         opened.append(True)
         yield object()
 
-    async def run(ws, realtime, session_id, context, save_turn, save_local, *, dashboard_test):
+    async def run(ws, realtime, session_id, context, save_turn, save_local, *, dashboard_test, pause_barge_in):
         assert dashboard_test is True
+        assert pause_barge_in is True
         assert context == {"preferred_name": "Alex"}
         assert session_id in voice.LIVE_RECORDED_SESSIONS
         recorder.start_session.assert_awaited_once_with(session_id, "test:dashboard")
@@ -77,7 +78,7 @@ def test_dashboard_test_ticket_is_single_use_and_isolated(monkeypatch):
         with client.websocket_connect("/ws", subprotocols=[PROTOCOL], headers={"Origin": origin}) as ws:
             assert ws.accepted_subprotocol == PROTOCOL
             ws.send_json({"type": "session.start", "version": 2, "ticket": candidate,
-                          "mode": mode, "patientId": "unrelated"})
+                          "mode": mode, "patientId": "unrelated", "pauseBargeIn": True})
             return ws.receive_json()
 
     signed = ticket()
@@ -137,7 +138,8 @@ def test_mobile_seeds_only_selected_patient_fields_before_voice_ready(monkeypatc
     async def open_realtime(*args):
         yield realtime
 
-    async def run(ws, realtime, session_id, context, save_turn, save_local, *, lookup_patient):
+    async def run(ws, realtime, session_id, context, save_turn, save_local, *, lookup_patient, pause_barge_in):
+        assert pause_barge_in is False
         assert realtime.add_text.await_count == 1
         assert context["preferred_name"] == "Alex"
         assert context["clinic_phone"] == "+61 2 5550 0100"
@@ -204,7 +206,8 @@ def test_debug_bearer_opens_voice_without_heartbug_auth_or_patient_history(monke
     async def open_realtime(*args):
         yield realtime
 
-    async def run(ws, realtime, session_id, context, save_turn, save_local, *, lookup_patient):
+    async def run(ws, realtime, session_id, context, save_turn, save_local, *, lookup_patient, pause_barge_in):
+        assert pause_barge_in is False
         assert context == {"preferred_name": "Test Patient"}
         assert lookup_patient is None
         assert session_id in voice.LIVE_RECORDED_SESSIONS

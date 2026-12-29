@@ -41,6 +41,7 @@ class BugsyPlayback extends AudioWorkletProcessor {
     this.clips = new Map();
     this.cut = new Set();
     this.floor = 0n;
+    this.pausedRid = null;
     this.underruns = 0;
     this.blocks = 0;
     this.port.onmessage = ({data}) => this.receive(data);
@@ -56,10 +57,22 @@ class BugsyPlayback extends AudioWorkletProcessor {
           this.clips.delete(rid);
         }
       }
+      if (this.pausedRid !== null && this.rejected(this.pausedRid)) this.pausedRid = null;
       this.port.postMessage({type: "cancelled", interrupted, frame: currentFrame, detected: msg.detected});
       return;
     }
     if (this.rejected(msg.rid)) return;
+    if (msg.type === "pause") {
+      this.pausedRid = msg.rid;
+      const clip = this.clips.get(msg.rid);
+      if (clip) this.port.postMessage({type: "progress", rid: msg.rid, samples: clip.consumed,
+        queueMs: 1000 * this.depth() / this.rate, underruns: this.underruns});
+      return;
+    }
+    if (msg.type === "resume") {
+      if (this.pausedRid === msg.rid) this.pausedRid = null;
+      return;
+    }
     if (msg.type === "end") {
       const clip = this.clips.get(msg.rid);
       if (clip) clip.ended = true;
@@ -94,6 +107,7 @@ class BugsyPlayback extends AudioWorkletProcessor {
     const first = this.clips.entries().next();
     if (first.done) return true;
     const [rid, clip] = first.value;
+    if (this.pausedRid === rid) return true;
     for (let i = 0; i < output.length; i++) {
       if (!clip.rendering && (clip.queued >= this.prime || (clip.ended && clip.queued))) {
         clip.rendering = true;

@@ -1,4 +1,4 @@
-"""Private Pocket TTS streaming client."""
+"""Streaming client for the private local TTS worker."""
 
 import asyncio
 import struct
@@ -33,7 +33,7 @@ class PocketClient:
                         finished = True
                         return
                 if monotonic() >= deadline:
-                    raise SynthesisError("Pocket TTS is busy")
+                    raise SynthesisError("Local TTS worker is busy")
                 await asyncio.sleep(0.08)
         finally:
             if not finished:
@@ -50,7 +50,7 @@ class PocketClient:
             while len(pending) >= RECORD.size:
                 kind, size = RECORD.unpack_from(pending)
                 if size > 16_384:
-                    raise SynthesisError("Invalid Pocket TTS frame")
+                    raise SynthesisError("Invalid local TTS frame")
                 end = RECORD.size + size
                 if len(pending) < end:
                     break
@@ -59,7 +59,7 @@ class PocketClient:
                 if kind == b"D" and played:
                     return
                 if kind != b"A" or not 0 < size <= 3840 or size % 2:
-                    raise SynthesisError("Pocket TTS did not return valid audio")
+                    raise SynthesisError("Local TTS did not return valid audio")
                 played = True
                 await play(payload)
-        raise SynthesisError("Pocket TTS stopped before completing the phrase")
+        raise SynthesisError("Local TTS worker stopped before completing the phrase")
