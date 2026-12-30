@@ -14,6 +14,8 @@ After the server returns `session.ready`, send binary frames of exactly 640 byte
 
 A bearer token that matches the server's `AUTH_TEST_BYPASS_TOKEN` starts a voice test without refreshing the token or querying HeartBug for patient details. The session can use the permitted fields provided in `process_patient_info`. Debug sessions have no patient history or server-side patient lookup, and debug transcript sync returns an empty batch.
 
+For mobile demo resume, include `"demoResumeToken": null` in the first `session.start`. Keep the opaque `demoResumeToken` returned in `session.ready` in app memory, and send it with the same demo patient ID on reconnect. Each successful connection returns a replacement token. The server uses the existing 10-minute reuse window. Clients that omit the field start a fresh conversation.
+
 ## Playback and tools
 
 - `audio.start` declares a reply ID `rid` as a decimal string. Each binary reply frame starts with an unsigned 64-bit reply ID and an unsigned 32-bit sample offset in network byte order, followed by little-endian PCM16 at 24 kHz mono. Report cumulative rendered samples with `{"type":"audio.played","rid":"1","samples":1920}`. The server sends `audio.done` once playback is acknowledged. On `audio.cancel`, flush the current reply.
@@ -22,7 +24,7 @@ A bearer token that matches the server's `AUTH_TEST_BYPASS_TOKEN` starts a voice
 - For `contact_clinic` and `emergency`, the app speaks the dialer prompt and sends it as `history.local` before returning the tool result. The server sends `session.ended` when the clinic dialer opens or after the app handles the emergency dialer request.
 - For `stop`, the server streams the closing line and waits for its playback receipt before sending the tool call with empty arguments. If synthesis or playback fails, the server still sends the tool call. The app stops capture and returns the result. The server sends `session.ended` after a successful result.
 - Send `{"type":"guidance","enabled":true}` for an active guided yes/no flow and clear it when the flow exits. Send local spoken messages with `history.local` and a `text` field. Send `session.end` to close the mobile voice connection.
-- A verified patient who reconnects within 10 minutes can keep the live OpenAI conversation on the same backend process. The server authenticates each mobile connection and may reply with `session.ready` directly when reusing the conversation. Each mobile connection starts with fresh audio and tool state. After 10 minutes, or if OpenAI has closed the WebSocket, the server starts a new conversation. Dashboard and test-bearer connections always start fresh.
+- A verified patient who reconnects within 10 minutes can keep the live OpenAI conversation on the same backend process. The server authenticates each mobile connection and may reply with `session.ready` directly when reusing the conversation. Each mobile connection starts with fresh audio and tool state. After 10 minutes, or if OpenAI has closed the WebSocket, the server starts a new conversation. Dashboard connections start fresh.
 
 ## Transcript sync
 

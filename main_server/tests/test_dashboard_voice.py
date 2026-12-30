@@ -142,8 +142,11 @@ def test_mobile_seeds_only_selected_patient_fields_before_voice_ready(monkeypatc
     async def open_realtime(*args):
         yield realtime
 
-    async def run(ws, realtime, session_id, context, save_turn, save_local, *, lookup_patient, pause_barge_in):
+    async def run(
+        ws, realtime, session_id, context, save_turn, save_local, *, lookup_patient, pause_barge_in, demo_resume_token,
+    ):
         assert pause_barge_in is False
+        assert demo_resume_token is None
         assert realtime.add_text.await_count == 1
         assert context["preferred_name"] == "Alex"
         assert context["clinic_phone"] == "+61 2 5550 0100"
@@ -210,8 +213,11 @@ def test_debug_bearer_opens_voice_without_heartbug_auth_or_patient_history(monke
     async def open_realtime(*args):
         yield realtime
 
-    async def run(ws, realtime, session_id, context, save_turn, save_local, *, lookup_patient, pause_barge_in):
+    async def run(
+        ws, realtime, session_id, context, save_turn, save_local, *, lookup_patient, pause_barge_in, demo_resume_token,
+    ):
         assert pause_barge_in is False
+        assert demo_resume_token is None
         assert context == {"preferred_name": "Test Patient"}
         assert lookup_patient is None
         assert session_id in voice.LIVE_RECORDED_SESSIONS
@@ -392,6 +398,96 @@ def test_authenticated_mobile_reuses_only_its_healthy_realtime_session(monkeypat
 
     assert len(closed) == len(opened) == 4
     assert authorized.await_count == 6
+
+
+def test_demo_voice_resume_is_bound_to_phone_token_and_patient(monkeypatch):
+    now = 1000
+    monkeypatch.setattr(realtime_session_cache, "monotonic", lambda: now)
+    monkeypatch.setattr(voice.rate_limit, "enabled", False)
+    monkeypatch.setattr(voice.auth, "bypass_token", SECRET.encode())
+    authorize = AsyncMock(return_value=None)
+    monkeypatch.setattr(voice.auth, "authorized_patient_context", authorize)
+    monkeypatch.setattr(voice, "logger_db", AsyncMock(spec=voice.logger_db))
+    opened, connections = [], []
+
+    @asynccontextmanager
+    async def lifespan(app):
+        app.state.realtime_sessions = RealtimeSessionCache()
+        try:
+            yield
+        finally:
+            await app.state.realtime_sessions.aclose()
+
+    @asynccontextmanager
+    async def open_realtime(*args):
+        realtime = voice.RealtimeSession(SimpleNamespace(state=State.OPEN))
+        realtime.reader = asyncio.create_task(asyncio.Event().wait())
+        realtime.add_text = AsyncMock()
+        opened.append(realtime)
+        try:
+            yield realtime
+        finally:
+            realtime.reader.cancel()
+            await asyncio.gather(realtime.reader, return_exceptions=True)
+
+    async def run(ws, realtime, session_id, context, save_turn, save_local, *, lookup_patient,
+                  pause_barge_in, demo_resume_token):
+        assert lookup_patient is None
+        connections.append((realtime, context))
+        await VoiceSession(
+            ws, realtime, None, None, None, session_id, context, save_turn, save_local,
+            demo_resume_token=demo_resume_token,
+        ).run()
+
+    app = FastAPI(lifespan=lifespan)
+    app.include_router(voice.router)
+    monkeypatch.setattr(voice.RealtimeSession, "open", open_realtime)
+    monkeypatch.setattr(voice, "run_voice", run)
+
+    def connect(client, patient, resume_token, *, fresh, name=None):
+        with client.websocket_connect("/ws", headers={"Authorization": f"Bearer {SECRET}"}) as ws:
+            ws.send_json({"type": "session.start", "version": 2, "mode": "voice", "patientId": patient,
+                          "patientInfo": True, "demoResumeToken": resume_token})
+            event = ws.receive_json()
+            if fresh:
+                assert event["type"] == "request_patient_info"
+                ws.send_json({"type": "process_patient_info", "requestId": event["requestId"],
+                              "data": {"preferredName": name}})
+                event = ws.receive_json()
+            assert event["type"] == "session.ready"
+            replacement = event["demoResumeToken"]
+            assert len(replacement) == 43 and replacement != resume_token
+            ws.send_json({"type": "session.end"})
+            assert ws.receive_json() == {"type": "session.ended"}
+            with pytest.raises(WebSocketDisconnect) as ended:
+                ws.receive_json()
+            assert ended.value.code == 1000
+            return replacement
+
+    with TestClient(app) as client:
+        first = connect(client, "demo", None, fresh=True, name="Phone One")
+        second = connect(client, "demo", None, fresh=True, name="Phone Two")
+        assert first != second
+        assert connections == [
+            (opened[0], {"preferred_name": "Phone One"}),
+            (opened[1], {"preferred_name": "Phone Two"}),
+        ]
+
+        connect(client, "different-demo", first, fresh=True, name="Other Patient")
+        now += 599
+        first_rotated = connect(client, "demo", first, fresh=False)
+        assert connections[-1] == (opened[0], {"preferred_name": "Phone One"})
+        opened[0].add_text.assert_awaited_once()
+
+        connect(client, "demo", first, fresh=True, name="New Conversation")
+        assert connections[-1][0] is not opened[0]
+        connect(client, "demo", second, fresh=False)
+        assert connections[-1] == (opened[1], {"preferred_name": "Phone Two"})
+
+        now += 600
+        connect(client, "demo", first_rotated, fresh=True, name="Expired Conversation")
+        assert connections[-1][0] is not opened[0]
+        authorize.assert_not_awaited()
 
 
 def test_idle_realtime_closes_without_a_mobile_reconnect():

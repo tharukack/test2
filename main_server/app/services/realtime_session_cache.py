@@ -28,8 +28,8 @@ class RealtimeSessionCache:
         self.idle: dict[str, IdleSession] = {}
         self.expirations: set[asyncio.Task] = set()
 
-    async def take(self, patient: str) -> IdleSession | None:
-        session = self.idle.pop(patient, None)
+    async def take(self, key: str) -> IdleSession | None:
+        session = self.idle.pop(key, None)
         if session is None:
             return None
         session.expiry.cancel()
@@ -38,18 +38,17 @@ class RealtimeSessionCache:
         await session.resources.aclose()
         return None
 
-    def keep(self, patient: str, realtime: RealtimeSession, resources: AsyncExitStack, app_fields: dict):
-        # The mobile handler owns the patient's active slot until it releases this connection.
+    def keep(self, key: str, realtime: RealtimeSession, resources: AsyncExitStack, app_fields: dict):
         session = IdleSession(realtime, resources, app_fields, monotonic() + self.idle_seconds)
-        expiry = session.expiry = asyncio.create_task(self._expire(patient, session))
-        self.idle[patient] = session
+        expiry = session.expiry = asyncio.create_task(self._expire(key, session))
+        self.idle[key] = session
         self.expirations.add(expiry)
         expiry.add_done_callback(self.expirations.discard)
 
-    async def _expire(self, patient: str, session: IdleSession):
+    async def _expire(self, key: str, session: IdleSession):
         await asyncio.wait({session.realtime.reader}, timeout=max(0, session.expires_at - monotonic()))
-        if self.idle.get(patient) is session:
-            del self.idle[patient]
+        if self.idle.get(key) is session:
+            del self.idle[key]
             try:
                 await session.resources.aclose()
             except Exception as error:

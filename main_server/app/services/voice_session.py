@@ -88,7 +88,8 @@ class StickerConfirmation:
 
 class VoiceSession:
     def __init__(self, mobile, realtime, tts, endpoint, state, session_id, context, save_turn, save_local,
-                 *, dashboard_test=False, lookup_patient=None, tts_label="Pocket TTS", pause_barge_in=False, classify_agreement=None):
+                 *, dashboard_test=False, lookup_patient=None, tts_label="Pocket TTS", pause_barge_in=False,
+                 classify_agreement=None, demo_resume_token=None):
         self.mobile = mobile
         self.realtime = realtime
         self.tts = tts
@@ -101,6 +102,7 @@ class VoiceSession:
         self.save_turn = save_turn
         self.save_local = save_local
         self.dashboard_test = dashboard_test
+        self.demo_resume_token = demo_resume_token
         self.turn = Turn(0)
         self.turn_number = 0
         self.pause_barge_in = pause_barge_in
@@ -125,8 +127,10 @@ class VoiceSession:
             await self.mobile.send_json({"type": kind, **fields})
 
     async def run(self):
-        labels = {"thinker": Config.OPEN_AI_REALTIME_MODEL, "tts": self.tts_label} if self.dashboard_test else {}
-        await self.send("session.ready", version=2, input_sample_rate=16_000, output_sample_rate=24_000, **labels)
+        details = {"thinker": Config.OPEN_AI_REALTIME_MODEL, "tts": self.tts_label} if self.dashboard_test else {}
+        if self.demo_resume_token is not None:
+            details["demoResumeToken"] = self.demo_resume_token
+        await self.send("session.ready", version=2, input_sample_rate=16_000, output_sample_rate=24_000, **details)
         capture = asyncio.create_task(self.receive())
         finished = asyncio.create_task(self.finished.wait())
         try:

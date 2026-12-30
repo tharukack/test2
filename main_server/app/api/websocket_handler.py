@@ -4,6 +4,8 @@ import asyncio
 from contextlib import AsyncExitStack, asynccontextmanager
 import json
 import logging
+import re
+from secrets import token_urlsafe
 from uuid import UUID, uuid4
 
 import httpx
@@ -12,7 +14,7 @@ from redis.exceptions import RedisError
 from websockets.exceptions import WebSocketException
 
 from app.core.config import Config
-from app.services.auth_service import AuthService
+from app.services.auth_service import PATIENT_ID, AuthService
 from app.services.dashboard_voice_ticket import PROTOCOL, redeem_dashboard_voice_ticket
 from app.services.google_tts_client import GOOGLE_TTS_URL, GOOGLE_TTS_VOICE, GoogleTTSClient
 from app.services.pocket_client import PocketClient
@@ -39,6 +41,7 @@ LIVE_RECORDED_SESSIONS: set[UUID] = set()
 # The colon keeps these identifiers outside the namespace of authenticated HeartBug patients.
 DASHBOARD_TEST_PATIENT = "test:dashboard"
 DEBUG_TEST_PATIENT = "test:debug-bearer"
+DEMO_RESUME_TOKEN = re.compile(r"[A-Za-z0-9_-]{43}")
 
 
 def _extract_bearer_token(header: str | None) -> str | None:
@@ -84,7 +87,7 @@ async def request_patient_info(ws):
 
 async def run_voice(
     ws, realtime, session_id, context, save_turn, save_local, *,
-    dashboard_test=False, lookup_patient=None, pause_barge_in=False,
+    dashboard_test=False, lookup_patient=None, pause_barge_in=False, demo_resume_token=None,
 ):
     state = ws.app.state
     use_google = config.TTS_BACKEND == "google"
@@ -103,7 +106,7 @@ async def run_voice(
             ws, realtime, tts, SpeechEndpoint(SileroStream(state.silero)),
             state, session_id, context, save_turn, save_local,
             dashboard_test=dashboard_test, lookup_patient=lookup_patient, tts_label=tts_label,
-            pause_barge_in=pause_barge_in,
+            pause_barge_in=pause_barge_in, demo_resume_token=demo_resume_token,
             classify_agreement=getattr(state, "classify_agreement", None) if not dashboard_test else None,
         ).run()
 
@@ -224,8 +227,21 @@ async def websocket_endpoint(ws: WebSocket):
         async def lookup_patient():
             return await auth.authorized_patient_context(token, patient)
 
-        cache = None if test_session else ws.app.state.realtime_sessions
-        cached = await cache.take(patient) if cache is not None else None
+        demo_resume_token = None
+        reuse_key = keep_key = None if test_session else patient
+        if (
+            test_session and "demoResumeToken" in start
+            and isinstance(patient, str) and PATIENT_ID.fullmatch(patient)
+        ):
+            # The shared test bearer and demo patient ID do not identify an individual phone.
+            demo_resume_token = token_urlsafe(32)
+            prefix = f"{DEBUG_TEST_PATIENT}:{patient}:"
+            keep_key = prefix + demo_resume_token
+            old_token = start["demoResumeToken"]
+            if isinstance(old_token, str) and DEMO_RESUME_TOKEN.fullmatch(old_token):
+                reuse_key = prefix + old_token
+
+        cached = await ws.app.state.realtime_sessions.take(reuse_key) if reuse_key is not None else None
         async with (cached.resources if cached is not None else AsyncExitStack()) as resources:
             if cached is not None:
                 realtime, app_fields = cached.realtime, cached.app_fields
@@ -251,10 +267,10 @@ async def websocket_endpoint(ws: WebSocket):
                 await run_voice(
                     ws, realtime, session_id, {**context, **app_fields}, save_turn, save_local,
                     lookup_patient=None if test_session else lookup_patient,
-                    pause_barge_in=start.get("pauseBargeIn") is True,
+                    pause_barge_in=start.get("pauseBargeIn") is True, demo_resume_token=demo_resume_token,
                 )
-            if cache is not None and realtime.reusable:
-                cache.keep(patient, realtime, resources.pop_all(), app_fields)
+            if keep_key is not None and realtime.reusable:
+                ws.app.state.realtime_sessions.keep(keep_key, realtime, resources.pop_all(), app_fields)
     except WebSocketDisconnect:
         return
     except (ValueError, KeyError, TypeError):
