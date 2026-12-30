@@ -48,6 +48,7 @@ class Turn:
     transcript: str = ""
     route: str = "realtime_reply"
     status: str = "completed"
+    end_session: bool = False
     kb_ids: set[str] = field(default_factory=set)
     assistant_items: set[str] = field(default_factory=set)
     tool_items: list[str] = field(default_factory=list)
@@ -424,7 +425,7 @@ class VoiceSession:
                         await self.send("audio.end", rid=str(turn.number))
                     await self.wait_for_playback(turn, turn.sent)
                     await self.send("audio.done", rid=str(turn.number), turn=turn.number)
-                if turn.route == "stop":
+                if turn.end_session:
                     await self.send("session.ended")
             except asyncio.CancelledError:
                 turn.status = "interrupted"
@@ -453,7 +454,7 @@ class VoiceSession:
                 except Exception as exc:
                     log.error("Voice transcript write failed kind=%s", type(exc).__name__)
                 self.log_timing(turn)
-                if self.failed or turn.route == "stop" and turn.status == "completed":
+                if self.failed or turn.end_session and turn.status == "completed":
                     self.finished.set()
 
     async def process_sticker_confirmation(self, turn, fragments):
@@ -527,7 +528,10 @@ class VoiceSession:
                 await self.realtime.add_tool_output(call_id, result, output_id)
                 if call.get("name") == "sticker_order" and result["status"] == "opened":
                     sticker_handoff = True
-            if turn.route in {"stop", "realtime_tool_manual_recording", "realtime_tool_show_heart"}:
+            if turn.route in {
+                "realtime_tool_manual_recording", "realtime_tool_show_heart",
+                "realtime_tool_contact_clinic", "realtime_tool_emergency", "stop", "realtime_tool_stop",
+            }:
                 return
             if sticker_handoff or self.sticker_flow_id is not None:
                 return
@@ -646,10 +650,13 @@ class VoiceSession:
             result = {"status": "unavailable"}
         else:
             result = await self.call_mobile(turn, name, args)
-            if name == "stop" and result["status"] == "completed":
-                turn.route = "stop"
-            else:
-                turn.route = "realtime_tool_" + name
+            status = result["status"]
+            turn.route = "stop" if name == "stop" and status == "completed" else "realtime_tool_" + name
+            turn.end_session = (
+                turn.route == "stop"
+                or name == "contact_clinic" and status == "opened"
+                or name == "emergency" and status in {"opened", "unavailable"}
+            )
             terminal = name != "device_status"
         safe_name = name if args is not None else "invalid_tool"
         log.info("Realtime tool name=%s call_id=%s status=%s", safe_name, call["call_id"], result["status"])

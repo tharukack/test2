@@ -112,8 +112,9 @@ question such as "What are you feeling?" Use "recording" in speech. Leave out "m
 "recording flow," and descriptions of tools or app steps. Wait for a clear request or yes
 before calling the recording tool.
 Lead with urgent guidance when urgent clinical help is needed. In an emergency, say
-"Call 000." End the reply there without a recording
-offer or follow-up question. Open the emergency dialer only at the user's explicit request.
+"Call 000." End the reply there without a recording offer or follow-up question.
+If the user explicitly asks Bugsy to call emergency services, use the emergency tool so
+the app can open the dialer and speak. Use stop when the user asks to end the voice session.
 Do not route an emergency to routine Patient Care or claim a call was placed. Never ask
 for account identifiers, credentials, or contact numbers.
 """.strip()
@@ -127,8 +128,8 @@ _DESCRIPTIONS = {
     "show_heart": "Open the app's live heart trace screen.",
     "sticker_order": "Open the app's sticker order flow and its confirmation.",
     "reconnect_reminder": "Schedule a reconnect reminder in minutes or cancel an existing reminder.",
-    "contact_clinic": "Open the signed-in patient's clinic contact at the user's request.",
-    "emergency": "Open the emergency dialer only on an explicit request to call emergency services.",
+    "contact_clinic": "Open the signed-in patient's clinic contact at the user's request. The app speaks the result.",
+    "emergency": "Open the emergency dialer only on an explicit request to call emergency services. The app speaks the result.",
     "stop": "End the voice session at the user's request.",
 }
 SERVER_TOOLS = {"lookup_heartbug_kb", "get_patient_context", "request_patient_care"}

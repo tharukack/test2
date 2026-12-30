@@ -99,6 +99,7 @@ def test_realtime_text_session_and_cancel_drain(monkeypatch, caplog):
         assert update["instructions"].endswith("The reference time zone is Australia/Sydney. The local date is 2026-12-18.")
         assert "00:00:00" not in update["instructions"]
         assert all(tool["type"] == "function" for tool in update["tools"])
+        assert {"contact_clinic", "emergency", "stop"} <= {tool["name"] for tool in update["tools"]}
         await socket.event("session.updated")
         await setup
         realtime.reader = asyncio.create_task(realtime.read_events())
@@ -301,13 +302,14 @@ class FakePhone:
     def __init__(self):
         self.events = []
         self.auto_ack = True
+        self.tool_status = "opened"
         self.voice = None
 
     async def send_json(self, event):
         self.events.append(event)
         if event["type"] == "tool.call":
             self.voice.receive_tool_result({"id": "stale", "status": "completed"})
-            self.voice.receive_tool_result({"id": event["id"], "status": "opened"})
+            self.voice.receive_tool_result({"id": event["id"], "status": self.tool_status})
             self.voice.receive_tool_result({"id": event["id"], "status": "completed"})
 
     async def send_bytes(self, packet):
@@ -639,19 +641,33 @@ def test_app_prompt_enters_live_context_before_the_users_answer():
     asyncio.run(run())
 
 
-@pytest.mark.parametrize("tool", ["manual_recording", "show_heart"])
-def test_app_owned_tool_dispatches_without_speaking(tool):
+@pytest.mark.parametrize(("tool", "status", "ends_session"), [
+    ("manual_recording", "opened", False),
+    ("show_heart", "opened", False),
+    ("contact_clinic", "opened", True),
+    ("contact_clinic", "unavailable", False),
+    ("emergency", "opened", True),
+    ("emergency", "unavailable", True),
+    ("stop", "completed", True),
+    ("stop", "failed", False),
+])
+def test_app_owned_tool_dispatches_without_speaking(tool, status, ends_session):
     async def run():
         phone, realtime, saved, spoken = voice_fixture([
             [message("a1", "I’ll open that for you."), call("t1", tool)],
         ])
+        phone.tool_status = status
         await process_test_turn(phone.voice, phone.voice.turn)
         assert ("delete", "a1") in realtime.events
-        assert ("tool_output", "call_t1", {"status": "opened"}) in realtime.events
-        assert [(event["type"], event["name"]) for event in phone.events] == [("tool.call", tool)]
+        assert ("tool_output", "call_t1", {"status": status}) in realtime.events
+        assert phone.events[0]["name"] == tool
+        expected_events = ["tool.call", "session.ended"] if ends_session else ["tool.call"]
+        assert [event["type"] for event in phone.events] == expected_events
+        assert phone.voice.finished.is_set() == ends_session
         assert realtime.response_count == 1
         assert spoken == []
-        assert saved == [("completed", "", f"realtime_tool_{tool}")]
+        route = "stop" if tool == "stop" and status == "completed" else f"realtime_tool_{tool}"
+        assert saved == [("completed", "", route)]
 
     asyncio.run(run())
 
@@ -772,14 +788,15 @@ def test_tts_failure_after_dispatch_does_not_replay_mobile_action(caplog):
             raise httpx.ReadTimeout("broken Pocket worker")
 
         phone, realtime, saved, _ = voice_fixture([
-            [call("t1", "emergency")],
-            [message("a1", "The emergency dialer is open.")],
+            [call("t1", "reconnect_reminder", minutes=10)],
+            [message("a1", "I’ll remind you in ten minutes.")],
         ], broken_pocket)
+        phone.tool_status = "completed"
         await process_test_turn(phone.voice, phone.voice.turn)
-        assert [event["name"] for event in phone.events if event["type"] == "tool.call"] == ["emergency"]
-        assert ("tool_output", "call_t1", {"status": "opened"}) in realtime.events
+        assert [event["name"] for event in phone.events if event["type"] == "tool.call"] == ["reconnect_reminder"]
+        assert ("tool_output", "call_t1", {"status": "completed"}) in realtime.events
         assert phone.voice.failed
-        assert saved == [("failed", "", "realtime_tool_emergency")]
+        assert saved == [("failed", "", "realtime_tool_reconnect_reminder")]
 
     asyncio.run(run())
     tts_logs = [message for message in caplog.messages if message.startswith("TTS request ")]
@@ -827,9 +844,10 @@ def test_conversation_item_error_reaches_caller_without_provider_message():
 def test_dashboard_reports_usage_per_tool_call_and_reply():
     async def run():
         phone, realtime, _, _ = voice_fixture([
-            [call("t1", "contact_clinic")],
-            [message("a2", "The clinic number is open on your phone.")],
+            [call("t1", "reconnect_reminder", minutes=10)],
+            [message("a2", "I’ll remind you in ten minutes.")],
         ])
+        phone.tool_status = "completed"
         phone.voice.dashboard_test = True
         realtime.usage = iter([
             {"input_tokens": 100, "output_tokens": 15},
