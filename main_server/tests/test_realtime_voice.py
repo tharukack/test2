@@ -648,8 +648,6 @@ def test_app_prompt_enters_live_context_before_the_users_answer():
     ("contact_clinic", "unavailable", False),
     ("emergency", "opened", True),
     ("emergency", "unavailable", True),
-    ("stop", "completed", True),
-    ("stop", "failed", False),
 ])
 def test_app_owned_tool_dispatches_without_speaking(tool, status, ends_session):
     async def run():
@@ -666,8 +664,93 @@ def test_app_owned_tool_dispatches_without_speaking(tool, status, ends_session):
         assert phone.voice.finished.is_set() == ends_session
         assert realtime.response_count == 1
         assert spoken == []
-        route = "stop" if tool == "stop" and status == "completed" else f"realtime_tool_{tool}"
-        assert saved == [("completed", "", route)]
+        assert saved == [("completed", "", f"realtime_tool_{tool}")]
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize(("style", "closing_line", "dashboard", "tool_status"), [
+    ("direct", "Sure.", False, "completed"),
+    ("farewell", "No worries, I’m here if you need me.", True, "completed"),
+    ("direct", "Sure.", False, "failed"),
+])
+def test_stop_plays_server_reply_before_dispatch(style, closing_line, dashboard, tool_status):
+    async def run():
+        phone, realtime, saved, spoken = voice_fixture([
+            [message("a1", "An unapproved goodbye draft."), call("t1", "stop", style=style)],
+        ])
+        phone.auto_ack = False
+        phone.tool_status = tool_status
+        phone.voice.dashboard_test = dashboard
+        sent = asyncio.Event()
+
+        async def mark_pcm_sent(packet):
+            sent.set()
+
+        phone.send_bytes = mark_pcm_sent
+        turn = phone.voice.turn
+        turn.task = asyncio.create_task(process_test_turn(phone.voice, turn))
+        await sent.wait()
+        assert not any(event["type"] == "tool.call" for event in phone.events)
+        assert spoken == [closing_line]
+        phone.voice.receive_playback_receipt({"rid": str(turn.number), "samples": turn.sent})
+        await turn.task
+
+        kinds = [event["type"] for event in phone.events]
+        expected = ["user.text", "audio.start", "reply.text", "audio.end"] if dashboard else ["audio.start"]
+        expected += ["audio.done", "tool.call"]
+        ends_session = tool_status == "completed"
+        if ends_session:
+            expected.append("session.ended")
+        assert kinds == expected
+        tool = next(event for event in phone.events if event["type"] == "tool.call")
+        assert (tool["name"], tool["arguments"]) == ("stop", {})
+        assert phone.voice.finished.is_set() == ends_session
+        assert ("delete", "a1") in realtime.events
+        assert ("tool_output", "call_t1", {"status": tool_status}) in realtime.events
+        reply = next(event[1] for event in realtime.events if event[0] == "item")
+        assert reply["content"] == [{"type": "output_text", "text": closing_line}]
+        assert realtime.response_count == 1
+        assert saved == [("completed", closing_line, "stop" if ends_session else "realtime_tool_stop")]
+
+    asyncio.run(asyncio.wait_for(run(), 3))
+
+
+def test_stop_interrupted_before_playback_does_not_stop_the_mic():
+    async def run():
+        sent = asyncio.Event()
+        phone, realtime, saved, _ = voice_fixture([[call("t1", "stop", style="direct")]])
+
+        async def mark_pcm_sent(packet):
+            sent.set()
+
+        phone.send_bytes = mark_pcm_sent
+        turn = phone.voice.turn
+        turn.task = asyncio.create_task(process_test_turn(phone.voice, turn))
+        await sent.wait()
+        await phone.voice.interrupt(turn)
+        await asyncio.gather(turn.task, return_exceptions=True)
+
+        assert [event["type"] for event in phone.events] == ["audio.start", "audio.cancel"]
+        assert not phone.voice.finished.is_set()
+        assert ("delete", "t1") in realtime.events
+        assert saved == [("interrupted", "", "realtime_tool_stop")]
+
+    asyncio.run(asyncio.wait_for(run(), 3))
+
+
+def test_stop_still_dispatches_when_closing_audio_fails():
+    async def run():
+        async def broken_tts(text, play):
+            raise httpx.ReadTimeout("TTS did not respond")
+
+        phone, realtime, saved, _ = voice_fixture([[call("t1", "stop", style="direct")]], broken_tts)
+        phone.tool_status = "completed"
+        await process_test_turn(phone.voice, phone.voice.turn)
+
+        assert [event["type"] for event in phone.events] == ["tool.call", "session.ended"]
+        assert ("tool_output", "call_t1", {"status": "completed"}) in realtime.events
+        assert saved == [("completed", "", "stop")]
 
     asyncio.run(run())
 

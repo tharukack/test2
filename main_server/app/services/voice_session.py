@@ -10,11 +10,14 @@ import struct
 from time import monotonic
 from uuid import uuid4
 
+from httpx import HTTPError
 from starlette.websockets import WebSocketDisconnect
 
 from app.core.config import Config
+from app.services.google_tts_client import GoogleSynthesisError
+from app.services.pocket_client import SynthesisError
 from app.services.realtime_provider import RealtimeError
-from app.services.realtime_tools import HANDOFF, SERVER_TOOLS, mobile_result, lookup_faq, validate_tool
+from app.services.realtime_tools import HANDOFF, SERVER_TOOLS, STOP_REPLIES, mobile_result, lookup_faq, validate_tool
 from app.utils.keyword_corrector import KeywordCorrector
 
 
@@ -63,6 +66,7 @@ class Turn:
     phrases: list[tuple[int, str]] = field(default_factory=list)
     receipt: asyncio.Event = field(default_factory=asyncio.Event)
     audio_started: bool = False
+    playback_finished: bool = False
     playback_paused: bool = False
     speech_ended: float = 0
     first_text: float = 0
@@ -311,7 +315,7 @@ class VoiceSession:
         turn.interrupted = True
         turn.cancelled_at = monotonic()
         turn.task.cancel()
-        if turn.audio_started and notify:
+        if turn.audio_started and not turn.playback_finished and notify:
             await self.cancel_audio(turn)
             log.info("Realtime playback cancel sent turn=%d cancel_ms=%.1f",
                      turn.number, (monotonic() - turn.cancelled_at) * 1000)
@@ -419,13 +423,9 @@ class VoiceSession:
                 if turn.capture_revision != self.capture_revision:
                     return
                 await self.generate(turn)
-                if turn.audio_started:
-                    if self.dashboard_test:
-                        # The browser worklet needs an end marker to drain a short final buffer.
-                        await self.send("audio.end", rid=str(turn.number))
-                    await self.wait_for_playback(turn, turn.sent)
-                    await self.send("audio.done", rid=str(turn.number), turn=turn.number)
+                await self.finish_playback(turn)
                 if turn.end_session:
+                    turn.settled = True
                     await self.send("session.ended")
             except asyncio.CancelledError:
                 turn.status = "interrupted"
@@ -439,7 +439,7 @@ class VoiceSession:
             except Exception as exc:
                 turn.status = "failed"
                 log.warning("Realtime voice turn failed turn=%d kind=%s", turn.number, type(exc).__name__)
-                if turn.audio_started and not turn.interrupted:
+                if turn.audio_started and not turn.playback_finished and not turn.interrupted:
                     try:
                         await self.cancel_audio(turn)
                     except (OSError, RuntimeError):
@@ -528,9 +528,13 @@ class VoiceSession:
                 await self.realtime.add_tool_output(call_id, result, output_id)
                 if call.get("name") == "sticker_order" and result["status"] == "opened":
                     sticker_handoff = True
+            if turn.route in {"stop", "realtime_tool_stop"}:
+                if heard := turn.heard():
+                    await self.add_assistant_item(turn, heard)
+                return
             if turn.route in {
                 "realtime_tool_manual_recording", "realtime_tool_show_heart",
-                "realtime_tool_contact_clinic", "realtime_tool_emergency", "stop", "realtime_tool_stop",
+                "realtime_tool_contact_clinic", "realtime_tool_emergency",
             }:
                 return
             if sticker_handoff or self.sticker_flow_id is not None:
@@ -546,15 +550,18 @@ class VoiceSession:
             for item_id in messages:
                 turn.assistant_items.discard(item_id)
                 await self.realtime.delete_item(item_id)
-            item_id = uuid4().hex
-            turn.assistant_items.add(item_id)
-            await self.realtime.add_item(
-                id=item_id, type="message", role="assistant",
-                content=[{"type": "output_text", "text": HANDOFF}],
-            )
+            await self.add_assistant_item(turn, HANDOFF)
             await self.speak_text(turn, HANDOFF)
         else:
             await self.stream_final_reply(turn)
+
+    async def add_assistant_item(self, turn, text):
+        item_id = uuid4().hex
+        turn.assistant_items.add(item_id)
+        await self.realtime.add_item(
+            id=item_id, type="message", role="assistant",
+            content=[{"type": "output_text", "text": text}],
+        )
 
     async def respond(self, turn, *, allow_tools, on_delta):
         try:
@@ -649,6 +656,10 @@ class VoiceSession:
         elif turn.mobile_called:
             result = {"status": "unavailable"}
         else:
+            if name == "stop":
+                turn.route = "realtime_tool_stop"
+                await self.play_stop_reply(turn, args["style"])
+                args = {}
             result = await self.call_mobile(turn, name, args)
             status = result["status"]
             turn.route = "stop" if name == "stop" and status == "completed" else "realtime_tool_" + name
@@ -792,6 +803,26 @@ class VoiceSession:
         turn.phrases.append((turn.sent, phrase))
         if self.dashboard_test:
             await self.send("reply.text", rid=str(turn.number), text=" ".join(text for _, text in turn.phrases))
+
+    async def play_stop_reply(self, turn, style):
+        try:
+            await self.speak_phrase(turn, STOP_REPLIES[style])
+            await self.finish_playback(turn)
+        except (HTTPError, SynthesisError, GoogleSynthesisError, TimeoutError) as error:
+            log.warning("Stop reply audio failed turn=%d kind=%s", turn.number, type(error).__name__)
+            if turn.audio_started:
+                await self.cancel_audio(turn)
+                turn.playback_finished = True
+
+    async def finish_playback(self, turn):
+        if not turn.audio_started or turn.playback_finished:
+            return
+        if self.dashboard_test:
+            # The browser worklet needs an end marker to drain a short final buffer.
+            await self.send("audio.end", rid=str(turn.number))
+        await self.wait_for_playback(turn, turn.sent)
+        await self.send("audio.done", rid=str(turn.number), turn=turn.number)
+        turn.playback_finished = True
 
     async def wait_for_playback(self, turn, minimum, *, defer_if_paused=False):
         loop = asyncio.get_running_loop()

@@ -6,6 +6,7 @@ import logging
 log = logging.getLogger(__name__)
 
 HANDOFF = "This is best handled by HeartBug Patient Care."
+STOP_REPLIES = {"direct": "Sure.", "farewell": "No worries, I’m here if you need me."}
 KB_MIN_COSINE = 0.68
 DEVICE_FIELDS = ("deviceConnected", "leadsConnected", "bluetoothAvailable")
 RESULT_STATUSES = {"completed", "opened", "declined", "unavailable", "failed"}
@@ -21,8 +22,7 @@ A brief acknowledgment is optional when the person expresses worry, frustration,
 discomfort. Make it specific and skip it if you already acknowledged the same concern.
 Avoid stock openings like "I hear you," "I see," and "I understand." For a status recheck,
 say the result directly, such as "The app still shows the lead as disconnected." When
-someone says "All good, thanks," a simple "No worries" is enough. When someone corrects
-or clarifies something, respond to what they meant. Avoid dismissive phrases like "that's
+someone corrects or clarifies something, respond to what they meant. Avoid dismissive phrases like "that's
 a bit better" or "at least." Offer one specific next step when it would help. If the answer
 is complete, finish there.
 Keep greetings friendly and simple. Skip stock openings like "Thanks for asking" and casual
@@ -100,6 +100,14 @@ not mean the underlying action completed. Never claim success before a result co
 The app handles sticker-order confirmations. A bare yes in an ordinary conversation
 never authorizes a sticker order.
 
+Use stop with style "direct" when the person asks Bugsy to stop talking or explicitly
+asks to end the voice session. Use style "farewell" when they clearly close the discussion,
+such as "Bye", "That’s all, thanks", or "Thanks, all good." Use the conversation to tell
+a sign-off from a brief thanks or acknowledgment during an ongoing exchange. Keep going
+when they also ask a question, request another action, or are still answering a question.
+Call stop by itself and omit any assistant text. Bugsy plays a short closing line before
+ending the voice session.
+
 Do not interpret ECGs, diagnose symptoms, give medical advice, or recommend medication.
 For symptoms or feeling unwell, get to the next step quickly. Acknowledge a new concern
 briefly when it would help. Skip phrases like "let me think," "thanks for clarifying," and "we take this
@@ -114,7 +122,7 @@ before calling the recording tool.
 Lead with urgent guidance when urgent clinical help is needed. In an emergency, say
 "Call triple zero." End the reply there without a recording offer or follow-up question.
 If the user explicitly asks Bugsy to call emergency services, use the emergency tool so
-the app can open the dialer and speak. Use stop when the user asks to end the voice session.
+the app can open the dialer and speak.
 Do not route an emergency to routine Patient Care or claim a call was placed. Never ask
 for account identifiers, credentials, or contact numbers.
 """.strip()
@@ -130,7 +138,7 @@ _DESCRIPTIONS = {
     "reconnect_reminder": "Schedule a reconnect reminder in minutes or cancel an existing reminder.",
     "contact_clinic": "Open the signed-in patient's clinic contact at the user's request. The app speaks the result.",
     "emergency": "Open the emergency dialer only on an explicit request to call emergency services. The app speaks the result.",
-    "stop": "End the voice session at the user's request.",
+    "stop": "End the voice session after a direct stop request or a clear sign-off.",
 }
 SERVER_TOOLS = {"lookup_heartbug_kb", "get_patient_context", "request_patient_care"}
 PATIENT_APP_FIELDS = {
@@ -154,6 +162,12 @@ _PROPERTIES = {
     "get_patient_context": {
         "field": {"type": "string", "enum": list(PATIENT_APP_FIELDS)},
         "refresh": {"type": "boolean", "description": "Fetch a fresh value when the user asks to verify it."},
+    },
+    "stop": {
+        "style": {
+            "type": "string", "enum": list(STOP_REPLIES),
+            "description": "Use direct for a stop command and farewell for a conversational sign-off.",
+        },
     },
     "reconnect_reminder": {
         "minutes": {"type": "integer", "minimum": 1, "maximum": 1440},
@@ -195,6 +209,10 @@ def validate_tool(name, args):
         if args.keys() == {"cancel"} and args["cancel"] is True:
             return args
         if args.keys() == {"minutes"} and type(args["minutes"]) is int and 1 <= args["minutes"] <= 1440:
+            return args
+    elif name == "stop":
+        style = args.get("style")
+        if args.keys() == {"style"} and isinstance(style, str) and style in STOP_REPLIES:
             return args
     elif not args:
         return args
