@@ -604,6 +604,41 @@ def test_realtime_receives_keyword_corrected_asr_text(variant):
     asyncio.run(run())
 
 
+def test_app_prompt_enters_live_context_before_the_users_answer():
+    async def run():
+        prompt = "Could you check if the stickers or leads are sitting properly?"
+        phone, realtime, _, _ = voice_fixture([
+            [message("a1", "Thanks for checking. I’ll wait for the app to detect the leads.")],
+        ], transcript="I think it is.")
+        local_history = []
+        packets = iter([
+            {"type": "websocket.receive", "text": json.dumps({"type": "history.local", "text": f" {prompt} "})},
+            {"type": "websocket.disconnect"},
+        ])
+
+        async def receive():
+            return next(packets)
+
+        async def save_local(text):
+            local_history.append(text)
+
+        phone.receive = receive
+        phone.voice.save_local = save_local
+        await phone.voice.receive()
+
+        assert local_history == [prompt]
+        assert realtime.events == [("assistant", prompt)]
+        assert phone.events == []
+        assert realtime.response_count == 0
+
+        await process_test_turn(phone.voice, phone.voice.turn)
+        assert realtime.events[:3] == [
+            ("assistant", prompt), ("user", "I think it is."), ("response", True),
+        ]
+
+    asyncio.run(run())
+
+
 def test_manual_recording_dispatches_tool_without_speaking():
     async def run():
         phone, realtime, saved, spoken = voice_fixture([

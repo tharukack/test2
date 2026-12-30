@@ -177,7 +177,10 @@ class VoiceSession:
                 text = event.get("text")
                 if not isinstance(text, str) or not 0 < len(text.strip()) <= 1000:
                     raise ValueError("Invalid local history entry")
-                await self.save_local(text.strip())
+                text = text.strip()
+                await self.save_local(text)
+                # Add app-spoken context before handling the next microphone frames.
+                await self.realtime.add_text("assistant", text)
             else:
                 raise ValueError("Unsupported voice event")
 
