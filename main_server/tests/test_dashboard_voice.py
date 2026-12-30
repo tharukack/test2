@@ -1,6 +1,6 @@
 import asyncio
 import base64
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 import hmac
 import json
 from time import time
@@ -12,9 +12,12 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 from starlette.websockets import WebSocketDisconnect
+from websockets.protocol import State
 
 from app.api import websocket_handler as voice
 from app.services.dashboard_voice_ticket import PROTOCOL
+from app.services import realtime_session_cache
+from app.services.realtime_session_cache import RealtimeSessionCache
 from app.services.voice_session import Turn, VoiceSession
 
 
@@ -126,13 +129,14 @@ def test_only_dashboard_receives_confirmed_interruption_caption():
 
 def test_mobile_seeds_only_selected_patient_fields_before_voice_ready(monkeypatch):
     app = FastAPI()
+    app.state.realtime_sessions = RealtimeSessionCache()
     app.include_router(voice.router)
     monkeypatch.setattr(voice.rate_limit, "enabled", False)
     authorized = AsyncMock(return_value={"preferred_name": "Verified"})
     monkeypatch.setattr(voice.auth, "authorized_patient_context", authorized)
     monkeypatch.setattr(voice.logger_db, "start_session", AsyncMock())
     monkeypatch.setattr(voice.logger_db, "finish_session", AsyncMock())
-    realtime = type("Realtime", (), {"add_text": AsyncMock()})()
+    realtime = SimpleNamespace(add_text=AsyncMock(), reusable=False)
 
     @asynccontextmanager
     async def open_realtime(*args):
@@ -269,12 +273,12 @@ def test_mobile_peer_disconnect_during_final_close(monkeypatch):
 
     @asynccontextmanager
     async def open_realtime(*args):
-        yield object()
+        yield SimpleNamespace(reusable=False)
 
     monkeypatch.setattr(voice.RealtimeSession, "open", open_realtime)
     monkeypatch.setattr(voice, "run_voice", AsyncMock())
     ws = SimpleNamespace(
-        app=SimpleNamespace(state=SimpleNamespace()),
+        app=SimpleNamespace(state=SimpleNamespace(realtime_sessions=RealtimeSessionCache())),
         headers={"authorization": "Bearer fixture"},
         client=None,
         scope={},
@@ -293,3 +297,121 @@ def test_mobile_peer_disconnect_during_final_close(monkeypatch):
     recorder.finish_session.assert_awaited_once_with(session_id)
     assert patient_id not in voice.ACTIVE
     assert session_id not in voice.LIVE_RECORDED_SESSIONS
+
+
+def test_authenticated_mobile_reuses_only_its_healthy_realtime_session(monkeypatch):
+    now = 1000
+    monkeypatch.setattr(realtime_session_cache, "monotonic", lambda: now)
+    monkeypatch.setattr(voice.rate_limit, "enabled", False)
+    monkeypatch.setattr(voice.auth, "is_test_bypass_token", lambda _: False)
+    authorized = AsyncMock(side_effect=lambda token, patient: (
+        {"preferred_name": "Verified"} if token.startswith(patient + "-") else None
+    ))
+    monkeypatch.setattr(voice.auth, "authorized_patient_context", authorized)
+    recorder = AsyncMock(spec=voice.logger_db)
+    monkeypatch.setattr(voice, "logger_db", recorder)
+    opened, closed, connections = [], [], []
+
+    @asynccontextmanager
+    async def lifespan(app):
+        app.state.realtime_sessions = RealtimeSessionCache()
+        try:
+            yield
+        finally:
+            await app.state.realtime_sessions.aclose()
+
+    @asynccontextmanager
+    async def open_realtime(*args):
+        disconnected = asyncio.Event()
+        reader = asyncio.create_task(disconnected.wait())
+        realtime = voice.RealtimeSession(SimpleNamespace(state=State.OPEN))
+        realtime.reader = reader
+        realtime.add_text = AsyncMock()
+        realtime.disconnect = disconnected.set
+        opened.append(realtime)
+        try:
+            yield realtime
+        finally:
+            reader.cancel()
+            await asyncio.gather(reader, return_exceptions=True)
+            closed.append(realtime)
+
+    async def run(ws, realtime, session_id, context, save_turn, save_local, **kwargs):
+        connections.append((realtime, session_id, context))
+        await ws.send_json({"type": "session.ready"})
+        await ws.receive()
+
+    app = FastAPI(lifespan=lifespan)
+    app.include_router(voice.router)
+    monkeypatch.setattr(voice.RealtimeSession, "open", open_realtime)
+    monkeypatch.setattr(voice, "run_voice", run)
+
+    def connect(client, patient, token, *, fresh, send_end=True):
+        with client.websocket_connect("/ws", headers={"Authorization": f"Bearer {token}"}) as ws:
+            ws.send_json({"type": "session.start", "version": 2, "mode": "voice",
+                          "patientId": patient, "patientInfo": True})
+            event = ws.receive_json()
+            if fresh:
+                assert event["type"] == "request_patient_info"
+                ws.send_json({"type": "process_patient_info", "requestId": event["requestId"],
+                              "data": {"preferredName": patient}})
+                event = ws.receive_json()
+            assert event == {"type": "session.ready"}
+            if send_end:
+                ws.send_json({"type": "session.end"})
+                with pytest.raises(WebSocketDisconnect) as disconnected:
+                    ws.receive_json()
+                assert disconnected.value.code == 1000
+
+    async def disconnect_provider(realtime):
+        realtime.disconnect()
+        await realtime.reader
+
+    with TestClient(app) as client:
+        connect(client, "p1", "p1-first", fresh=True, send_end=False)
+        now += 599
+        with pytest.raises(WebSocketDisconnect) as denied:
+            connect(client, "p1", "p2-other", fresh=False)
+        assert denied.value.code == 4401
+        connect(client, "p2", "p2-other", fresh=True)
+        connect(client, "p1", "p1-refreshed", fresh=False)
+        assert [entry[0] for entry in connections] == [opened[0], opened[1], opened[0]]
+        assert len({entry[1] for entry in connections}) == 3
+        assert connections[2][2] == {"preferred_name": "p1"}
+        opened[0].add_text.assert_awaited_once()
+
+        now += 600
+        connect(client, "p1", "p1-expired", fresh=True)
+        assert connections[-1][0] is opened[2]
+        assert opened[0] in closed
+
+        client.portal.call(disconnect_provider, opened[2])
+        connect(client, "p1", "p1-reset", fresh=True)
+        assert connections[-1][0] is opened[3]
+        assert opened[2] in closed
+
+    assert len(closed) == len(opened) == 4
+    assert authorized.await_count == 6
+
+
+def test_idle_realtime_closes_without_a_mobile_reconnect():
+    async def run():
+        closed = asyncio.Event()
+        cache = RealtimeSessionCache(idle_seconds=0)
+        reader = asyncio.create_task(asyncio.Event().wait())
+        resources = AsyncExitStack()
+
+        async def close_provider():
+            reader.cancel()
+            await asyncio.gather(reader, return_exceptions=True)
+            closed.set()
+
+        resources.push_async_callback(close_provider)
+        cache.keep("p1", SimpleNamespace(reader=reader), resources, {})
+        try:
+            await asyncio.wait_for(closed.wait(), 1)
+            assert await cache.take("p1") is None
+        finally:
+            await cache.aclose()
+
+    asyncio.run(run())

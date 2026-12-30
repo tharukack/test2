@@ -15,6 +15,7 @@ from app.db.init_db import init_tables
 from app.db.pool import get_pool, init_pool
 from app.services.llm_service_open_ai import LLMService
 from app.services.memory_service import memory_service
+from app.services.realtime_session_cache import RealtimeSessionCache
 from app.services.realtime_tools import load_kb
 from app.services.session.session_service import SESSION_TIMEOUT_SECONDS
 from app.services.speech_vad import load_silero
@@ -53,6 +54,7 @@ async def lifespan(app):
     app.state.silero = await asyncio.to_thread(load_silero)
     app.state.voice_kb = await asyncio.to_thread(load_kb)
     app.state.asr_timeout = config.ASR_TIMEOUT_S
+    app.state.realtime_sessions = RealtimeSessionCache()
     await create_database_if_missing()
     await init_pool()
     agreement_llm = None
@@ -68,6 +70,7 @@ async def lifespan(app):
         finally:
             stale_sessions.cancel()
             await asyncio.gather(stale_sessions, return_exceptions=True)
+            await app.state.realtime_sessions.aclose()
             await closeRedis(app)
     finally:
         if agreement_llm is not None:

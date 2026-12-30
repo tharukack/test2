@@ -132,8 +132,6 @@ class VoiceSession:
             elif self.realtime.reader.done():
                 self.realtime.reader.result()
                 raise RealtimeError("Realtime disconnected")
-            elif self.failed:
-                raise RealtimeError("Voice pipeline disconnected")
         finally:
             capture.cancel()
             finished.cancel()
@@ -146,6 +144,8 @@ class VoiceSession:
                 task.cancel()
             await asyncio.gather(*self.jobs, *transcripts, return_exceptions=True)
             self.pending_transcripts.clear()
+        if self.failed:
+            raise RealtimeError("Voice pipeline disconnected")
 
     async def receive(self):
         while True:

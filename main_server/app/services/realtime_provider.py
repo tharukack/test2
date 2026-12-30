@@ -1,4 +1,4 @@
-"""Text-only OpenAI Realtime transport. One event reader per mobile session."""
+"""Text-only OpenAI Realtime transport. One event reader per OpenAI connection."""
 
 import asyncio
 from contextlib import asynccontextmanager
@@ -12,6 +12,7 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from websockets.asyncio.client import connect
+from websockets.protocol import State
 
 from app.services.realtime_tools import INSTRUCTIONS, TOOL_SCHEMAS
 
@@ -111,6 +112,13 @@ class RealtimeSession:
         self.item_events: dict[str, asyncio.Future] = {}
         self.reader: asyncio.Task | None = None
         self.reader_error: RealtimeError | None = None
+
+    @property
+    def reusable(self):
+        return (
+            self.socket.state is State.OPEN and self.reader is not None and not self.reader.done()
+            and self.active is None and not self.item_events
+        )
 
     @classmethod
     @asynccontextmanager

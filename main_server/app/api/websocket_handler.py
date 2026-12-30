@@ -1,7 +1,7 @@
 """Authenticated HeartBug mobile voice and transcript sync over /ws."""
 
 import asyncio
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 import json
 import logging
 from uuid import UUID, uuid4
@@ -220,32 +220,41 @@ async def websocket_endpoint(ws: WebSocket):
             log.info("Starting voice session with the configured debug bearer token")
         else:
             ACTIVE[patient] = session_id
-        app_data = await request_patient_info(ws) if start.get("patientInfo") is True else {}
-        patient_info = {key: app_data[key] for key in PATIENT_APP_FIELDS.values() if key in app_data}
-        app_fields = {
-            field: patient_info[key] for field, key in PATIENT_APP_FIELDS.items()
-            if patient_info.get(key) not in (None, "")
-        }
-        context = {**context, **app_fields}
 
         async def lookup_patient():
             return await auth.authorized_patient_context(token, patient)
 
-        async with RealtimeSession.open(config.OPEN_AI_KEY, config.OPEN_AI_REALTIME_MODEL) as realtime:
-            if patient_info:
-                # A user-role item keeps app-provided field values separate from system instructions.
-                await realtime.add_text(
-                    "user", "APP_PATIENT_CONTEXT\n" + json.dumps(patient_info, separators=(",", ":")),
+        cache = None if test_session else ws.app.state.realtime_sessions
+        cached = await cache.take(patient) if cache is not None else None
+        async with (cached.resources if cached is not None else AsyncExitStack()) as resources:
+            if cached is not None:
+                realtime, app_fields = cached.realtime, cached.app_fields
+                log.info("Resuming an idle OpenAI Realtime session")
+            else:
+                app_data = await request_patient_info(ws) if start.get("patientInfo") is True else {}
+                patient_info = {key: app_data[key] for key in PATIENT_APP_FIELDS.values() if key in app_data}
+                app_fields = {
+                    field: patient_info[key] for field, key in PATIENT_APP_FIELDS.items()
+                    if patient_info.get(key) not in (None, "")
+                }
+                realtime = await resources.enter_async_context(
+                    RealtimeSession.open(config.OPEN_AI_KEY, config.OPEN_AI_REALTIME_MODEL)
                 )
-                log.info("Realtime patient context sent fields=%s", sorted(patient_info))
+                if patient_info:
+                    # Keep app-provided field values separate from system instructions.
+                    await realtime.add_text(
+                        "user", "APP_PATIENT_CONTEXT\n" + json.dumps(patient_info, separators=(",", ":")),
+                    )
+                    log.info("Realtime patient context sent fields=%s", sorted(patient_info))
             recorded_patient = DEBUG_TEST_PATIENT if test_session else patient
             async with record_voice_session(session_id, recorded_patient) as (save_turn, save_local):
                 await run_voice(
-                    ws, realtime, session_id, context, save_turn, save_local,
+                    ws, realtime, session_id, {**context, **app_fields}, save_turn, save_local,
                     lookup_patient=None if test_session else lookup_patient,
                     pause_barge_in=start.get("pauseBargeIn") is True,
                 )
-        await ws.close()
+            if cache is not None and realtime.reusable:
+                cache.keep(patient, realtime, resources.pop_all(), app_fields)
     except WebSocketDisconnect:
         return
     except (ValueError, KeyError, TypeError):
@@ -257,3 +266,8 @@ async def websocket_endpoint(ws: WebSocket):
     finally:
         if session_id is not None and not test_session:
             ACTIVE.pop(patient, None)
+
+    try:
+        await ws.close()
+    except WebSocketDisconnect:
+        pass
