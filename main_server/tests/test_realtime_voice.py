@@ -604,18 +604,18 @@ def test_realtime_receives_keyword_corrected_asr_text(variant):
     asyncio.run(run())
 
 
-def test_mobile_tool_uses_actual_ack_and_suppresses_provisional_text():
+def test_manual_recording_dispatches_tool_without_speaking():
     async def run():
         phone, realtime, saved, spoken = voice_fixture([
             [message("a1", "I recorded it."), call("t1", "manual_recording")],
-            [message("a2", "The recording screen is open.")],
         ])
         await process_test_turn(phone.voice, phone.voice.turn)
         assert ("delete", "a1") in realtime.events
         assert ("tool_output", "call_t1", {"status": "opened"}) in realtime.events
-        assert [event["type"] for event in phone.events] == ["tool.call", "audio.start", "audio.done"]
-        assert spoken == ["The recording screen is open."]
-        assert saved == [("completed", "The recording screen is open.", "realtime_tool_manual_recording")]
+        assert [(event["type"], event["name"]) for event in phone.events] == [("tool.call", "manual_recording")]
+        assert realtime.response_count == 1
+        assert spoken == []
+        assert saved == [("completed", "", "realtime_tool_manual_recording")]
 
     asyncio.run(run())
 
@@ -791,8 +791,8 @@ def test_conversation_item_error_reaches_caller_without_provider_message():
 def test_dashboard_reports_usage_per_tool_call_and_reply():
     async def run():
         phone, realtime, _, _ = voice_fixture([
-            [call("t1", "manual_recording")],
-            [message("a2", "The recording screen is open.")],
+            [call("t1", "show_heart")],
+            [message("a2", "The live heart view is open.")],
         ])
         phone.voice.dashboard_test = True
         realtime.usage = iter([

@@ -524,7 +524,9 @@ class VoiceSession:
                 await self.realtime.add_tool_output(call_id, result, output_id)
                 if call.get("name") == "sticker_order" and result["status"] == "opened":
                     sticker_handoff = True
-            if turn.route == "stop" or sticker_handoff or self.sticker_flow_id is not None:
+            if turn.route in {"stop", "realtime_tool_manual_recording"}:
+                return
+            if sticker_handoff or self.sticker_flow_id is not None:
                 return
             if terminal:
                 break
