@@ -10,11 +10,10 @@ import numpy as np
 
 WINDOW_SAMPLES = 512
 WINDOW_BYTES = WINDOW_SAMPLES * 2
-SPEECH_THRESHOLD = 0.50
-BARGE_IN_THRESHOLD = 0.65
+SPEECH_THRESHOLD = 0.85
 BARGE_IN_WINDOWS = 2  # 64 ms
 PRE_ROLL_WINDOWS = 5  # 160 ms
-END_SILENCE_WINDOWS = 15  # 480 ms
+END_SILENCE_WINDOWS = 32  # 1024 ms, rounded up to a whole window
 MAX_TURN_BYTES = 30 * 16_000 * 2
 
 
@@ -68,14 +67,13 @@ class SpeechEndpoint:
     def feed(self, frame: bytes, *, playback_active: bool = False) -> list[tuple[str, bytes]]:
         self.partial.extend(frame)
         events = []
-        start_threshold = BARGE_IN_THRESHOLD if playback_active else SPEECH_THRESHOLD
         required_windows = BARGE_IN_WINDOWS if playback_active else 1
         while len(self.partial) >= WINDOW_BYTES:
             window = bytes(self.partial[:WINDOW_BYTES])
             del self.partial[:WINDOW_BYTES]
-            probability = self.detector.probability(window)
+            is_speech = self.detector.probability(window) >= SPEECH_THRESHOLD
             if self.audio is None:
-                self.start_windows = self.start_windows + 1 if probability >= start_threshold else 0
+                self.start_windows = self.start_windows + 1 if is_speech else 0
                 if self.start_windows < required_windows:
                     self.pre_roll.append(window)
                     continue
@@ -87,8 +85,8 @@ class SpeechEndpoint:
                 events.append(("started", b""))
 
             self.audio.extend(window)
-            self.speech_windows += probability >= SPEECH_THRESHOLD
-            self.quiet = self.quiet + 1 if probability < 0.35 else 0
+            self.speech_windows += is_speech
+            self.quiet = 0 if is_speech else self.quiet + 1
             silence = self.quiet >= END_SILENCE_WINDOWS
             if not silence and len(self.audio) < MAX_TURN_BYTES:
                 continue

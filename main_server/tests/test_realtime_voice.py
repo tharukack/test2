@@ -17,19 +17,21 @@ from app.services.voice_session import AUDIO_HEADER, Turn, VoiceSession, split_p
 
 
 def test_silero_endpoint_uses_preroll_and_trims_silence():
-    probabilities = iter([0.1] * 8 + [0.9] * 5 + [0.1] * 15)
-    endpoint = SpeechEndpoint(SimpleNamespace(probability=lambda pcm: next(probabilities, 0.1)))
-    pcm = b"".join(index.to_bytes(2, "little") * 512 for index in range(28))
+    probabilities = iter([0.84] * 8 + [0.85] * 5 + [0.84] * 32)
+    endpoint = SpeechEndpoint(SimpleNamespace(probability=lambda pcm: next(probabilities)))
+    pcm = b"".join(index.to_bytes(2, "little") * 512 for index in range(45))
+    before_end = pcm[:-1024]
     events = []
-    for offset in range(0, len(pcm), 640):
-        events.extend(endpoint.feed(pcm[offset:offset + 640]))
-    assert events == [("started", b""), ("ended", pcm[3 * 1024:15 * 1024])]
+    for offset in range(0, len(before_end), 640):
+        events.extend(endpoint.feed(before_end[offset:offset + 640]))
+    assert events == [("started", b"")]
+    assert endpoint.feed(pcm[-1024:]) == [("ended", pcm[3 * 1024:15 * 1024])]
 
 
 def test_silero_requires_consecutive_high_confidence_windows_during_playback():
-    probabilities = iter([0.64, 0.85, 0.61, 0.65, 0.65, 0.52] + [0.1] * 15)
+    probabilities = iter([0.84, 0.85, 0.84, 0.85, 0.85, 0.85] + [0.84] * 32)
     endpoint = SpeechEndpoint(SimpleNamespace(probability=lambda pcm: next(probabilities)))
-    windows = [index.to_bytes(2, "little") * 512 for index in range(21)]
+    windows = [index.to_bytes(2, "little") * 512 for index in range(38)]
     for window in windows[:4]:
         assert endpoint.feed(window, playback_active=True) == []
     assert endpoint.feed(windows[4], playback_active=True) == [("started", b"")]
@@ -348,11 +350,11 @@ def process_test_turn(voice, turn):
     return voice.process(turn)
 
 
-def test_barge_in_sensitivity_returns_to_normal_after_playback_receipt():
+def test_listening_requires_one_speech_window_after_playback_receipt():
     async def run():
         phone, _, _, _ = voice_fixture([])
         voice = phone.voice
-        voice.endpoint = SpeechEndpoint(SimpleNamespace(probability=lambda pcm: 0.50))
+        voice.endpoint = SpeechEndpoint(SimpleNamespace(probability=lambda pcm: 0.85))
         voice.turn.audio_started = True
         voice.turn.sent = 960
         frame = bytes(640)
