@@ -88,8 +88,8 @@ Use device_status before reporting live device status. Use the app tools when th
 requests their actions. The app owns confirmations, checks, and execution. Report the
 returned status accurately. Opened means the screen or confirmation opened. It does
 not mean the underlying action completed. Never claim success before a result confirms it.
-When the app signals an active guided yes/no flow, use guided_answer for a clear agreement
-or disagreement. Ask for clarification if unclear. Do not apply a bare yes to any other flow.
+The app handles sticker-order confirmations. A bare yes in an ordinary conversation
+never authorizes a sticker order.
 
 Do not interpret ECGs, diagnose symptoms, give medical advice, or recommend medication.
 For urgent concerns use HeartBug's existing clinic and emergency paths. In an emergency,
@@ -109,7 +109,6 @@ _DESCRIPTIONS = {
     "reconnect_reminder": "Schedule a reconnect reminder in minutes or cancel an existing reminder.",
     "contact_clinic": "Open the signed-in patient's clinic contact at the user's request.",
     "emergency": "Open the emergency dialer only on an explicit request to call emergency services.",
-    "guided_answer": "Send an unambiguous yes or no to an active app confirmation flow.",
     "stop": "End the voice session at the user's request.",
 }
 SERVER_TOOLS = {"lookup_heartbug_kb", "get_patient_context", "request_patient_care"}
@@ -122,7 +121,6 @@ PATIENT_APP_FIELDS = {
     "referring_doctor_name": "referringDoctorName",
     "clinic_phone": "referringDoctorClinicMobile",
 }
-_GUIDED_ANSWERS = ("AGREE", "DISAGREE")
 _PROPERTIES = {
     "lookup_heartbug_kb": {
         "query": {
@@ -136,7 +134,6 @@ _PROPERTIES = {
         "field": {"type": "string", "enum": list(PATIENT_APP_FIELDS)},
         "refresh": {"type": "boolean", "description": "Fetch a fresh value when the user asks to verify it."},
     },
-    "guided_answer": {"answer": {"type": "string", "enum": list(_GUIDED_ANSWERS)}},
     "reconnect_reminder": {
         "minutes": {"type": "integer", "minimum": 1, "maximum": 1440},
         "cancel": {"type": "boolean", "enum": [True]},
@@ -172,9 +169,6 @@ def validate_tool(name, args):
             args.keys() <= {"field", "refresh"} and isinstance(field, str)
             and field in PATIENT_APP_FIELDS and type(args.get("refresh", False)) is bool
         ):
-            return args
-    elif name == "guided_answer":
-        if args.keys() == {"answer"} and args["answer"] in _GUIDED_ANSWERS:
             return args
     elif name == "reconnect_reminder":
         if args.keys() == {"cancel"} and args["cancel"] is True:

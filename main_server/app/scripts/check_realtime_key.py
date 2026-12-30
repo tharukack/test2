@@ -20,7 +20,7 @@ async def check(api_key: str, model: str) -> None:
     async with asyncio.timeout(35):
         async with RealtimeSession.open(api_key, model) as session:
             await session.add_text("user", "This is a synthetic API check. Reply with OK.")
-            result = await session.respond(allow_tools=False, guided=False, on_delta=ignore_delta)
+            result = await session.respond(allow_tools=False, on_delta=ignore_delta)
 
     if not any(
         part.get("type") == "output_text" and part.get("text", "").strip()

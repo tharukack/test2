@@ -55,6 +55,9 @@ class SpeechEndpoint:
 
     def __init__(self, detector: SileroStream):
         self.detector = detector
+        self.reset_capture()
+
+    def reset_capture(self):
         self.partial = bytearray()
         self.pre_roll = deque(maxlen=PRE_ROLL_WINDOWS)
         self.audio: bytearray | None = None

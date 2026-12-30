@@ -26,6 +26,8 @@ MAX_BUFFERED_SAMPLES = 5760  # 240 ms of 24 kHz playback
 MAX_PAUSED_PCM_CHUNKS = 512  # At most 2 MiB of one pending phrase.
 MAX_TOOL_ROUNDS = 3
 MOBILE_TOOL_TIMEOUT = 15
+STICKER_AGREEMENT_TIMEOUT = 8
+FLOW_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 PHRASE_LIMIT = 240
 PHRASE_BREAK = re.compile(r"[.!?](?:[\"”']?)(?=\s)|\n")
 
@@ -42,6 +44,7 @@ def control(raw):
 @dataclass
 class Turn:
     number: int
+    capture_revision: int = 0
     transcript: str = ""
     route: str = "realtime_reply"
     status: str = "completed"
@@ -72,9 +75,15 @@ class Turn:
         return " ".join(text for end, text in self.phrases if end <= self.played)
 
 
+@dataclass(frozen=True)
+class StickerConfirmation:
+    id: str
+    question: str
+
+
 class VoiceSession:
     def __init__(self, mobile, realtime, tts, endpoint, state, session_id, context, save_turn, save_local,
-                 *, dashboard_test=False, lookup_patient=None, tts_label="Pocket TTS", pause_barge_in=False):
+                 *, dashboard_test=False, lookup_patient=None, tts_label="Pocket TTS", pause_barge_in=False, classify_agreement=None):
         self.mobile = mobile
         self.realtime = realtime
         self.tts = tts
@@ -92,7 +101,12 @@ class VoiceSession:
         self.pause_barge_in = pause_barge_in
         self.tentative: Turn | None = None
         self.turn_lock = asyncio.Lock()
-        self.guided = False
+        self.classify_agreement = classify_agreement
+        self.sticker_flow_id: str | None = None
+        self.sticker_confirmation: StickerConfirmation | None = None
+        self.sticker_confirmation_ids: set[str] = set()
+        self.sticker_outcome: str | None = None
+        self.capture_revision = 0
         self.pipeline = asyncio.Lock()
         self.send_lock = asyncio.Lock()
         self.jobs = set()
@@ -154,8 +168,11 @@ class VoiceSession:
                 self.receive_playback_receipt(event)
             elif kind == "tool.result":
                 self.receive_tool_result(event)
+            elif kind in {"sticker_order.started", "sticker_order.confirmation", "sticker_order.ended"}:
+                self.receive_sticker_order(event)
             elif kind == "guidance" and type(event.get("enabled")) is bool:
-                self.guided = event["enabled"]
+                # Previous apps sent this signal even when no guided flow was active.
+                continue
             elif kind == "history.local":
                 text = event.get("text")
                 if not isinstance(text, str) or not 0 < len(text.strip()) <= 1000:
@@ -163,6 +180,46 @@ class VoiceSession:
                 await self.save_local(text.strip())
             else:
                 raise ValueError("Unsupported voice event")
+
+    def receive_sticker_order(self, event):
+        flow_id = event.get("flowId")
+        if not isinstance(flow_id, str) or not FLOW_ID.fullmatch(flow_id):
+            raise ValueError("Invalid sticker flow ID")
+        kind = event["type"]
+        if kind == "sticker_order.started":
+            if self.sticker_flow_id is not None:
+                return
+            self.sticker_flow_id = flow_id
+        elif flow_id != self.sticker_flow_id:
+            return
+        elif kind == "sticker_order.ended":
+            outcome = event.get("outcome")
+            if outcome not in ("placed", "cancelled", "timed_out", "failed"):
+                raise ValueError("Invalid sticker order outcome")
+            self.sticker_outcome = outcome
+            self.sticker_flow_id = None
+            self.sticker_confirmation = None
+            self.sticker_confirmation_ids.clear()
+        else:
+            confirmation_id, question = event.get("confirmationId"), event.get("question")
+            if not isinstance(confirmation_id, str) or not FLOW_ID.fullmatch(confirmation_id):
+                raise ValueError("Invalid sticker confirmation ID")
+            if not isinstance(question, str) or not 0 < len(question.strip()) <= 400:
+                raise ValueError("Invalid sticker confirmation question")
+            if confirmation_id in self.sticker_confirmation_ids:
+                return
+            self.sticker_confirmation_ids.add(confirmation_id)
+            self.sticker_confirmation = StickerConfirmation(confirmation_id, question.strip())
+        # Buffered speech and outstanding ASR belong to the previous route or question.
+        self.capture_revision += 1
+        if self.endpoint is not None:
+            self.endpoint.reset_capture()
+        self.cancel_tentative()
+        for task in self.pending_transcripts.values():
+            task.cancel()
+            self.jobs.add(task)
+            task.add_done_callback(self.jobs.discard)
+        self.pending_transcripts.clear()
 
     async def receive_audio(self, pcm):
         now = monotonic()
@@ -182,8 +239,9 @@ class VoiceSession:
                     turn = self.tentative or self.turn
                     turn.speech_ended = monotonic()
                     await self.send("user.speech.ended", turn=turn.number)
-                    if audio:
-                        self.queue_transcription(turn, audio)
+                    if audio and turn.capture_revision == self.capture_revision:
+                        if self.sticker_flow_id is None or self.sticker_confirmation is not None:
+                            self.queue_transcription(turn, audio)
                     if self.pending_transcripts:
                         run_turn = self.check_barge_in if self.tentative is turn else self.process
                         turn.task = asyncio.create_task(run_turn(turn))
@@ -195,7 +253,7 @@ class VoiceSession:
 
     async def start_utterance(self):
         self.turn_number += 1
-        candidate = Turn(self.turn_number)
+        candidate = Turn(self.turn_number, capture_revision=self.capture_revision)
         reply = self.turn
         if self.tentative is not None:
             # Recheck the interruption after the next utterance ends, keeping earlier ASR jobs.
@@ -300,6 +358,10 @@ class VoiceSession:
             try:
                 # Cancelling a reply may stop the waiter while the audio still needs a transcript.
                 text = await asyncio.shield(task)
+            except asyncio.CancelledError:
+                if task.cancelled() and turn.capture_revision != self.capture_revision:
+                    return [], []
+                raise
             except Exception as error:
                 if number == turn.number and not tentative:
                     raise
@@ -320,6 +382,10 @@ class VoiceSession:
             turn.transcript = "\n".join(fragments)
             if self.dashboard_test:
                 await self.send("user.text", turn=turn.number, text=turn.transcript)
+            if self.sticker_outcome is not None:
+                outcome = self.sticker_outcome
+                self.sticker_outcome = None
+                await self.realtime.add_text("system", f"The app reports that the sticker order flow ended with status: {outcome}.")
             corrected = "\n".join(keyword_corrector.correct(text) for text in fragments)
             await self.realtime.add_text("user", corrected)
             self.clear_transcripts(numbers)
@@ -338,10 +404,16 @@ class VoiceSession:
                 if captured is None:
                     captured = await self.collect_transcripts(turn)
                 numbers, fragments = captured
-                if not fragments:
+                if not fragments or turn.capture_revision != self.capture_revision:
                     self.clear_transcripts(numbers)
                     return
+                if self.sticker_flow_id is not None:
+                    self.clear_transcripts(numbers)
+                    await self.process_sticker_confirmation(turn, fragments)
+                    return
                 await self.submit_transcripts(turn, numbers, fragments)
+                if turn.capture_revision != self.capture_revision:
+                    return
                 await self.generate(turn)
                 if turn.audio_started:
                     if self.dashboard_test:
@@ -381,7 +453,32 @@ class VoiceSession:
                 if self.failed or turn.route == "stop" and turn.status == "completed":
                     self.finished.set()
 
+    async def process_sticker_confirmation(self, turn, fragments):
+        flow_id = self.sticker_flow_id
+        confirmation = self.sticker_confirmation
+        if confirmation is None:
+            return
+        turn.route = "sticker_order_agreement"
+        turn.transcript = "\n".join(fragments)
+        decision = None
+        if self.classify_agreement is not None:
+            try:
+                async with asyncio.timeout(STICKER_AGREEMENT_TIMEOUT):
+                    decision = await self.classify_agreement(turn.transcript, confirmation.question)
+            except TimeoutError:
+                log.warning("Sticker agreement timed out turn=%d", turn.number)
+        if (turn.capture_revision != self.capture_revision or flow_id != self.sticker_flow_id
+                or confirmation is not self.sticker_confirmation):
+            return
+        self.sticker_confirmation = None
+        await self.send(
+            "sticker_order.agreement", flowId=flow_id, confirmationId=confirmation.id,
+            decision=decision.decision if decision is not None else "UNCERTAIN",
+        )
+
     async def reconcile_interruption(self, turn):
+        if turn.route == "sticker_order_agreement":
+            return
         items, response = await self.realtime.interrupt()
         if response is not None:
             await self.record_response_usage(turn, response)
@@ -398,7 +495,7 @@ class VoiceSession:
     async def generate(self, turn):
         for _ in range(MAX_TOOL_ROUNDS):
             response = await self.respond(
-                turn, allow_tools=True, guided=self.guided, on_delta=lambda delta: self.note_text(turn)
+                turn, allow_tools=True, on_delta=lambda delta: self.note_text(turn)
             )
             text, messages, calls = self.read_response(turn, response)
             if not calls:
@@ -411,6 +508,7 @@ class VoiceSession:
                 turn.assistant_items.discard(item_id)
                 await self.realtime.delete_item(item_id)
             terminal = False
+            sticker_handoff = False
             for call in calls:
                 turn.tool_items.append(call["id"])
                 call_id = call["call_id"]
@@ -424,14 +522,16 @@ class VoiceSession:
                 output_id = uuid4().hex
                 turn.tool_items.append(output_id)
                 await self.realtime.add_tool_output(call_id, result, output_id)
-            if turn.route == "stop":
+                if call.get("name") == "sticker_order" and result["status"] == "opened":
+                    sticker_handoff = True
+            if turn.route == "stop" or sticker_handoff or self.sticker_flow_id is not None:
                 return
             if terminal:
                 break
 
         if turn.route == "patient_care_escalation":
             response = await self.respond(
-                turn, allow_tools=False, guided=False, on_delta=lambda delta: self.note_text(turn)
+                turn, allow_tools=False, on_delta=lambda delta: self.note_text(turn)
             )
             _, messages, _ = self.read_response(turn, response)
             for item_id in messages:
@@ -447,10 +547,10 @@ class VoiceSession:
         else:
             await self.stream_final_reply(turn)
 
-    async def respond(self, turn, *, allow_tools, guided, on_delta):
+    async def respond(self, turn, *, allow_tools, on_delta):
         try:
             response = await self.realtime.respond(
-                allow_tools=allow_tools, guided=guided, on_delta=on_delta,
+                allow_tools=allow_tools, on_delta=on_delta,
             )
         except RealtimeError as error:
             if error.response is not None:
@@ -537,7 +637,7 @@ class VoiceSession:
             turn.route = "patient_care_escalation"
             # TODO: deliver the escalation to the approved Patient Care queue.
             result, terminal = {"status": "completed", "message": HANDOFF}, True
-        elif turn.mobile_called or name == "guided_answer" and not self.guided:
+        elif turn.mobile_called:
             result = {"status": "unavailable"}
         else:
             result = await self.call_mobile(turn, name, args)
@@ -588,7 +688,7 @@ class VoiceSession:
                 for phrase in ready:
                     await phrases.put(phrase)
 
-            response = await self.respond(turn, allow_tools=False, guided=False, on_delta=on_delta)
+            response = await self.respond(turn, allow_tools=False, on_delta=on_delta)
             text, _, calls = self.read_response(turn, response)
             if calls or not text:
                 raise RealtimeError("Invalid terminal tool reply")

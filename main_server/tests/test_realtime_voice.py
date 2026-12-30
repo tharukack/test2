@@ -80,10 +80,7 @@ class ProviderSocket:
 def test_realtime_text_session_and_cancel_drain(monkeypatch, caplog):
     monkeypatch.delenv("ENV", raising=False)
     caplog.set_level(logging.INFO, logger=realtime_provider.__name__)
-    times = iter((
-        datetime(2026, 12, 17, 12, 59, 59, tzinfo=timezone.utc),
-        datetime(2026, 12, 17, 13, 0, 0, tzinfo=timezone.utc),
-    ))
+    times = iter((datetime(2026, 12, 17, 13, 0, 0, tzinfo=timezone.utc),))
     monkeypatch.setattr(
         realtime_provider, "datetime", SimpleNamespace(now=lambda zone: next(times).astimezone(zone))
     )
@@ -97,7 +94,8 @@ def test_realtime_text_session_and_cancel_drain(monkeypatch, caplog):
         assert update["output_modalities"] == ["text"]
         assert update["tool_choice"] == "auto"
         assert "Sydney, NSW, Australia" in update["instructions"]
-        assert update["instructions"].endswith("The reference time zone is Australia/Sydney.")
+        assert update["instructions"].endswith("The reference time zone is Australia/Sydney. The local date is 2026-12-18.")
+        assert "00:00:00" not in update["instructions"]
         assert all(tool["type"] == "function" for tool in update["tools"])
         await socket.event("session.updated")
         await setup
@@ -115,13 +113,9 @@ def test_realtime_text_session_and_cancel_drain(monkeypatch, caplog):
                 assert delta == "Hi"
                 delta_received.set()
 
-            response = asyncio.create_task(realtime.respond(allow_tools=True, guided=True, on_delta=on_delta))
+            response = asyncio.create_task(realtime.respond(allow_tools=True, on_delta=on_delta))
             request = (await socket.request("response.create"))["response"]
-            assert request["instructions"] == (
-                update["instructions"]
-                + "\nThe app has an active guided yes/no confirmation."
-                + "\nCurrent date and time in Australia/Sydney: 2026-12-17 23:59:59+11:00."
-            )
+            assert request == {"tool_choice": "auto"}
             await socket.event("response.created", response={"id": "r1"})
             await socket.event("response.output_item.added", response_id="r1",
                                item={"id": "a1", "type": "message"})
@@ -139,13 +133,9 @@ def test_realtime_text_session_and_cancel_drain(monkeypatch, caplog):
             assert await cancel == ({"a1": "message"}, cancelled)
             assert realtime.active is None
 
-            response = asyncio.create_task(realtime.respond(allow_tools=False, guided=False, on_delta=on_delta))
+            response = asyncio.create_task(realtime.respond(allow_tools=False, on_delta=on_delta))
             request = (await socket.request("response.create"))["response"]
-            assert request["tool_choice"] == "none"
-            assert request["instructions"] == (
-                update["instructions"]
-                + "\nCurrent date and time in Australia/Sydney: 2026-12-18 00:00:00+11:00."
-            )
+            assert request == {"tool_choice": "none"}
             await socket.event("response.created", response={"id": "r2"})
             completed = {"id": "r2", "status": "completed", "output": []}
             await socket.event("response.done", response=completed)
@@ -156,7 +146,8 @@ def test_realtime_text_session_and_cancel_drain(monkeypatch, caplog):
 
     asyncio.run(asyncio.wait_for(run(), 3))
     assert "Realtime sent event=session.update" in caplog.text
-    assert "Current date and time in Australia/Sydney: 2026-12-18 00:00:00+11:00." in caplog.text
+    assert "The local date is 2026-12-18." in caplog.text
+    assert "Current date and time" not in caplog.text
     assert "Realtime sent event=conversation.item.create" in caplog.text
     assert '"redacted_chars":5' in caplog.text
     assert "Hello" not in caplog.text
@@ -195,7 +186,7 @@ def test_realtime_receive_log_previews_the_completed_response(caplog, monkeypatc
             await socket.event("conversation.item.added", item=item)
             await send_context
 
-            response = asyncio.create_task(realtime.respond(allow_tools=True, guided=False, on_delta=None))
+            response = asyncio.create_task(realtime.respond(allow_tools=True, on_delta=None))
             await socket.request("response.create")
             await socket.event("response.created", response={"id": "r1"})
             await socket.event("response.done", response=reply)
@@ -280,7 +271,7 @@ class FakeRealtime:
         self.events.append(("item", item))
         return item["id"]
 
-    async def respond(self, *, allow_tools, guided, on_delta):
+    async def respond(self, *, allow_tools, on_delta):
         output = next(self.replies)
         self.events.append(("response", allow_tools))
         for item in output:
@@ -879,5 +870,167 @@ def test_patient_context_tool_looks_up_missing_and_requested_fresh_fields():
         )
         assert refreshed == {"status": "found", "preferred_name": "Alexander"}
         assert len(lookup_calls) == 2
+
+    asyncio.run(run())
+
+
+def test_sticker_flow_switches_models_and_rejects_stale_agreement():
+    async def run():
+        phone, realtime, saved, _ = voice_fixture([
+            [call("order", "sticker_order"), call("other", "device_status")],
+            [message("news", "I don’t have access to today’s news.")],
+        ], transcript="Yes, please.")
+        voice = phone.voice
+        sticker_events = []
+        decision_started = asyncio.Event()
+        release_decision = asyncio.Event()
+        questions = []
+        send_json = phone.send_json
+
+        async def send(event):
+            if event.get("name") == "sticker_order" and event["type"] == "tool.call":
+                voice.receive_sticker_order({"type": "sticker_order.started", "flowId": "order-1"})
+            if event["type"] == "sticker_order.agreement":
+                sticker_events.append(event)
+            await send_json(event)
+
+        async def classify(reply, question):
+            assert reply == "Yes, please."
+            questions.append(question)
+            if len(questions) == 1:
+                decision_started.set()
+                await release_decision.wait()
+            return SimpleNamespace(decision="AGREE")
+
+        def confirmation(id, question):
+            voice.receive_sticker_order({
+                "type": "sticker_order.confirmation", "flowId": "order-1",
+                "confirmationId": id, "question": question,
+            })
+
+        def start_turn():
+            voice.turn = Turn(voice.turn.number + 1, capture_revision=voice.capture_revision)
+            return voice.turn
+
+        phone.send_json = send
+        voice.classify_agreement = classify
+        await process_test_turn(voice, voice.turn)
+        assert realtime.response_count == 1
+        assert ("tool_output", "call_order", {"status": "opened"}) in realtime.events
+        assert ("tool_output", "call_other", {"status": "unavailable"}) in realtime.events
+
+        # Speech while the address picker is open has no confirmation to approve.
+        await process_test_turn(voice, start_turn())
+        assert questions == []
+        assert realtime.response_count == 1
+
+        confirmation("continue-1", "Do you want to continue?")
+        pending = asyncio.create_task(process_test_turn(voice, start_turn()))
+        await decision_started.wait()
+        confirmation("address-2", "Does the delivery address look right?")
+        release_decision.set()
+        await pending
+        assert sticker_events == []
+
+        await process_test_turn(voice, start_turn())
+        assert sticker_events == [{
+            "type": "sticker_order.agreement", "flowId": "order-1",
+            "confirmationId": "address-2", "decision": "AGREE",
+        }]
+        confirmation("address-2", "Does the delivery address look right?")
+        await process_test_turn(voice, start_turn())
+        assert len(sticker_events) == 1
+        assert realtime.response_count == 1
+
+        voice.receive_sticker_order({"type": "sticker_order.ended", "flowId": "order-1", "outcome": "placed"})
+        turn = start_turn()
+        async def news_transcript(turn, pcm):
+            return "What’s in the news today?"
+        voice.transcribe = news_transcript
+        await process_test_turn(voice, turn)
+        assert realtime.response_count == 2
+        assert ("system", "The app reports that the sticker order flow ended with status: placed.") in realtime.events
+        assert realtime.events[-2] == ("user", "What’s in the news today?")
+        assert not voice.pending_transcripts
+        assert any(route == "sticker_order_agreement" for _, _, route in saved)
+        assert len([event for event in phone.events if event["type"] == "tool.call"]) == 1
+
+    asyncio.run(asyncio.wait_for(run(), 3))
+
+
+@pytest.mark.parametrize("outcome", ["cancelled", "timed_out", "failed"])
+def test_sticker_flow_exit_discards_in_flight_transcript(outcome):
+    async def run():
+        phone, realtime, _, _ = voice_fixture([[message("resume", "Good to hear from you.")]])
+        voice = phone.voice
+        calls = []
+        asr_started = asyncio.Event()
+
+        async def classify(reply, question):
+            calls.append((reply, question))
+
+        async def transcribe(turn, pcm):
+            if turn.number == 2:
+                asr_started.set()
+                await asyncio.Event().wait()
+            return "Hello again."
+
+        voice.classify_agreement = classify
+        voice.transcribe = transcribe
+        voice.receive_sticker_order({"type": "sticker_order.started", "flowId": "order-1"})
+        voice.receive_sticker_order({
+            "type": "sticker_order.confirmation", "flowId": "order-1",
+            "confirmationId": "address-2", "question": "Does the address look right?",
+        })
+        turn = Turn(2, capture_revision=voice.capture_revision)
+        voice.turn = turn
+        pending = asyncio.create_task(process_test_turn(voice, turn))
+        await asr_started.wait()
+        voice.receive_sticker_order({"type": "sticker_order.ended", "flowId": "order-1", "outcome": outcome})
+        await pending
+        assert calls == []
+        assert realtime.response_count == 0
+        voice.turn = Turn(3, capture_revision=voice.capture_revision)
+        await process_test_turn(voice, voice.turn)
+        assert realtime.events[-2] == ("user", "Hello again.")
+        assert not any(event["type"] == "sticker_order.agreement" for event in phone.events)
+
+    asyncio.run(asyncio.wait_for(run(), 3))
+
+
+def test_sticker_agreement_uses_legacy_chat_completions_with_separate_reply():
+    from openai import AsyncOpenAI
+    from app.services.llm_service_open_ai import LLMService
+
+    async def run():
+        def respond(request):
+            assert request.method == "POST"
+            assert request.url.path == "/v1/chat/completions"
+            body = json.loads(request.content)
+            assert body["model"] == "gpt-4.1-mini"
+            assert body["response_format"]["json_schema"]["name"] == "agreement_decision"
+            instructions, input_data = body["messages"]
+            assert instructions["role"] == "system"
+            assert "agreement_classification" in instructions["content"]
+            assert "Yes, please" not in instructions["content"]
+            assert input_data["role"] == "user"
+            assert json.loads(input_data["content"]) == {
+                "assistant_question": "Does the delivery address look right?",
+                "user_reply": "Yes, please",
+            }
+            return httpx.Response(200, json={
+                "id": "completion", "model": "gpt-4.1-mini", "object": "chat.completion", "created": 0,
+                "choices": [{"index": 0, "finish_reason": "stop", "message": {
+                    "role": "assistant", "content": '{"decision":"AGREE"}',
+                }}],
+            })
+
+        async with AsyncOpenAI(api_key="test", http_client=httpx.AsyncClient(
+            transport=httpx.MockTransport(respond),
+        )) as client:
+            decision = await LLMService(model="gpt-4.1-mini", client=client).classify_agreement(
+                "Yes, please", "Does the delivery address look right?",
+            )
+            assert decision.decision == "AGREE"
 
     asyncio.run(run())

@@ -111,11 +111,11 @@ class LLMService:
     def __init__(
         self,
         model: str = config.OPEN_AI_MODEL,
-        client: AsyncOpenAI = AsyncOpenAI(api_key=config.OPEN_AI_KEY),
+        client: AsyncOpenAI | None = None,
         timeout: float = 60.0,
     ):
         self.model = model
-        self.client = client
+        self.client = client if client is not None else AsyncOpenAI(api_key=config.OPEN_AI_KEY)
         self.timeout = timeout
         self._clean_semaphore = asyncio.Semaphore(config.OPEN_AI_CLEAN_MAX_CONCURRENT)
         self._response_semaphore = asyncio.Semaphore(config.OPEN_AI_RESPONSE_MAX_CONCURRENT)
@@ -649,13 +649,12 @@ class LLMService:
         perf_trace=None,
     ) -> Optional[OpenAIAgreementDecision]:
 
-        prompt = AGREEMENT_PROMPT.format(
-            assistant_question=assistant_question.strip(),
-            user_reply=user_reply.strip(),
-        )
-
         messages = [
-            {"role": "system", "content": prompt},
+            {"role": "system", "content": AGREEMENT_PROMPT},
+            {"role": "user", "content": json.dumps({
+                "assistant_question": assistant_question.strip(),
+                "user_reply": user_reply.strip(),
+            })},
         ]
 
         try:
@@ -680,5 +679,5 @@ class LLMService:
             return OpenAIAgreementDecision(**json.loads(resp.choices[0].message.content))
 
         except Exception as e:
-            logger.exception(f"Agreement classification failed: {e}")
+            logger.warning("Agreement classification failed kind=%s", type(e).__name__)
             return None

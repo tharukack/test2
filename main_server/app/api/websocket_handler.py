@@ -104,6 +104,7 @@ async def run_voice(
             state, session_id, context, save_turn, save_local,
             dashboard_test=dashboard_test, lookup_patient=lookup_patient, tts_label=tts_label,
             pause_barge_in=pause_barge_in,
+            classify_agreement=getattr(state, "classify_agreement", None) if not dashboard_test else None,
         ).run()
 
 

@@ -13,6 +13,7 @@ from app.core.logging_config import setup_logging, uvicorn_log_level
 from app.db.create_db import create_database_if_missing
 from app.db.init_db import init_tables
 from app.db.pool import get_pool, init_pool
+from app.services.llm_service_open_ai import LLMService
 from app.services.memory_service import memory_service
 from app.services.realtime_tools import load_kb
 from app.services.session.session_service import SESSION_TIMEOUT_SECONDS
@@ -54,7 +55,11 @@ async def lifespan(app):
     app.state.asr_timeout = config.ASR_TIMEOUT_S
     await create_database_if_missing()
     await init_pool()
+    agreement_llm = None
     try:
+        if config.OPEN_AI_KEY:
+            agreement_llm = LLMService(model=config.OPEN_AI_MODEL or "gpt-4.1-mini")
+        app.state.classify_agreement = agreement_llm.classify_agreement if agreement_llm else None
         await init_tables()
         await initRedis(app)
         stale_sessions = asyncio.create_task(_stale_db_session_cleanup_loop())
@@ -65,6 +70,8 @@ async def lifespan(app):
             await asyncio.gather(stale_sessions, return_exceptions=True)
             await closeRedis(app)
     finally:
+        if agreement_llm is not None:
+            await agreement_llm.client.close()
         pool = await get_pool()
         await pool.close()
 

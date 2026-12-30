@@ -68,7 +68,7 @@ def _outbound_preview(payload, include_text):
             ("model", "output_modalities", "tool_choice", "max_output_tokens") if key in settings
         }
         if instructions := settings.get("instructions"):
-            # The opening and closing lines include the voice role and local time context.
+            # The opening and closing lines include the voice role and local date context.
             preview["instructions"] = (
                 instructions if len(instructions) <= 240 else instructions[:100] + " … " + instructions[-137:]
             )
@@ -107,10 +107,6 @@ class RealtimeSession:
         self.socket = socket
         # Require an explicit dev environment before logging conversation values.
         self.log_content = log_test_content or os.getenv("ENV", "").strip().lower() == "dev"
-        self.instructions = (
-            f"{INSTRUCTIONS}\nUse Sydney, NSW, Australia as the default reference location. "
-            f"The reference time zone is {SYDNEY_TIMEZONE.key}."
-        )
         self.active: Response | None = None
         self.item_events: dict[str, asyncio.Future] = {}
         self.reader: asyncio.Task | None = None
@@ -147,10 +143,15 @@ class RealtimeSession:
     async def configure(self, model):
         async with asyncio.timeout(6):
             await self.await_setup_event("session.created")
+            date = datetime.now(SYDNEY_TIMEZONE).date().isoformat()
             await self.send("session.update", session={
                 "type": "realtime",
                 "model": model,
-                "instructions": self.instructions,
+                "instructions": (
+                    f"{INSTRUCTIONS}\nUse Sydney, NSW, Australia as the default reference location. "
+                    f"The reference time zone is {SYDNEY_TIMEZONE.key}. "
+                    f"The local date is {date}."
+                ),
                 "output_modalities": ["text"],
                 "tools": TOOL_SCHEMAS,
                 "tool_choice": "auto",
@@ -258,21 +259,12 @@ class RealtimeSession:
     async def delete_item(self, item_id):
         await self.change_item("conversation.item.delete", item_id, item_id=item_id)
 
-    async def respond(self, *, allow_tools, guided, on_delta):
+    async def respond(self, *, allow_tools, on_delta):
         if self.active is not None:
             raise RealtimeError("Overlapping Realtime responses")
         response = self.active = Response()
-        instructions = self.instructions
-        if guided:
-            instructions += "\nThe app has an active guided yes/no confirmation."
-        current_time = datetime.now(SYDNEY_TIMEZONE).isoformat(sep=" ", timespec="seconds")
-        settings = {
-            "output_modalities": ["text"],
-            "tool_choice": "auto" if allow_tools else "none",
-            "instructions": f"{instructions}\nCurrent date and time in {SYDNEY_TIMEZONE.key}: {current_time}.",
-        }
         async with asyncio.timeout(20):
-            await self.send("response.create", response=settings)
+            await self.send("response.create", response={"tool_choice": "auto" if allow_tools else "none"})
             while True:
                 event = await response.events.get()
                 if event is None:
