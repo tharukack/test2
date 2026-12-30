@@ -17,7 +17,7 @@ from app.services.voice_session import AUDIO_HEADER, Turn, VoiceSession, split_p
 
 
 def test_silero_endpoint_uses_preroll_and_trims_silence():
-    probabilities = iter([0.84] * 8 + [0.85] * 5 + [0.84] * 32)
+    probabilities = iter([0.94] * 8 + [0.95] * 5 + [0.94] * 32)
     endpoint = SpeechEndpoint(SimpleNamespace(probability=lambda pcm: next(probabilities)))
     pcm = b"".join(index.to_bytes(2, "little") * 512 for index in range(45))
     before_end = pcm[:-1024]
@@ -29,7 +29,7 @@ def test_silero_endpoint_uses_preroll_and_trims_silence():
 
 
 def test_silero_requires_consecutive_high_confidence_windows_during_playback():
-    probabilities = iter([0.84, 0.85, 0.84, 0.85, 0.85, 0.85] + [0.84] * 32)
+    probabilities = iter([0.94, 0.95, 0.94, 0.95, 0.95, 0.95] + [0.94] * 32)
     endpoint = SpeechEndpoint(SimpleNamespace(probability=lambda pcm: next(probabilities)))
     windows = [index.to_bytes(2, "little") * 512 for index in range(38)]
     for window in windows[:4]:
@@ -354,7 +354,7 @@ def test_listening_requires_one_speech_window_after_playback_receipt():
     async def run():
         phone, _, _, _ = voice_fixture([])
         voice = phone.voice
-        voice.endpoint = SpeechEndpoint(SimpleNamespace(probability=lambda pcm: 0.85))
+        voice.endpoint = SpeechEndpoint(SimpleNamespace(probability=lambda pcm: 0.95))
         voice.turn.audio_started = True
         voice.turn.sent = 960
         frame = bytes(640)
