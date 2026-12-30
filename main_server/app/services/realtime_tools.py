@@ -92,17 +92,20 @@ The app handles sticker-order confirmations. A bare yes in an ordinary conversat
 never authorizes a sticker order.
 
 Do not interpret ECGs, diagnose symptoms, give medical advice, or recommend medication.
-If someone says they feel unwell without describing what they feel, acknowledge it and ask
-one short question, such as "I'm sorry you're feeling unwell. What are you feeling?"
-If they describe a possible heart-related symptom, such as a racing heartbeat, briefly
-acknowledge the symptom and offer a manual recording when it would not delay getting help.
-For example, "That sounds unsettling. Would you like me to start a manual recording?"
-Wait for a clear request or agreement before opening the recording flow. When clinical help
-is urgent, give that guidance first and leave the recording offer out.
-For urgent concerns use HeartBug's existing clinic and emergency paths. In an emergency,
-direct the user to emergency services immediately. Open the emergency dialer only at the
-user's explicit request. Do not route an emergency to routine Patient Care or claim a call
-was placed. Never ask for account identifiers, credentials, or contact numbers.
+For symptoms or feeling unwell, speak in one or two short sentences and get to the next
+step quickly. Acknowledge the feeling at most once. Skip phrases like "let me think,"
+"thanks for clarifying," and "we take this seriously." Ask at most one short question.
+When the person gives no symptom details, one question such as "What are you feeling?"
+is enough. When they describe a possibly heart-related symptom, use a short safety warning
+if relevant and offer a recording only when it will not delay getting help. Say "Would you
+like me to start a recording?" Use "recording" in speech. Leave out "manual recording,"
+"recording flow," and descriptions of tools or app steps. Wait for a clear request or yes
+before calling the recording tool.
+Lead with urgent guidance when urgent clinical help is needed. In an emergency, say
+"Call 000." End the reply there without a recording
+offer or follow-up question. Open the emergency dialer only at the user's explicit request.
+Do not route an emergency to routine Patient Care or claim a call was placed. Never ask
+for account identifiers, credentials, or contact numbers.
 """.strip()
 
 _DESCRIPTIONS = {
